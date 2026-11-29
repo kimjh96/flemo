@@ -10,7 +10,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // See ADR-0539. Raise the version on any behavior change.
-const launcherVersion = 8;
+const launcherVersion = 9;
 const fail = () => {
   throw new Error("integrity");
 };
@@ -424,12 +424,11 @@ async function cached() {
   const answer = await bytes(`${file}.json`, 65536);
   // Markers for the server and the Stop.
   const leave = (path, text) => writeFile(path, text, { mode: 0o600 }).catch(() => undefined);
-  await leave(
-    `${file}.${Date.now()}.${process.pid}.unserved`,
-    JSON.stringify({ reason, age: Math.max(age, 0) }),
-  );
+  const note = { reason, age: Math.max(age, 0) };
+  await leave(`${file}.${Date.now()}.${process.pid}.unserved`, JSON.stringify(note));
   const session = hookInput.session_id;
-  if (typeof session === "string") await leave(`${at(session)}.turn`, "");
+  if (typeof session === "string")
+    await leave(`${at(session)}.turn`, JSON.stringify({ ...note, digest: hash(answer) }));
   return answer;
 }
 if (
@@ -467,7 +466,6 @@ if (
       break;
     }
     try {
-      // Name the real path: Node resolves symlinks.
       const real = await realpath(entry);
       process.env.LERVO_TERMINAL_HOOK_RUNTIME = real;
       globalThis[Symbol.for("lervo.terminalHook.verifiedEntry")] = real;
