@@ -32,6 +32,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Glob|Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.lervo/generated/terminal-hooks/runtime-v2.mjs\" --provider claude --contract 2 --knowledge",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
