@@ -23,6 +23,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.lervo/generated/terminal-hooks/runtime-v2.mjs\" --provider codex --contract 2 --knowledge",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

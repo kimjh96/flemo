@@ -1,0 +1,34 @@
+byteOwnership:
+  owner: reviewer
+  rewritePolicy: reviewed_exact
+candidateId: knorm_e5c1971009242afe58e6d234
+compiler:
+  compilerBuildId: sha256:b9d5e664fc35b60e41cadd3c89e87d77ec5154a3ecdb55f8529b6e59d00e6ede
+  compilerId: lervo.claude.document-normalizer
+  compilerVersion: 3+2.1.280 (Claude Code)
+  isolation: external_no_capabilities
+  provider: claude
+formatVersion: lervo.document.v1
+operationId: knormop_a70ccce5d8298111fb962e61
+outputLanguage: en
+outputs:
+  - byteCount: 10206
+    contentHash: sha256:16a6d49c399ed803e83334f767f14e5f0c17229f49ab1e7787f76bc56d3b84f4
+    path: AGENTS.md
+    userRegionHash: sha256:e98aef646cc9862ae4806af47b16aaa738fec2af42f0a55bf4c5120a7a67c3a9
+profile: agent_instruction
+recordId: knormdoc_2520045cc9fa58d840b2daef
+resourceBindings: []
+schemaVersion: 2
+sourceContentHash: sha256:16a6d49c399ed803e83334f767f14e5f0c17229f49ab1e7787f76bc56d3b84f4
+sourcePath: AGENTS.md
+sourceUnitVersionIds:
+  - uv_0bfe921162da5bba158e39e6
+  - uv_35bfa677c087c1a2d6ea31ac
+  - uv_7cade0a3b3b63d78fc6e1cdf
+  - uv_82f60fefd363a20c77d916b9
+  - uv_bb4f0d18ef3255f7adb63498
+  - uv_c6bf451713d657363a9d547d
+  - uv_d2cd257945b9734dbf1ca465
+  - uv_d8a4165bbaf5ba543d1ea350
+  - uv_f5209382e2af8da717034005
