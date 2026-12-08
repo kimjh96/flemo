@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "skillId": "flemo",
+  "version": "1.0.4",
+  "contentHash": "sha256:72900df80b65ae74ea49a3317cea111c00abd2442c81f4bc85177b1f5751e41f",
+  "source": {
+    "kind": "project",
+    "uri": ".agents/skills/flemo",
+    "publisher": {
+      "id": "lervo.repository-migration",
+      "name": "Lervo repository migration"
+    }
+  },
+  "supportedRoles": [
+    "*"
+  ],
+  "compatibility": {
+    "providers": {
+      "mode": "any"
+    },
+    "minimumRuntimeVersion": "0.1.0",
+    "platforms": [
+      "darwin",
+      "linux",
+      "win32"
+    ],
+    "requiredTools": [],
+    "unknownIsCompatible": false
+  },
+  "requiredCapabilities": [],
+  "contracts": {
+    "inputSchemaRef": "lervo-schema://skill/input/v1",
+    "outputSchemaRef": "lervo-schema://skill/output/v1"
+  },
+  "trust": {
+    "level": "untrusted",
+    "signatureStatus": "unsigned"
+  },
+  "enabledScope": {
+    "kind": "user"
+  },
+  "pinned": false
+}
