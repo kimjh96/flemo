@@ -53,49 +53,6 @@ documentPolicy:
       relocation: preserve
       rewritePolicy: repository_tool
       required: false
-    - roleId: product_vision
-      scopePath: .
-      path: docs/product/vision.md
-      cardinality: one
-      lifecycleOwner: user
-      relocation: reviewed_move
-      rewritePolicy: reviewed_exact
-      required: false
-      legacyAliases:
-        - VISION.md
-        - PRODUCT_VISION.md
-    - roleId: system_architecture
-      scopePath: .
-      path: docs/architecture/system.md
-      cardinality: one
-      lifecycleOwner: user
-      relocation: reviewed_move
-      rewritePolicy: reviewed_exact
-      required: false
-      legacyAliases:
-        - ARCHITECTURE.md
-        - SYSTEM_ARCHITECTURE.md
-    - roleId: execution_specification
-      scopePath: .
-      path: docs/specifications/execution.md
-      cardinality: one
-      lifecycleOwner: user
-      relocation: reviewed_move
-      rewritePolicy: reviewed_exact
-      required: false
-      legacyAliases:
-        - EXECUTION_SPEC.md
-        - EXECUTION_SPECIFICATION.md
-    - roleId: delivery_roadmap
-      scopePath: .
-      path: docs/roadmap/index.md
-      cardinality: one
-      lifecycleOwner: user
-      relocation: reviewed_move
-      rewritePolicy: reviewed_exact
-      required: false
-      legacyAliases:
-        - ROADMAP.md
     - roleId: continuation_source
       scopePath: .
       path: .lervo/state/workstreams/current.json
