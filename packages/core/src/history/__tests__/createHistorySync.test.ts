@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import TaskManager from "@core/TaskManager";
+import TaskManager, { TRANSITION_GATE_BACKSTOP_MS } from "@core/TaskManager";
 
 import createHistorySync, {
   ensureScopeHistorySync,
@@ -9,7 +9,7 @@ import createHistorySync, {
 } from "@history/createHistorySync";
 import createHistoryStore, { type History } from "@history/store";
 
-import { markSelfInducedPop } from "@navigate/selfPopGuard";
+import { createSelfPopGuard, markSelfInducedPop } from "@navigate/selfPopGuard";
 import createNavigateStore from "@navigate/store";
 
 // createHistorySync is framework-neutral: it attaches a popstate listener that
@@ -459,6 +459,68 @@ describe("createHistorySync convergence pass", () => {
     const { histories, index } = stores.history.getState();
     expect(histories[index]!.pathname).toBe("/p2");
     expect(histories[index]!.id).toBe("p2");
+  }, 10000);
+
+  // flemo#579. A pop shows the previous screen at once and calls
+  // history.back(); a loaded browser can run that step back hundreds of ms
+  // late. Until its popstate comes the address is still the popped entry's,
+  // which the pass must not read as a forward it lost.
+  it("never converges while flemo's own step back is still unconsumed", async () => {
+    const stores = {
+      history: createHistoryStore([root], 0),
+      navigate: createNavigateStore()
+    };
+    const guard = createSelfPopGuard();
+    const dispose = createHistorySync({
+      stores,
+      driver: mockDriver("/b", {
+        id: "b",
+        index: 1,
+        status: "PUSHING",
+        params: {},
+        transitionName: "cupertino"
+      }),
+      consume: guard.consume,
+      selfInducedPending: guard.pending
+    });
+    activeDisposers.push(dispose);
+    // The pop's history.back(), not yet run by the browser.
+    guard.mark();
+
+    await new Promise((resolve) => setTimeout(resolve, 900));
+
+    const { histories, index } = stores.history.getState();
+    expect(histories[index]!.pathname).toBe("/");
+    expect(histories).toHaveLength(1);
+  }, 10000);
+
+  it("converges again once an unconsumed step back outlives the gate backstop", async () => {
+    const stores = {
+      history: createHistoryStore([root], 0),
+      navigate: createNavigateStore()
+    };
+    const guard = createSelfPopGuard();
+    const dispose = createHistorySync({
+      stores,
+      driver: mockDriver("/p2", {
+        id: "p2",
+        index: 2,
+        status: "PUSHING",
+        params: {},
+        transitionName: "cupertino"
+      }),
+      consume: guard.consume,
+      selfInducedPending: guard.pending
+    });
+    activeDisposers.push(dispose);
+    // A step back whose popstate never comes (a no-op traversal): it must not
+    // hold the convergence guarantee off for good.
+    guard.mark();
+
+    await new Promise((resolve) => setTimeout(resolve, TRANSITION_GATE_BACKSTOP_MS + 900));
+
+    const { histories, index } = stores.history.getState();
+    expect(histories[index]!.pathname).toBe("/p2");
   }, 10000);
 
   it("never converges over a nested Router's sub-path (same-id live frame)", async () => {
