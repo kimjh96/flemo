@@ -8,6 +8,8 @@
 // browser Router creates its OWN guard instance instead, injecting `mark` into
 // its navigation controller and `consume` into its history sync.
 
+import { TRANSITION_GATE_BACKSTOP_MS } from "@core/TaskManager";
+
 export interface SelfPopGuard {
   // Mark that flemo itself is about to traverse the history (back / go).
   mark(): void;
@@ -15,14 +17,26 @@ export interface SelfPopGuard {
   // traversals against incoming popstate events. A genuine browser back/forward
   // press is the event that overflows the count.
   consume(): boolean;
+  // Whether a marked traversal's popstate has not come yet. The browser can run
+  // flemo's `history.back()` late, and until it does the address still reads
+  // the entry flemo already left. A mark that never gets its popstate (a no-op
+  // traversal) stops counting once it is older than the transition gate's
+  // backstop, so it can never hold the history sync's convergence off for good.
+  pending(): boolean;
 }
+
+// Without a clock (no `performance`, as on a server) no mark can be dated, so
+// none is reported pending: the guard then waits on nothing, as before it knew.
+const clock = (): number | null => (typeof performance !== "undefined" ? performance.now() : null);
 
 export function createSelfPopGuard(): SelfPopGuard {
   let count = 0;
+  let lastMarkAt: number | null = null;
 
   return {
     mark() {
       count += 1;
+      lastMarkAt = clock();
     },
     consume() {
       if (count > 0) {
@@ -30,6 +44,11 @@ export function createSelfPopGuard(): SelfPopGuard {
         return true;
       }
       return false;
+    },
+    pending() {
+      const now = clock();
+      if (count === 0 || now === null || lastMarkAt === null) return false;
+      return now - lastMarkAt < TRANSITION_GATE_BACKSTOP_MS;
     }
   };
 }
@@ -55,4 +74,14 @@ export function markSelfInducedPop() {
  */
 export function consumeSelfInducedPop(): boolean {
   return defaultGuard.consume();
+}
+
+/**
+ * Whether a `markSelfInducedPop` traversal's `popstate` has not come yet, within
+ * the transition gate's backstop. The history sync's convergence pass waits
+ * while it is, so the address of an entry flemo already left is not read as a
+ * traversal it lost.
+ */
+export function selfInducedPopPending(): boolean {
+  return defaultGuard.pending();
 }

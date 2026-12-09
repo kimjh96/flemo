@@ -39,6 +39,7 @@ export {
 export {
   markSelfInducedPop,
   consumeSelfInducedPop,
+  selfInducedPopPending,
   createSelfPopGuard,
   type SelfPopGuard
 } from "@navigate/selfPopGuard";
