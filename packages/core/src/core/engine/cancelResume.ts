@@ -68,6 +68,42 @@ const hasTransitionSuccessor = (element: HTMLElement, expectedName: string): boo
     );
 };
 
+// Where the element's own animation of this transition stands when a deadline
+// passes without its `animationend`. A renderer stall longer than the deadline
+// lets the overdue timer run before the rendering step that dispatches the
+// end, so a missing end is not by itself a lost animation:
+//   running  → still on its clock; `leftMs` of its active time remain.
+//   finished → past its end; the end is queued for the next rendering step.
+//   lost     → absent, idle or paused after the hold released: its signal is
+//              gone and only a restart brings the move back.
+export type TransitionClock =
+  { state: "running"; leftMs: number } | { state: "finished" } | { state: "lost" };
+
+export const readTransitionClock = (
+  element: HTMLElement,
+  expectedName: string
+): TransitionClock => {
+  if (typeof element.getAnimations !== "function") return { state: "lost" };
+  const animation = element
+    .getAnimations()
+    .find(
+      (candidate) =>
+        (candidate.playState === "running" || candidate.playState === "finished") &&
+        matchesTransitionAnimationName(
+          (candidate as { animationName?: string }).animationName ?? "",
+          expectedName
+        )
+    );
+  if (!animation) return { state: "lost" };
+  if (animation.playState === "finished") return { state: "finished" };
+  const timing = animation.effect?.getComputedTiming();
+  const localTime = timing?.localTime;
+  const endTime = timing?.endTime;
+  if (typeof localTime !== "number" || typeof endTime !== "number") return { state: "lost" };
+  const leftMs = endTime - localTime;
+  return leftMs > 0 ? { state: "running", leftMs } : { state: "finished" };
+};
+
 export interface CancelResumeConfig {
   element: HTMLElement;
   // The compiled animation name this element runs; cancels of any other name
