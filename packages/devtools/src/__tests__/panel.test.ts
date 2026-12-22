@@ -140,6 +140,9 @@ describe("attachDevtoolsPanel — lifecycle", () => {
 
     handle.detach();
     expect(document.querySelector("[data-flemo-devtools-panel]")).toBeNull();
+    // jsdom schedules a frame of its own on the fake clock. One frame clears it,
+    // and is far too short to clear a refresh the panel left running.
+    vi.advanceTimersByTime(17);
     expect(vi.getTimerCount()).toBe(0);
     // Second detach is a no-op, and a fresh attach mounts again.
     handle.detach();

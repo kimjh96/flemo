@@ -483,6 +483,19 @@ describe("createTransitionEngine cancel-resume liveness", () => {
     expect(scope.style.animationDelay).toBe("0.2s");
   });
 
+  it("a restart during the delay phase keeps the consumer's own delay", () => {
+    const scope = newDiv();
+    scope.style.animationDelay = "0.2s";
+    const dispose = driveActive(scope);
+    // Cancelled while still delaying: the whole animation replays, and dropping
+    // it with the `animation` shorthand must not take the inline delay along.
+    scope.dispatchEvent(cancelEvent(ACTIVE(CROSSFADE), 0));
+    expect(scope.style.animation).not.toContain("none");
+    expect(scope.style.animationDelay).toBe("0.2s");
+    dispose();
+    expect(scope.style.animationDelay).toBe("0.2s");
+  });
+
   it("an interrupted recovery does not bleed its rejoin delay into the next transition", () => {
     const scope = newDiv();
     // No consumer delay this time: the element starts clean.

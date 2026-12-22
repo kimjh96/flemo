@@ -230,7 +230,7 @@ describe("layerSettleHold", () => {
     holdScopeLayer(scope, cupertino(), true);
     expect(scope.style.willChange).toContain("filter");
     expect(scope.style.willChange).toContain("transform");
-    expect(scope.style.contain).toBe("paint layout");
+    expect(scope.style.contain).toBe("layout paint");
     releaseScopeLayerAfterSettle(scope);
     vi.advanceTimersByTime(LAYER_SETTLE_MS);
     // Released to the CONSUMER's original values, not deleted.
