@@ -531,6 +531,16 @@ rule(none, [
 // Each is allowed only where the carry is exact, which is what the two guards
 // below decide.
 rule(SAFE, ["background-image", "box-shadow"]);
+// CSS Backgrounds 4 makes `box-shadow` a shorthand, and an engine that
+// implements it enumerates these instead of the property itself. They say
+// nothing the shorthand does not, and `shadowCarries` decides on the shorthand.
+rule(SAFE, [
+  "box-shadow-color",
+  "box-shadow-offset",
+  "box-shadow-blur",
+  "box-shadow-spread",
+  "box-shadow-position"
+]);
 
 /**
  * Whether the engine's `background-size` carry draws what this box would.
