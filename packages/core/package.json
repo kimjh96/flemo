@@ -44,12 +44,12 @@
   },
   "dependencies": {
     "path-to-regexp": "^8.4.2",
-    "zustand": "^5.0.16"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@flemo/eslint-config": "workspace:*",
     "@flemo/tsconfig": "workspace:*",
-    "@types/node": "^24.13.1",
+    "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.0",
     "csstype": "^3.2.3",
     "eslint": "^9.39.5",
