@@ -34,9 +34,9 @@ Release timing uses remaining distance, recent speed, the authored duration ceil
 
 A drag stages one paused animation per rider and nothing else. A rider whose only transform is a two-pose slide on one axis is seeked to the time nearest the finger that puts it on a whole device pixel, so a slow parallax side is never held at a fractional offset. An unmeasurable rider, such as a screen waking from `display: none`, is seeked unaligned until measurable.
 
-The release is born running at the pose on screen. `riderSwipe` reads every rider's computed pose before changing any animation, cancels the drag animation, and creates one animation in the same task: the rest of the path, on the rest of the authored cubic-bezier (`splitCubicBezier`), lasting the release duration.
+The release starts at the pose on screen and runs the rest of the path, on the rest of the authored cubic-bezier (`splitCubicBezier`), for the release duration. `riderSwipe` reads every rider's computed pose before changing any animation. A two-pose path then runs as an inline CSS transition: the pose is written inline under the swipe's writer, the drag animation is cancelled, style is flushed once for all riders, and each rider transitions to its end. A cancel clears those inline writes at landing; a commit leaves the landed pose for COMPLETED cleanup.
 
-Nothing is written into its clock after birth: WebKit does not keep a held animation on the compositor once its time, rate, or start is rewritten. A curve without handles, or a pose the host does not report, falls back to the whole path born with a negative delay.
+A path with stops stays a Web Animation, born running in the same task that cancels the drag. Nothing is written into its clock after birth: WebKit does not keep a held animation on the compositor once its time, rate, or start is rewritten. A curve without handles, or a pose the host does not report, falls back to the whole path as a Web Animation born with a negative delay.
 
 ## Release ownership and cleanup
 
