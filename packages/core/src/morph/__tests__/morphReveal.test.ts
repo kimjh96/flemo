@@ -221,6 +221,28 @@ describe("revealHolds", () => {
     ).toBe(false);
   });
 
+  it("decides a shadow on the shorthand where an engine enumerates its longhands", () => {
+    const longhands = {
+      "box-shadow-color": "rgba(0, 0, 0, 0.4)",
+      "box-shadow-offset": "0px 4px",
+      "box-shadow-blur": "8px",
+      "box-shadow-spread": "0px"
+    };
+    const holds = (shadow: string, position: string) =>
+      revealHolds(
+        mount(),
+        styleOf({
+          ...PLAIN,
+          ...longhands,
+          "box-shadow-position": position,
+          "box-shadow": shadow
+        }),
+        {}
+      );
+    expect(holds("rgba(0, 0, 0, 0.4) 0px 4px 8px", "outset")).toBe(true);
+    expect(holds("rgba(0, 0, 0, 0.4) 0px 4px 8px inset", "inset")).toBe(false);
+  });
+
   it("holds content-visibility and clip to their own values", () => {
     expect(revealHolds(mount(), styleOf({ ...PLAIN, "content-visibility": "visible" }), {})).toBe(
       true

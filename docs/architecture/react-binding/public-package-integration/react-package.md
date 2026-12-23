@@ -6,9 +6,9 @@ The supplied `packages/react/package.json` names `@flemo/react` at version `2.6.
 
 The manifest declares `type: "module"`. Both `main` and `module` point to `./dist/index.mjs`; `types` points to `./dist/index.d.ts`. There is no `exports` map. These fields do not establish additional supported subpath APIs.
 
-React and React DOM are peers with range `^19.2.8` each. Development dependencies separately declare `react` and `react-dom` as `^19.3.0`; these ranges do not replace consumer peer requirements.
+React and React DOM are peers with range `^19.2.8` each. Development dependencies separately declare `react` and `react-dom` as `^19.3.1`; these ranges do not replace consumer peer requirements.
 
-Runtime dependencies are `@flemo/core: workspace:*`, `path-to-regexp: ^8.4.2`, and `zustand: ^5.0.15`. The workspace declaration does not show the dependency range produced in a published package.
+Runtime dependencies are `@flemo/core: workspace:*`, `path-to-regexp: ^8.4.2`, and `zustand: ^5.1.0`. The workspace declaration does not show the dependency range produced in a published package.
 
 ## Packaging and validation
 

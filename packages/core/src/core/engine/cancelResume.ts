@@ -118,6 +118,12 @@ export const wireCancelResume = (config: CancelResumeConfig) => {
   //   "clear" — strip any rejoin delay (a watchdog full-restart from `from`).
   const restart = (delay: { mode: "keep" | "clear" } | { mode: "set"; seconds: number }) => {
     midRestart = true;
+    // The `animation` shorthand resets every longhand, so the drop below erases
+    // an inline `animation-delay` along with the animation. Read (and lease) the
+    // delay BEFORE it: afterwards the consumer's own value is already gone, and
+    // the lease would capture, then restore, an empty one.
+    const inlineDelay = element.style.animationDelay;
+    if (delay.mode === "set") trackInlineWrite(element, "animation-delay", config.writer);
     element.style.animation = "none";
     void element.offsetWidth;
     element.style.removeProperty("animation");
@@ -125,9 +131,10 @@ export const wireCancelResume = (config: CancelResumeConfig) => {
       element.style.removeProperty("animation-delay");
       wroteRejoinDelay = false;
     } else if (delay.mode === "set") {
-      trackInlineWrite(element, "animation-delay", config.writer);
       element.style.animationDelay = cssSeconds(delay.seconds);
       wroteRejoinDelay = true;
+    } else {
+      element.style.animationDelay = inlineDelay;
     }
     midRestart = false;
   };
