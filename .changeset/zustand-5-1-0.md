@@ -3,4 +3,4 @@
 "@flemo/react": patch
 ---
 
-Require zustand ^5.0.16 for the navigation stores.
+Require zustand ^5.1.0 for the navigation stores.

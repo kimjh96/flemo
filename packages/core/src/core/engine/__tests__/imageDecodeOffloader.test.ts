@@ -22,6 +22,14 @@ import {
 const PARKED_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
+// jsdom drives its frames with a one-shot `setTimeout`, so a frame requested
+// under fake timers must run before they go: dropped with them, it leaves jsdom
+// waiting forever and no later test in this file gets another frame.
+const restoreRealTimers = () => {
+  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+};
+
 describe("shouldOffloadImage", () => {
   it("flags only sources far beyond the box's device pixels", () => {
     // The measured production case: a 4971×7456 original in a 44px slot.
@@ -524,7 +532,7 @@ describe("createImageDecodeOffloader scaled-result cache", () => {
 describe("createImageDecodeOffloader degraded and terminal paths", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    vi.useRealTimers();
+    restoreRealTimers();
     document.body.innerHTML = "";
   });
 
@@ -544,8 +552,9 @@ describe("createImageDecodeOffloader degraded and terminal paths", () => {
     const image = freshImage("https://cdn.example/huge.jpg");
     document.body.appendChild(image);
     await vi.advanceTimersByTimeAsync(0);
-    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-    await vi.advanceTimersByTimeAsync(0);
+    const frame = new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    await vi.advanceTimersByTimeAsync(20);
+    await frame;
     expect(image.getAttribute("src")).toBe(PARKED_PIXEL);
 
     // No worker will ever answer: the safety timeout reveals the original.
@@ -683,7 +692,7 @@ describe("createImageDecodeOffloader branch edges", () => {
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
     vi.unstubAllGlobals();
-    vi.useRealTimers();
+    restoreRealTimers();
     document.body.innerHTML = "";
   });
 

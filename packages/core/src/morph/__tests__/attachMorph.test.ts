@@ -48,6 +48,26 @@ const animationEndEvent = (name: string) => {
   return event;
 };
 
+// One leg of an inline `animation` list, read by meaning: the order a
+// serializer writes the parts in, and which defaults it drops, is not the
+// runtime's behavior.
+const animationLeg = (element: HTMLElement | null | undefined, leg: string) => {
+  const text = (element?.style.animation ?? "")
+    .split(/,(?![^(]*\))/)
+    .find((entry) => new RegExp(`-${leg}(?![\\w-])`).test(entry));
+  if (text === undefined) return undefined;
+  const [duration = 0, delay = 0] = [...text.matchAll(/(?:^|\s)(-?[\d.]+)s(?=\s|$)/g)].map(
+    (match) => Number(match[1])
+  );
+  return {
+    name: /\S*flemo-morph-\S+/.exec(text)?.[0],
+    duration,
+    delay,
+    fillsBoth: /\sboth(?=\s|$)/.test(text),
+    steps: /steps\([^)]*\)/.exec(text)?.[0]
+  };
+};
+
 const makeScreen = (transitionName: string, active: boolean) => {
   const screen = document.createElement("div");
   screen.setAttribute(SCREEN_ATTR, "");
@@ -149,7 +169,7 @@ describe("attachMorph", () => {
     // be front-loaded, and a travel borrowed from that curve would jump rather
     // than move. And there is no fade on the arrival: it is opaque from its
     // first frame (see the hand-over test).
-    expect(hero.style.animation).toContain("-travel 0.400s");
+    expect(animationLeg(hero, "travel")).toMatchObject({ duration: 0.4 });
     expect(hero.style.animation).not.toContain("-fade");
     expect(hero.style.animation).toContain("cubic-bezier(0.4, 0, 0.2, 1)");
   });
@@ -172,8 +192,11 @@ describe("attachMorph", () => {
 
     expect(hero.style.animation).not.toContain("-fade");
     // The departure goes in one frame, at the moment the arrival takes over.
-    expect(thumbnail.style.animation).toContain("-fade 0.017s");
-    expect(thumbnail.style.animation).toContain("0.000s both");
+    expect(animationLeg(thumbnail, "fade")).toMatchObject({
+      duration: 0.017,
+      delay: 0,
+      fillsBoth: true
+    });
   });
 
   it("paints the departure through the head, not the arrival", () => {
@@ -221,8 +244,9 @@ describe("attachMorph", () => {
       // starts moving.
       // And it is a STEP on both sides, not two ramps crossing: every frame
       // that renders shows exactly one of the pair.
-      expect(ghost.style.animation).toContain("-fade 0.017s steps(1, start) 0.033s both");
-      expect(wide.style.animation).toContain("-fade 0.017s steps(1, start) 0.033s both");
+      const step = { duration: 0.017, delay: 0.033, fillsBoth: true, steps: "steps(1, start)" };
+      expect(animationLeg(ghost, "fade")).toMatchObject(step);
+      expect(animationLeg(wide, "fade")).toMatchObject(step);
       // Held, not transparent: an arrival that paints nothing has no raster for
       // the step to promote, and the frame it fires on lands blank.
       const fade = inserted.find((rule) => rule.includes("-fade") && rule.includes("opacity: 1"))!;
@@ -282,8 +306,11 @@ describe("attachMorph", () => {
       // `layout` runs at 0.4s and the desktop head for a replace is 33ms, so
       // the animation is 0.433s long, starts at 0, and holds its from-pose for
       // the first 7.621% of it — the head's own length.
-      expect(wide.style.animation).toContain("-travel 0.433s");
-      expect(wide.style.animation).toContain("0.000s both");
+      expect(animationLeg(wide, "travel")).toMatchObject({
+        duration: 0.433,
+        delay: 0,
+        fillsBoth: true
+      });
       const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
       expect(travel).toContain("0%, 7.621% {");
       expect(travel).not.toContain("from {");
@@ -515,7 +542,7 @@ describe("attachMorph", () => {
     expect(meta.style.textOverflow).toBe("ellipsis");
 
     // And dropped at the landing with the rest of the transition's inline style.
-    meta.dispatchEvent(animationEndEvent(`${meta.style.animation.split(" ")[0]}`));
+    meta.dispatchEvent(animationEndEvent(animationLeg(meta, "travel")!.name!));
     expect(meta.style.whiteSpace).toBe("");
   });
 
@@ -976,7 +1003,7 @@ describe("attachMorph", () => {
     const hero = makeMorph(detail, [0, 0, 400, 300]);
     attachMorph(hero, { layoutId: "photo-1", navigateStore: store });
 
-    expect(hero.style.animation).toContain("-travel 0.400s");
+    expect(animationLeg(hero, "travel")).toMatchObject({ duration: 0.4 });
   });
 
   it("grows TYPE instead of scaling it", () => {
@@ -1470,10 +1497,10 @@ describe("attachMorph", () => {
     // rather than an empty value the keyframe would drop.
     layer.setAttribute(MORPH_LAYER_ATTR, "");
     revealTransition((card, end) => {
-      if (end === shadowed) card.style.boxShadow = "rgba(0, 0, 0, 0.2) 0px 4px 12px 0px";
+      card.style.boxShadow = end === shadowed ? "rgba(0, 0, 0, 0.2) 0px 4px 12px" : "none";
     });
     const shade = inserted.filter((rule) => rule.includes("-shade")).join("\n");
-    expect(shade).toContain("box-shadow: rgba(0, 0, 0, 0.2) 0px 4px 12px 0px");
+    expect(shade).toContain("box-shadow: rgba(0, 0, 0, 0.2) 0px 4px 12px");
     expect(shade).toContain("box-shadow: none");
   });
 
@@ -2257,7 +2284,7 @@ describe("attachMorph", () => {
     expect(paint).toContain("border-color: rgb(200, 210, 220)");
     expect(paint).toContain("border-width: 2px");
     expect(paint).toContain("border-width: 0px");
-    expect(paint).toContain("box-shadow: rgba(0, 0, 0, 0.2) 0px 4px 12px 0px");
+    expect(paint).toContain("box-shadow: rgba(0, 0, 0, 0.2) 0px 4px 12px");
     expect(paint).toContain("box-shadow: none");
     expect(paint).toContain("color: rgb(0, 0, 0)");
     expect(paint).toContain("color: rgb(255, 255, 255)");
@@ -2285,8 +2312,7 @@ describe("attachMorph", () => {
 
     const ghost = layer.querySelector<HTMLElement>("[data-flemo-morph-ghost]")!;
     // `layout` runs 0.4s; the copy now dissolves over more than half of it.
-    const window = /-fade (\d+\.\d+)s/.exec(ghost.style.animation)!;
-    expect(Number(window[1])).toBeGreaterThan(0.2);
+    expect(animationLeg(ghost, "fade")!.duration).toBeGreaterThan(0.2);
   });
 
   it("cuts the departure from the transition's first frame, with no window to be caught in", () => {
@@ -2665,9 +2691,12 @@ describe("attachMorph", () => {
       // Its own duration, its own delay, its own cross-fade window — and the
       // authored translate ADDED to the measured travel, since both are
       // translations on one clock and the move channel carries them together.
-      expect(hero.style.animation).toContain("-travel 0.500s");
-      expect(hero.style.animation).toContain("0.050s both");
-      expect(hero.style.animation).toContain("-fade 0.125s");
+      expect(animationLeg(hero, "travel")).toMatchObject({
+        duration: 0.5,
+        delay: 0.05,
+        fillsBoth: true
+      });
+      expect(animationLeg(hero, "fade")).toMatchObject({ duration: 0.125 });
       const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
       expect(travel).toContain("--flemo-move-x: 60px;");
     } finally {
@@ -2861,7 +2890,7 @@ describe("attachMorph", () => {
       // The ghost dissolves over the transition, never past it: a fade still
       // running at the landing is a copy of the departure left on the layer.
       const ghost = layer.querySelector<HTMLElement>("[data-flemo-morph-ghost]");
-      expect(ghost?.style.animation ?? "").toContain("0.400s");
+      expect(animationLeg(ghost, "fade")).toMatchObject({ duration: 0.4 });
     } finally {
       morphTransitionMap.delete("long-faded" as never);
     }
