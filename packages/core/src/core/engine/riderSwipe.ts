@@ -1,4 +1,8 @@
-import animateInline from "@transition/animateInline";
+import animateInline, {
+  clearInlineAnimation,
+  settleInlineDecls,
+  writeInlineDecls
+} from "@transition/animateInline";
 import { easingToCss, TRANSFORM_PROPS, targetToDecls } from "@transition/compileTransitionStyles";
 import {
   easeControlPoints,
@@ -290,6 +294,36 @@ interface ReleasePlan {
   readonly delay: number;
 }
 
+const declsOf = (frame: Keyframe, properties: readonly string[]) =>
+  properties.map((property) => ({ property: kebab(property), value: String(frame[property]) }));
+
+/**
+ * The properties a release can hand to a CSS transition, or null when it has to
+ * stay a Web Animation: a path with stops in it, a release born part of the way
+ * in, or an end pose that does not name every property the release moves.
+ */
+const transitionPropertiesOf = (plan: ReleasePlan): string[] | null => {
+  if (plan.delay !== 0 || plan.frames.length !== 2) return null;
+  const [start, end] = plan.frames as [Keyframe, Keyframe];
+  const properties = propertiesOf([start]);
+  if (properties.length === 0) return null;
+  return properties.every((property) => end[property] !== undefined) ? properties : null;
+};
+
+// TEMPORARY, for the iPad A/B: `?flemo-swipe-release=animation` brings back the
+// Web Animation release, `=transition` the default. Read as the page loads,
+// because a push replaces the URL before the first swipe can ask, and kept for
+// the tab. Remove before this ships.
+const releaseByAnimation = ((): boolean => {
+  try {
+    const asked = new URLSearchParams(location.search).get("flemo-swipe-release");
+    if (asked) sessionStorage.setItem("flemo:swipe-release", asked);
+    return sessionStorage.getItem("flemo:swipe-release") === "animation";
+  } catch {
+    return false;
+  }
+})();
+
 /**
  * The motion a release runs: the rest of the path the finger left, on the rest
  * of the author's curve, in the time the release settled on.
@@ -513,12 +547,41 @@ export const beginRiderSwipe = (
       // Every pose is read before any animation changes, so the reads cost one
       // style resolution rather than one per rider.
       const plans = staged.map((rider) => planRelease(rider, commit, spanMs));
+      // A RELEASE THAT CAN BE A CSS TRANSITION IS ONE.
+      //
+      // A Web Animation born at release still stuttered on an iPad Pro, where
+      // a button pop over the same screens is clean. The inline CSS transition
+      // is the release WebKit was judged smooth on before the drag became an
+      // animation (see the settle in animateInline). So the pose on screen is
+      // written inline and the drag let go, style is flushed once for every
+      // rider, and then each one transitions to its end on the rest of the
+      // author's curve. A path with stops keeps the Web Animation.
+      const inline = staged.map((rider, index) => {
+        const plan = plans[index];
+        const properties = plan && !releaseByAnimation ? transitionPropertiesOf(plan) : null;
+        if (!plan || !properties) return null;
+        writeInlineDecls(rider.element, declsOf(plan.frames[0]!, properties), writer);
+        rider.animation.cancel();
+        return { properties, end: declsOf(plan.frames[1]!, properties) };
+      });
+      const first = staged.find((_, index) => inline[index]);
+      if (first) void first.element.offsetWidth;
       const landings: Promise<void>[] = [];
       staged.forEach((rider, index) => {
         const plan = plans[index]!;
+        const settle = inline[index];
         if (commit) rider.element.setAttribute(SKIP_ANIMATION_ATTR, "true");
         let release: Animation | null = null;
-        if (plan) {
+        let transitioned: Promise<void> | null = null;
+        if (plan && settle) {
+          transitioned = settleInlineDecls(
+            rider.element,
+            settle.end,
+            { duration: plan.duration / 1000, delay: 0, easing: plan.easing },
+            writer,
+            false
+          );
+        } else if (plan) {
           rider.animation.cancel();
           release = rider.element.animate(plan.frames, {
             duration: plan.duration,
@@ -556,6 +619,10 @@ export const beginRiderSwipe = (
                 // what this path left behind before the drag became an
                 // animation; the transition's COMPLETED cleanup strips it.
                 void animateInline(rider.element, rider.to, { duration: 0 }, writer);
+              } else if (settle) {
+                // A cancel lands on the rest pose, so the release's own inline
+                // writes go and the rest style takes the element back.
+                clearInlineAnimation(rider.element, settle.properties.map(kebab), writer);
               }
               // BOTH DIRECTIONS HAND THE ELEMENT BACK.
               //
@@ -575,6 +642,7 @@ export const beginRiderSwipe = (
             // Forward in both directions, so the landing is the ordinary
             // `finish` either way.
             release?.addEventListener("finish", land, { once: true });
+            void transitioned?.then(land);
             // The backstop the transition's own resolver keeps, for the same
             // reason: an animation torn down before it finishes fires nothing,
             // and a caller waiting on this must not wait for ever.

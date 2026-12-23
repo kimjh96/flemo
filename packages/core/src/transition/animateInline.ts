@@ -1,4 +1,4 @@
-import { easingToCss, targetToDecls } from "@transition/compileTransitionStyles";
+import { easingToCss, targetToDecls, type CssDecl } from "@transition/compileTransitionStyles";
 
 import type { SwipeAnimate } from "@transition/typing";
 
@@ -154,16 +154,7 @@ const animateInline = (
   const easing = easingToCss(options.ease);
 
   if (duration <= 0 && delay <= 0) {
-    // A re-grab writes through here every pointermove: `transition: none` in
-    // the same commit concludes any settle still running and takes the value
-    // the finger asks for, so the motion departs from the finger, never from
-    // a stale target.
-    el.style.transition = "none";
-    transitionWriters.set(el, writer);
-    for (const d of decls) {
-      trackInlineWrite(el, d.property, writer);
-      el.style.setProperty(d.property, d.value);
-    }
+    writeInlineDecls(el, decls, writer);
     return Promise.resolve();
   }
 
@@ -181,6 +172,45 @@ const animateInline = (
   // ways: on WebKit the compositor one is smooth and the scrubbed one is not,
   // and on Blink the two are indistinguishable — so there is no tier left to
   // keep, and no second mechanism to carry.
+  return settleInlineDecls(el, decls, { duration, delay, easing }, writer);
+};
+
+/**
+ * Write CSS declarations inline at once, concluding any settle still running.
+ * The lease is staked under `writer` (see above).
+ */
+export const writeInlineDecls = (
+  el: HTMLElement,
+  decls: readonly CssDecl[],
+  writer?: symbol
+): void => {
+  // A re-grab writes through here every pointermove: `transition: none` in
+  // the same commit concludes any settle still running and takes the value
+  // the finger asks for, so the motion departs from the finger, never from
+  // a stale target.
+  el.style.transition = "none";
+  transitionWriters.set(el, writer);
+  for (const d of decls) {
+    trackInlineWrite(el, d.property, writer);
+    el.style.setProperty(d.property, d.value);
+  }
+};
+
+/**
+ * Settle CSS declarations inline as a CSS `transition` from the element's
+ * current style. Resolves when the motion lands (never rejects).
+ *
+ * `flush: false` is for a caller that settles several elements together and has
+ * already flushed style once for all of them after writing their start poses.
+ */
+export const settleInlineDecls = (
+  el: HTMLElement,
+  decls: readonly CssDecl[],
+  timing: { duration: number; delay: number; easing: string },
+  writer?: symbol,
+  flush = true
+): Promise<void> => {
+  const { duration, delay, easing } = timing;
   const transitionList = decls
     .map((d) => `${d.property} ${duration}s ${easing} ${delay}s`)
     .join(", ");
@@ -188,7 +218,7 @@ const animateInline = (
   transitionWriters.set(el, writer);
   // Force a reflow so the new `transition` value is in effect before we set
   // the target values (some browsers otherwise coalesce property mutations).
-  void el.offsetWidth;
+  if (flush) void el.offsetWidth;
   for (const d of decls) {
     trackInlineWrite(el, d.property, writer);
     el.style.setProperty(d.property, d.value);
