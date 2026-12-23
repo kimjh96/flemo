@@ -164,6 +164,42 @@ describe("createTransitionEngine watchdog after a renderer stall", () => {
     dispose();
   });
 
+  it("resolves a move past its end while rAF is suspended, on the timer fallback", () => {
+    const scope = newScope(() => [animation("finished", 150)]);
+    const removeSpy = vi.spyOn(scope.style, "removeProperty");
+    const dispose = drive(scope);
+
+    vi.advanceTimersByTime(399);
+    // A background tab: frames are accepted and never run.
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0);
+    vi.advanceTimersByTime(1);
+    expect(rafSpy).toHaveBeenCalled();
+    vi.advanceTimersByTime(99);
+    expect(resolveSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(resolveSpy).toHaveBeenCalledTimes(1);
+    expect(resolveSpy).toHaveBeenCalledWith("task-1");
+    expect(removeSpy).not.toHaveBeenCalledWith("animation");
+
+    rafSpy.mockRestore();
+    removeSpy.mockRestore();
+    dispose();
+  });
+
+  it("drops the timer fallback with the pass that armed it", () => {
+    const scope = newScope(() => [animation("finished", 150)]);
+    const dispose = drive(scope);
+
+    vi.advanceTimersByTime(399);
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockReturnValue(0);
+    vi.advanceTimersByTime(1);
+    dispose();
+    vi.advanceTimersByTime(100);
+    expect(resolveSpy).not.toHaveBeenCalled();
+
+    rafSpy.mockRestore();
+  });
+
   it.each([
     ["absent", () => [] as Animation[]],
     ["idle", () => [animation("idle", null)]],

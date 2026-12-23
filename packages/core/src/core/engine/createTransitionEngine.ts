@@ -72,7 +72,8 @@ const noop = () => {};
 // Timeout insurance for the landing-clear deferral (a clean end resolves a
 // few rAFs after the last motion frame so the COMPLETED flip's commit cannot
 // cut it — see resolvePresented): rAF suspends in background tabs, and the
-// navigation queue must never hang on an invisible deferral.
+// navigation queue must never hang on an invisible deferral. The watchdog's
+// one-frame wait for a queued end carries the same insurance.
 const LANDING_CLEAR_FALLBACK_MS = 100;
 
 // How far past the authored motion span the anchored task gate stays armed —
@@ -1086,10 +1087,15 @@ export default function createTransitionEngine(deps: TransitionEngineDeps): Tran
     // The rendering step the watchdog gives an animation already past its end,
     // for the `animationend` a renderer stall left queued (see onWatchdog).
     let watchdogEndFrame: number | undefined;
+    let watchdogEndFallback: ReturnType<typeof setTimeout> | undefined;
     const clearWatchdog = () => {
       if (watchdogEndFrame !== undefined) {
         cancelAnimationFrame(watchdogEndFrame);
         watchdogEndFrame = undefined;
+      }
+      if (watchdogEndFallback !== undefined) {
+        clearTimeout(watchdogEndFallback);
+        watchdogEndFallback = undefined;
       }
       if (watchdog === undefined) return;
       clearTimeout(watchdog);
@@ -1319,10 +1325,14 @@ export default function createTransitionEngine(deps: TransitionEngineDeps): Tran
         // before frame callbacks in a rendering step, so `onEnd` clears this
         // frame when the end arrives. A frame with no end means the move was
         // shown whole and only its signal was dropped: resolve, never replay.
-        watchdogEndFrame = requestAnimationFrame(() => {
-          watchdogEndFrame = undefined;
+        // The timer covers a suspended rAF. It is not kept in `watchdog`: a
+        // stall shift re-arms that one, which would drop this wait.
+        const settle = () => {
+          clearWatchdog();
           resolve();
-        });
+        };
+        watchdogEndFrame = requestAnimationFrame(settle);
+        watchdogEndFallback = setTimeout(settle, LANDING_CLEAR_FALLBACK_MS);
         return;
       }
       if (clock?.state === "lost" && !watchdogRestarted) {
