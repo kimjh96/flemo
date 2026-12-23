@@ -6,7 +6,8 @@ import {
   createHistoryStore,
   createNavigateStore,
   createTransitionStore,
-  markSelfInducedPop
+  markSelfInducedPop,
+  selfInducedPopPending
 } from "@flemo/core";
 
 import createScreenStore from "@screen/store";
@@ -30,6 +31,10 @@ function RouterScopeProvider({ children }: PropsWithChildren) {
     memory: false,
     markSelfInduced: markSelfInducedPop,
     consume: consumeSelfInducedPop,
+    // The same default guard's third face: without it the history sync cannot tell
+    // that this Router's own step back is still in flight, and would show the
+    // popped screen again.
+    selfInducedPending: selfInducedPopPending,
     life: { alive: true }
   }));
 

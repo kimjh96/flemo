@@ -48,6 +48,9 @@ export function createSelfPopGuard(): SelfPopGuard {
     pending() {
       const now = clock();
       if (count === 0 || now === null || lastMarkAt === null) return false;
+      // The gate's backstop is borrowed, not a measured `history.back()` delay:
+      // it is well above the hundreds of ms seen in flemo#579, and past it the
+      // sync only does what it did before it could ask.
       return now - lastMarkAt < TRANSITION_GATE_BACKSTOP_MS;
     }
   };
