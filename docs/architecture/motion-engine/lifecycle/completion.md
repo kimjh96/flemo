@@ -18,4 +18,4 @@ Passive screens perform equivalent cleanup in their COMPLETED branch. The transi
 
 `scheduleLanding` releases arrival, response, image, and transition-window holds together two rAFs after COMPLETED. Interruptions release immediately. A new navigation within this pending window first calls `landNow()`.
 
-`layerSettleHold` keeps participant compositor promotions pinned until both `LAYER_SETTLE_MS` has elapsed after the flip and the transition window is idle, avoiding a full-viewport demotion repaint on convergence frames.
+`layerSettleHold` keeps participant compositor promotions pinned until both `LAYER_SETTLE_MS` has elapsed after the flip and the transition window is idle, avoiding a full-viewport demotion repaint on convergence frames. See [layer settle hold](layer-settle-hold.md) for ownership and re-hold rules, and [landing governor](landing-governor.md) for how a slide's easing is reshaped to rest early.

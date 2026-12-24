@@ -4,11 +4,66 @@ When `animHoldReleased` becomes true, the engine effect reruns and starts the co
 
 From the first transitional commit, rather than release, the engine arms cold-side protection for the push/replace entrant or returning pop screen:
 
-- `arrivalHold`: a `MutationObserver` hides mid-transition swaps and additions with `[data-flemo-held-arrival] { display: none !important }`, then reflects them in one rest commit. Early arming is necessary because a release-frame commit can age the compiled clock.
-- `invisibleAnimationHold`: pauses invisible consumer animations, including culled skeleton shimmer subtrees whose first composite can stall presentation.
+- `arrivalHold`: a `MutationObserver` hides mid-transition swaps and additions with `[data-flemo-held-arrival] { display: none !important }`, then reflects them in one rest commit. Early arming is necessary because a release-frame commit can age the compiled clock. See [arrival hold rules](#arrival-hold-rules) for what is held and what is exempt.
+- `invisibleAnimationHold`: pauses invisible consumer animations, including culled skeleton shimmer subtrees whose first composite can stall presentation. See [invisible animation hold](invisible-animation-hold.md) for its contracts.
 - `responseHold`: patches `window.fetch` to park mid-transition response resolutions for every method except streams, then releases them as one rest batch. Its backstop is the full choreography span plus 1500 ms.
-- `beginTransitionWindow`: exposes a global latch so out-of-engine systems, including the image-decode offloader, defer reveals until rest.
+- `beginTransitionWindow`: exposes a global latch so out-of-engine systems, including the image-decode offloader, defer reveals until rest. See [transition window](transition-window.md) for the latch and [image decode offloader](../image-decode-offloader.md) for its contracts.
 
-`stampAsyncImageDecode` runs for every active or passive participant before any early-return branch. `holdParticipantLayers` pins compiled `will-change` and `contain` promotions inline for the transition and stamps desktop-Blink governed landing easing.
+`stampAsyncImageDecode` runs for every active or passive participant before any early-return branch. `holdParticipantLayers` pins compiled `will-change` and `contain` promotions inline for the transition and stamps governed landing easing where the [landing governor](landing-governor.md) engages.
 
 Compiled Blink transitions also start a lazy, session-persistent no-op rAF frame-pacing keepalive and the display-interval probe: Chrome on macOS ProMotion presents unevenly when the main thread is idle.
+
+See [participant collection](participant-collection.md) for which elements and animations belong to a transition.
+
+See [native stall anchor](native-stall-anchor.md) for the clock corrections available to animations presented from the main thread.
+
+## Arrival hold rules
+
+`createArrivalHold(scope)` in `packages/core/src/core/engine/arrivalHold.ts` observes the scope's subtree and returns its release function. Without `MutationObserver`, it does nothing. These rules describe the source; no test was run for this assessment. See [participants and spans](participants-and-spans.md#arrival-hold) for which screen is held and when it lands.
+
+### What is held
+
+| Mutation | Treatment |
+| --- | --- |
+| Element added | Marked with `data-flemo-held-arrival`, which hides it until release. |
+| Element or text node removed as part of a swap | Put back in its spot until release. |
+| Removal that is not part of a swap | Reflects live. |
+| Text or attribute write on an existing node | Reverted before paint, then the latest value is replayed at release. |
+| Text node added | Not held. Only elements can carry the marker. |
+
+A removal is part of a swap in either of these cases:
+
+- A nonexempt element was added under the same parent in the same observer delivery.
+- The parent already contains a held arrival. React can remove a fallback in a later commit than the one that inserted its content.
+
+Other removals, such as a closing overlay, reflect live because putting them back would paint ghost UI over the moving screen. Nothing is put back if the parent has itself left the document.
+
+A held arrival that is removed before release was never visible. It loses its marker and is not put back.
+
+### Reverting in-place writes
+
+For each text node or attribute, the hold tracks the value on screen and the latest value the consumer wrote. All records for one key in a delivery produce one decision, because the hold's own reverts also reach the observer and must not be mistaken for consumer writes. A write that leaves the value unchanged is not tracked.
+
+### What is exempt
+
+These exemptions cover arrivals and in-place writes only:
+
+- Parts, morphs, morph slots, and images owned by the [image decode offloader](../image-decode-offloader.md), including anything inside them. flemo's runtime writes to these. Holding a morph as it comes home would hide it at the moment it lands.
+- Anything inside an arrival that is already held.
+
+They do not cover departures: removed nodes are not checked against this list. A Part or morph that is removed as part of a swap is put back until release like any other node.
+
+These exemptions cover in-place writes only:
+
+- Attribute writes on the scope element, and text writes on text nodes directly under it.
+- Any attribute whose name starts with `data-flemo`.
+- The `style` attribute of an element carrying the image-hold marker. The image hold owns that channel. Replaying it at rest once restored `display: none` after the image hold had ended and left images blank.
+
+### Release order
+
+Release performs these steps synchronously:
+
+1. Stop observing.
+2. Remove the departures that were put back.
+3. Stamp async decoding on images in each held arrival, then remove its marker.
+4. Replay the latest text and attribute values on nodes that are still connected. An attribute whose latest value is absent is removed.
