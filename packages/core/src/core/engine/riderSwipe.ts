@@ -1,5 +1,6 @@
 import animateInline, {
   clearInlineAnimation,
+  landInlineSettle,
   settleInlineDecls,
   writeInlineDecls
 } from "@transition/animateInline";
@@ -301,28 +302,20 @@ const declsOf = (frame: Keyframe, properties: readonly string[]) =>
  * The properties a release can hand to a CSS transition, or null when it has to
  * stay a Web Animation: a path with stops in it, a release born part of the way
  * in, or an end pose that does not name every property the release moves.
+ *
+ * A custom property stays one too. Unless it is registered it does not
+ * interpolate, and a transition would jump it at once where the drag, the pop
+ * and a Web Animation all flip it halfway.
  */
 const transitionPropertiesOf = (plan: ReleasePlan): string[] | null => {
   if (plan.delay !== 0 || plan.frames.length !== 2) return null;
   const [start, end] = plan.frames as [Keyframe, Keyframe];
   const properties = propertiesOf([start]);
   if (properties.length === 0) return null;
-  return properties.every((property) => end[property] !== undefined) ? properties : null;
+  return properties.every((property) => !property.startsWith("--") && end[property] !== undefined)
+    ? properties
+    : null;
 };
-
-// TEMPORARY, for the iPad A/B: `?flemo-swipe-release=animation` brings back the
-// Web Animation release, `=transition` the default. Read as the page loads,
-// because a push replaces the URL before the first swipe can ask, and kept for
-// the tab. Remove before this ships.
-const releaseByAnimation = ((): boolean => {
-  try {
-    const asked = new URLSearchParams(location.search).get("flemo-swipe-release");
-    if (asked) sessionStorage.setItem("flemo:swipe-release", asked);
-    return sessionStorage.getItem("flemo:swipe-release") === "animation";
-  } catch {
-    return false;
-  }
-})();
 
 /**
  * The motion a release runs: the rest of the path the finger left, on the rest
@@ -549,16 +542,18 @@ export const beginRiderSwipe = (
       const plans = staged.map((rider) => planRelease(rider, commit, spanMs));
       // A RELEASE THAT CAN BE A CSS TRANSITION IS ONE.
       //
-      // A Web Animation born at release still stuttered on an iPad Pro, where
-      // a button pop over the same screens is clean. The inline CSS transition
-      // is the release WebKit was judged smooth on before the drag became an
-      // animation (see the settle in animateInline). So the pose on screen is
-      // written inline and the drag let go, style is flushed once for every
-      // rider, and then each one transitions to its end on the rest of the
-      // author's curve. A path with stops keeps the Web Animation.
+      // It is the settle an authored swipe hook already runs (animateInline), so
+      // both kinds of swipe come home on one mechanism, and a navigation that
+      // starts over a running release takes the screen from closer to where it
+      // is drawn (measured on Blink: a 35px step where the Web Animation
+      // release left 270px). The pose on screen is written inline and the drag
+      // let go, style is flushed once for every rider, and then each one
+      // transitions to its end on the rest of the author's curve. What a
+      // transition cannot carry keeps the Web Animation (see
+      // `transitionPropertiesOf`).
       const inline = staged.map((rider, index) => {
         const plan = plans[index];
-        const properties = plan && !releaseByAnimation ? transitionPropertiesOf(plan) : null;
+        const properties = plan ? transitionPropertiesOf(plan) : null;
         if (!plan || !properties) return null;
         writeInlineDecls(rider.element, declsOf(plan.frames[0]!, properties), writer);
         rider.animation.cancel();
@@ -618,7 +613,14 @@ export const beginRiderSwipe = (
                 // WebKit did not honour it. An inline write does, and it is
                 // what this path left behind before the drag became an
                 // animation; the transition's COMPLETED cleanup strips it.
-                void animateInline(rider.element, rider.to, { duration: 0 }, writer);
+                //
+                // A CSS transition already ended on that inline value, so there
+                // is nothing to write, and writing would be wrong: only the
+                // screens hold the navigation back, so a dim can land after
+                // COMPLETED has cleaned it and would keep the pose for good
+                // (WebKit, on every commit).
+                if (settle) landInlineSettle(rider.element, writer);
+                else void animateInline(rider.element, rider.to, { duration: 0 }, writer);
               } else if (settle) {
                 // A cancel lands on the rest pose, so the release's own inline
                 // writes go and the rest style takes the element back.

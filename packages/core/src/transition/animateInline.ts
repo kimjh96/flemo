@@ -34,11 +34,25 @@ const inlineLeases = new WeakMap<HTMLElement, Map<string, InlineLease>>();
 // their own teardown paths, so a shared token is safe for them.
 const GLOBAL_WRITER = Symbol("flemo-inline-writer");
 
-// Who last wrote the element's inline `transition` (the instant path's
-// "none", the no-WAAPI fallback's property list). The reset in
-// clearInlineAnimation is scoped by it: writer A's cleanup must not clip a
-// fallback transition writer B is still running on the same element.
-const transitionWriters = new WeakMap<HTMLElement, symbol | undefined>();
+// The lease on the element's inline `transition` (the instant path's "none", a
+// settle's property list): the element's OWN value before flemo first wrote it,
+// and who wrote it last. The property is single-valued, so it has one writer
+// rather than a set of stakes, and the reset in clearInlineAnimation is scoped
+// by it: writer A's cleanup must not clip a transition writer B is still
+// running on the same element.
+interface TransitionLease {
+  original: string;
+  writer: symbol | undefined;
+}
+const transitionLeases = new WeakMap<HTMLElement, TransitionLease>();
+
+// The only way flemo writes an inline `transition`. The first write captures
+// the consumer's own value; later ones, whoever makes them, keep that capture.
+const writeTransition = (el: HTMLElement, value: string, writer?: symbol) => {
+  const original = transitionLeases.get(el)?.original ?? el.style.transition;
+  transitionLeases.set(el, { original, writer });
+  el.style.transition = value;
+};
 
 // Register a lease BEFORE writing `property` inline: captures the element's
 // current value as the original the FIRST time this property is leased
@@ -57,7 +71,12 @@ export const trackInlineWrite = (
   }
   let entry = lease.get(property);
   if (!entry) {
-    entry = { original: el.style.getPropertyValue(property), owners: new Set() };
+    // A running settle's own `transition` is not the element's.
+    const held = property === "transition" ? transitionLeases.get(el) : undefined;
+    entry = {
+      original: held ? held.original : el.style.getPropertyValue(property),
+      owners: new Set()
+    };
     lease.set(property, entry);
   }
   entry.owners.add(owner);
@@ -70,8 +89,15 @@ export const trackInlineWrite = (
 export const concludeInlineSettle = (el: HTMLElement, owner?: symbol) => {
   if (!isHTMLElement(el)) return;
   trackInlineWrite(el, "transition", owner);
-  el.style.transition = "none";
-  transitionWriters.set(el, owner);
+  writeTransition(el, "none", owner);
+};
+
+// Stop the settle `writer` ran, leaving the values it landed on. A no-op once
+// that settle is no longer the element's: a landing that arrives after the
+// navigation's cleanup must not write onto an element already handed back.
+export const landInlineSettle = (el: HTMLElement, writer?: symbol) => {
+  const held = transitionLeases.get(el);
+  if (held && held.writer === writer) writeTransition(el, "none", writer);
 };
 
 // Drop any inline styles animateInline wrote (transform / opacity / filter /
@@ -88,11 +114,12 @@ export const clearInlineAnimation = (el: HTMLElement, properties?: string[], own
   const lease = inlineLeases.get(el);
   // Reset `transition` only under the force form or when THIS owner was its
   // last writer — the property itself is single-valued, so ownership of the
-  // running transition is tracked explicitly.
-  const mayResetTransition = !owner || transitionWriters.get(el) === owner;
-  if (mayResetTransition) {
-    el.style.transition = "";
-    transitionWriters.delete(el);
+  // running transition is tracked explicitly. The reset hands back what the
+  // consumer had there, and a `transition` flemo never wrote is not touched.
+  const transition = transitionLeases.get(el);
+  if (transition && (!owner || transition.writer === owner)) {
+    el.style.transition = transition.original;
+    transitionLeases.delete(el);
   }
   const releaseProperty = (property: string) => {
     const entry = lease?.get(property);
@@ -188,8 +215,7 @@ export const writeInlineDecls = (
   // the same commit concludes any settle still running and takes the value
   // the finger asks for, so the motion departs from the finger, never from
   // a stale target.
-  el.style.transition = "none";
-  transitionWriters.set(el, writer);
+  writeTransition(el, "none", writer);
   for (const d of decls) {
     trackInlineWrite(el, d.property, writer);
     el.style.setProperty(d.property, d.value);
@@ -214,8 +240,7 @@ export const settleInlineDecls = (
   const transitionList = decls
     .map((d) => `${d.property} ${duration}s ${easing} ${delay}s`)
     .join(", ");
-  el.style.transition = transitionList;
-  transitionWriters.set(el, writer);
+  writeTransition(el, transitionList, writer);
   // Force a reflow so the new `transition` value is in effect before we set
   // the target values (some browsers otherwise coalesce property mutations).
   if (flush) void el.offsetWidth;

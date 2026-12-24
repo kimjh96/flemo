@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import animateInline, { clearInlineAnimation, trackInlineWrite } from "@transition/animateInline";
+import animateInline, {
+  clearInlineAnimation,
+  concludeInlineSettle,
+  trackInlineWrite
+} from "@transition/animateInline";
 
 const newDiv = () => {
   const el = document.createElement("div");
@@ -146,11 +150,12 @@ describe("animateInline", () => {
     // Element that animateInline never touched. Defensive fallback.
     el.style.transform = "translate3d(50px, 0, 0)";
     el.style.opacity = "0.5";
-    el.style.transition = "transform 0.3s ease";
+    el.style.transition = "color 1s";
     clearInlineAnimation(el);
     expect(el.style.transform).toBe("");
     expect(el.style.opacity).toBe("");
-    expect(el.style.transition).toBe("");
+    // Every `transition` flemo writes is leased, so this one is the consumer's.
+    expect(el.style.transition).toBe("color 1s");
   });
 
   it("clearInlineAnimation with an explicit property list strips only those", () => {
@@ -239,6 +244,45 @@ describe("animateInline", () => {
     // ...B's own (or force) does.
     clearInlineAnimation(el, undefined, B);
     expect(el.style.transition).toBe("");
+  });
+
+  it("hands a consumer's own inline transition back after a settle", () => {
+    const writer = Symbol("swipe");
+    el.style.transition = "color 1s";
+    // The drag's instant write, then the release's settle: the capture is the
+    // consumer's value, never the "none" or the list flemo wrote over it.
+    void animateInline(el, { x: 10 }, { duration: 0 }, writer);
+    void animateInline(el, { x: 0 }, { duration: 0.3 }, writer);
+    expect(el.style.transition).toContain("transform 0.3s");
+
+    clearInlineAnimation(el, ["transform"], writer);
+    expect(el.style.transition).toBe("color 1s");
+  });
+
+  it("keeps the consumer's transition through a change of writer", () => {
+    const A = Symbol("writer-A");
+    const B = Symbol("writer-B");
+    el.style.transition = "color 1s";
+    void animateInline(el, { x: 10 }, {}, A);
+    void animateInline(el, { x: 20 }, {}, B);
+
+    clearInlineAnimation(el, undefined, A);
+    expect(el.style.transition).toBe("none");
+    clearInlineAnimation(el, undefined, B);
+    expect(el.style.transition).toBe("color 1s");
+  });
+
+  it("restores the consumer's transition when a navigation concludes a settle", () => {
+    // The navigation's lease is taken while the settle's own list is on the
+    // element. Capturing that list would leave it behind at COMPLETED.
+    const swipe = Symbol("swipe");
+    el.style.transition = "color 1s";
+    void animateInline(el, { x: 0 }, { duration: 0.3 }, swipe);
+    concludeInlineSettle(el);
+    expect(el.style.transition).toBe("none");
+
+    clearInlineAnimation(el);
+    expect(el.style.transition).toBe("color 1s");
   });
 
   it("a force clear (no owner) remains the final authority over every stake", () => {

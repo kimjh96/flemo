@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearInlineAnimation } from "@transition/animateInline";
 import { invertEasing, resolveEasing } from "@transition/cubicBezier";
 import type { VariantMotion } from "@transition/variantMotion";
 
@@ -86,6 +87,10 @@ const showPose = (pose: Record<string, string>) => {
 
 let element: HTMLElement;
 
+/** jsdom runs no transition, so the test says when one has ended. */
+const endTransition = (target: HTMLElement = element) =>
+  target.dispatchEvent(new Event("transitionend"));
+
 beforeEach(() => {
   animations.length = 0;
   element = document.createElement("div");
@@ -138,13 +143,14 @@ describe("beginRiderSwipe", () => {
     // wait: a cancel that replayed it would hang before moving.
     showPose({ opacity: "0.5" });
     swipe.settle(false, 0.2);
-    expect(animations[1]!.options.delay).toBe(0);
+    // The duration, and no delay beside it.
+    expect(element.style.transition).toMatch(/^opacity 0\.2s cubic-bezier\([^)]+\)( 0s)?$/);
   });
 
   it("stages the drag and nothing else", () => {
     // The release is not staged with the drag. A motion staged now has to be
     // woken later with its clock rewritten, and that is the form WebKit does
-    // not keep on the compositor; the release is born when it happens instead
+    // not keep on the compositor; the release starts when it happens instead
     // (see `settle`).
     const swipe = beginRiderSwipe([{ element, motion: motion() }]);
 
@@ -220,17 +226,39 @@ describe("beginRiderSwipe", () => {
     swipe!.settle(true, 0.2);
 
     expect(element.getAttribute(SKIP_ANIMATION_ATTR)).toBe("true");
-    // A release born forward, from the pose on screen to the arrival, in the
-    // time the release settled on, and holding that arrival until the landing
-    // hands it to an inline basis.
-    const release = animations[1]!;
-    expect(release.keyframes.map((frame) => frame.opacity)).toEqual(["0.5", "1"]);
-    expect(release.options.duration).toBe(200);
-    expect(release.options.fill).toBe("forwards");
+    // A CSS transition to the arrival, in the time the release settled on.
+    // The inline value it ends on is what holds that arrival.
+    expect(element.style.opacity).toBe("1");
+    expect(element.style.transition).toContain("opacity 0.2s");
+    expect(animations).toHaveLength(1);
     expect(animations[0]!.played).toBe(false);
   });
 
-  it("hands the element back when a COMMITTED settle finishes", () => {
+  it("writes the pose on screen before it transitions away from it", () => {
+    // Letting the drag animation go returns the element to its rest style, so
+    // the transition has to be given the pose the finger left, with no
+    // transition running on that write, and style has to see it.
+    const swipe = beginRiderSwipe([{ element, motion: motion() }]);
+    swipe!.scrub(0.5);
+    showPose({ opacity: "0.5" });
+    const flushed: { opacity: string; transition: string; dragGone: boolean }[] = [];
+    Object.defineProperty(element, "offsetWidth", {
+      get: () => {
+        flushed.push({
+          opacity: element.style.opacity,
+          transition: element.style.transition,
+          dragGone: animations[0]!.cancelled
+        });
+        return 0;
+      }
+    });
+
+    swipe!.settle(true, 0.2);
+
+    expect(flushed).toEqual([{ opacity: "0.5", transition: "none", dragGone: true }]);
+  });
+
+  it("hands the element back when a COMMITTED settle finishes", async () => {
     // A staged animation carries `fill: both`, so one left behind holds its end
     // pose for good. The screen a swipe returns to SURVIVES, and its parts then
     // wore that pose into the next transition and fought the compiled rule meant to
@@ -239,16 +267,20 @@ describe("beginRiderSwipe", () => {
     const swipe = beginRiderSwipe([{ element, motion: motion() }]);
     swipe!.scrub(0.5);
     showPose({ opacity: "0.5" });
-    swipe!.settle(true, 0.2);
+    const settled = swipe!.settle(true, 0.2);
 
-    animations[1]!.listeners.finish?.forEach((fn) => fn());
+    endTransition();
+    await settled;
 
-    // Everything the gesture animated goes, not just the one that moved.
     for (const animation of animations) expect(animation.cancelled).toBe(true);
+    // The arrival stays inline until the navigation's own cleanup, and no
+    // transition is left to animate that cleanup.
+    expect(element.style.opacity).toBe("1");
+    expect(element.style.transition).toBe("none");
     expect(element.hasAttribute(SKIP_ANIMATION_ATTR)).toBe(false);
   });
 
-  it("walks the reversed path FORWARD on cancel, so the return has a landing", () => {
+  it("walks the reversed path FORWARD on cancel, so the return has a landing", async () => {
     // Playing the drag backwards is what left a cancel with no easing at all:
     // it walks back through the authored curve's opening, which is that curve's
     // own tangent, and the deceleration the author drew is at the far end where
@@ -258,15 +290,51 @@ describe("beginRiderSwipe", () => {
     swipe!.scrub(0.5);
     showPose({ opacity: "0.5" });
 
-    swipe!.settle(false, 0.2);
+    const settled = swipe!.settle(false, 0.2);
 
     expect(element.hasAttribute(SKIP_ANIMATION_ATTR)).toBe(false);
-    const release = animations[1]!;
-    expect(release.keyframes.map((frame) => frame.opacity)).toEqual(["0.5", "0"]);
-    expect(release.playbackRate).toBe(1);
-    // Forward in both directions, so the ordinary `finish` is the landing.
-    release.listeners.finish?.forEach((fn) => fn());
+    expect(element.style.opacity).toBe("0");
+    expect(element.style.transition).toContain("opacity 0.2s");
+    endTransition();
+    await settled;
+    // Home is the rest style, so nothing inline is left behind.
     for (const animation of animations) expect(animation.cancelled).toBe(true);
+    expect(element.style.opacity).toBe("");
+    expect(element.style.transition).toBe("");
+  });
+
+  it("writes nothing onto an element the navigation has already cleaned", async () => {
+    // Only the screens hold the navigation back, so the dim's own landing can
+    // arrive after COMPLETED has cleaned it. Seen on WebKit on every commit: the
+    // dim kept `transition: none; opacity: 0` inline for good.
+    element.style.transition = "color 1s";
+    const swipe = beginRiderSwipe([{ element, motion: motion() }]);
+    swipe!.scrub(0.5);
+    showPose({ opacity: "0.5" });
+    const settled = swipe!.settle(true, 0.2);
+
+    clearInlineAnimation(element);
+    endTransition();
+    await settled;
+
+    expect(element.style.opacity).toBe("");
+    expect(element.style.transition).toBe("color 1s");
+  });
+
+  it("gives a consumer's own inline styles back after a cancel", async () => {
+    element.style.transition = "color 1s";
+    element.style.opacity = "0.9";
+    const swipe = beginRiderSwipe([{ element, motion: motion() }], { writer: Symbol("swipe") });
+    swipe!.scrub(0.5);
+    showPose({ opacity: "0.5" });
+
+    const settled = swipe!.settle(false, 0.2);
+    expect(element.style.transition).toContain("opacity 0.2s");
+    endTransition();
+    await settled;
+
+    expect(element.style.transition).toBe("color 1s");
+    expect(element.style.opacity).toBe("0.9");
   });
 
   it("ignores a scrub that lands after the release", () => {
@@ -290,8 +358,9 @@ describe("beginRiderSwipe", () => {
     swipe!.settle(true, 0.2);
     swipe!.settle(false, 0.2);
 
-    // One release, born by the first report; the second animated nothing.
-    expect(animations).toHaveLength(2);
+    // One release, started by the first report; the second moved nothing.
+    expect(element.style.opacity).toBe("1");
+    expect(animations).toHaveLength(1);
     expect(swipe!.active).toBe(false);
   });
 
@@ -332,8 +401,10 @@ describe("beginRiderSwipe", () => {
 
     swipe!.settle(false, 0.2);
 
-    const release = animations[1]!;
-    expect(release.keyframes.map((frame) => frame.opacity)).toEqual(["0.3", "0"]);
+    // No stop left, so two poses, and a transition carries them.
+    expect(animations).toHaveLength(1);
+    expect(element.style.opacity).toBe("0");
+    expect(element.style.transition).toContain("opacity 0.2s linear");
 
     animations.length = 0;
     const far = document.createElement("div");
@@ -359,6 +430,22 @@ describe("beginRiderSwipe", () => {
     expect(home.keyframes[1]!.offset).toBeCloseTo(0.65 / 0.9, 10);
     expect(home.keyframes.map((frame) => frame.offset).at(0)).toBe(0);
     expect(home.keyframes.map((frame) => frame.offset).at(-1)).toBe(1);
+    // A transition has no stops, so this one is born a Web Animation, running,
+    // with nothing written into its clock: WebKit does not keep an animation
+    // on the compositor that was held and then had its clock written by hand
+    // (the motion-jank postmortem's do-not-retry list).
+    expect(far.style.transition).toBe("");
+    expect(home.options.fill).toBe("forwards");
+    expect(home.paused).toBe(false);
+    expect(home.played).toBe(false);
+    expect(home.currentTime).toBe(0);
+    expect(home.playbackRate).toBe(1);
+    // The drag is let go in the same task, so no frame shows both.
+    expect(animations[0]!.cancelled).toBe(true);
+    expect(home.cancelled).toBe(false);
+
+    home.listeners.finish?.forEach((fn) => fn());
+    expect(home.cancelled).toBe(true);
   });
 
   it("reports itself stale once its element leaves the document", () => {
@@ -371,25 +458,6 @@ describe("beginRiderSwipe", () => {
     expect(swipe!.stale).toBe(true);
   });
 
-  it("is born running, with nothing written into its clock", () => {
-    // WebKit runs an animation BORN running on the compositor, and does not
-    // keep one there that was held and then had its time, rate or start
-    // written by hand: the motion-jank postmortem's do-not-retry list, and an
-    // iPad Pro where the release shimmered while a button pop was clean.
-    const swipe = beginRiderSwipe([{ element, motion: motion() }]);
-    swipe!.scrub(0.5);
-    showPose({ opacity: "0.5" });
-
-    swipe!.settle(false, 0.2);
-
-    const release = animations[1]!;
-    expect(release.paused).toBe(false);
-    expect(release.played).toBe(false);
-    expect(release.currentTime).toBe(0);
-    expect(release.playbackRate).toBe(1);
-    expect((release as unknown as { startTime?: number }).startTime).toBeUndefined();
-  });
-
   it("continues the author's curve from where the finger left it", () => {
     // The rest of a cubic-bezier is a cubic-bezier, so the release carries the
     // same deceleration the whole transition would have run from that pose.
@@ -400,7 +468,7 @@ describe("beginRiderSwipe", () => {
 
     swipe!.settle(true, 0.2);
 
-    const easing = animations[1]!.options.easing as string;
+    const easing = element.style.transition;
     const points = /cubic-bezier\(([^)]+)\)/.exec(easing)![1]!.split(",").map(Number) as [
       number,
       number,
@@ -419,7 +487,28 @@ describe("beginRiderSwipe", () => {
     }
   });
 
-  it("starts a linear release from camelCase and custom properties", () => {
+  it("transitions a camelCase property under its CSS name", () => {
+    const swipe = beginRiderSwipe([
+      {
+        element,
+        motion: motion({
+          from: { backgroundColor: "red" },
+          to: { backgroundColor: "blue" },
+          ease: "linear"
+        })
+      }
+    ]);
+    swipe!.scrub(0.25);
+    showPose({ "background-color": "rgb(191, 0, 64)" });
+
+    swipe!.settle(true, 0.3);
+
+    expect(animations).toHaveLength(1);
+    expect(element.style.transition).toContain("background-color 0.3s linear");
+    expect(element.style.backgroundColor).toBe("blue");
+  });
+
+  it("keeps a Web Animation for a custom property, which a transition would jump", () => {
     const swipe = beginRiderSwipe([
       {
         element,
@@ -543,7 +632,7 @@ describe("beginRiderSwipe", () => {
     // it and stepped it by whole pixels; WebKit kept drawing the paused drag
     // pose, so the dim and the header Parts froze for the whole release and
     // cut at COMPLETED. Both were measured off the glass.
-    it("lets go of the drag in the same task the release is born", () => {
+    it("lets go of the drag in the same task the release starts", () => {
       const swipe = beginRiderSwipe([{ element, motion: motion() }])!;
       const [drag] = animations;
       swipe.scrub(0.5);
@@ -552,7 +641,8 @@ describe("beginRiderSwipe", () => {
       swipe.settle(false, 0.2);
 
       expect(drag!.cancelled).toBe(true);
-      expect(animations[1]!.cancelled).toBe(false);
+      expect(animations).toHaveLength(1);
+      expect(element.style.transition).toContain("opacity 0.2s");
     });
 
     it("keeps the drag holding the pose when there is nothing left to move", () => {
@@ -569,22 +659,32 @@ describe("beginRiderSwipe", () => {
     });
   });
 
-  it("lands once, whether the finish or the backstop gets there first", () => {
-    // Both are wired on purpose: an animation torn down before it finishes
-    // fires nothing, and a caller waiting on the landing must not wait for
+  it("lands once, whether the transition's end or the backstop gets there first", async () => {
+    // Both are wired on purpose: a transition torn down before it ends fires
+    // nothing, and a caller waiting on the landing must not wait for
     // ever. Whichever arrives second must not hand the element back twice.
     vi.useFakeTimers();
     try {
       const swipe = beginRiderSwipe([{ element, motion: motion() }]);
       swipe!.scrub(0.5);
       showPose({ opacity: "0.5" });
-      swipe!.settle(false, 0.2);
+      const settled = swipe!.settle(false, 0.2);
 
-      animations[1]!.listeners.finish?.forEach((fn) => fn());
-      const cancelledOnce = animations.map((animation) => animation.cancelled);
+      endTransition();
+      await settled;
+      // Whoever drives the element next owns what is on it from here.
+      element.style.opacity = "0.7";
       vi.advanceTimersByTime(1_000);
+      expect(element.style.opacity).toBe("0.7");
 
-      expect(animations.map((animation) => animation.cancelled)).toEqual(cancelledOnce);
+      element.style.opacity = "";
+      const unheard = beginRiderSwipe([{ element, motion: motion() }]);
+      unheard!.scrub(0.5);
+      let landed = false;
+      void unheard!.settle(false, 0.2).then(() => (landed = true));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(landed).toBe(true);
+      expect(element.style.opacity).toBe("");
     } finally {
       vi.useRealTimers();
     }
@@ -939,11 +1039,9 @@ describe("a slide under the finger sits on whole device pixels", () => {
     expect(animations[0]!.currentTime).toBe(0);
     showPose({ transform: "none" });
     start!.settle(true, 0.2);
-    expect(animations[1]!.keyframes).toEqual([
-      { transform: "none", offset: 0 },
-      { transform: "translate3d(0.2px, 0, 0)", offset: 1 }
-    ]);
-    expect(animations[1]!.options.delay).toBe(0);
+    // The whole slide in the whole time: nothing of it counted as walked.
+    expect(element.style.transform).toMatch(/^translate3d\(0\.2px,/);
+    expect(element.style.transition).toContain("transform 0.2s");
 
     animations.length = 0;
     layOut(0.4, 400, () => 0.2 * ((animations[0]!.currentTime ?? 0) / 400));
@@ -952,11 +1050,8 @@ describe("a slide under the finger sits on whole device pixels", () => {
     expect(animations[0]!.currentTime).toBeCloseTo(399.9, 5);
     showPose({ transform: "translate3d(0.2px, 0, 0)" });
     end!.settle(false, 0.2);
-    expect(animations[1]!.keyframes).toEqual([
-      { transform: "translate3d(0.2px, 0, 0)", offset: 0 },
-      { transform: "none", offset: 1 }
-    ]);
-    expect(animations[1]!.options.delay).toBe(0);
+    expect(element.style.transform).toBe("none");
+    expect(element.style.transition).toContain("transform 0.2s");
   });
 
   it("leaves a rider alone until it can be measured", () => {
