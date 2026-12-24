@@ -10,11 +10,11 @@ Modules in `packages/core/src/core/engine/`:
 | `arrivalHold.ts` | Holds mid-transition swaps, additions, and in-place writes, then reflects them at rest under the delayed-but-complete contract. |
 | `responseHold.ts` | Parks nonstream fetch resolutions for all methods and delivers them in one rest batch. |
 | `invisibleAnimationHold.ts` | Pauses invisible consumer animations during transitions. |
-| `imageDecodeHygiene.ts` | Adds `decoding="async"` to participant images while respecting authored attributes. |
+| `imageDecodeHygiene.ts` | Adds `decoding="async"` to participant images while respecting authored attributes. See [image decode hygiene](../image-decode-hygiene.md). |
 | `imageDecodeOffloader.ts` | Performs off-main decode-to-scale for oversized images, gated on the image rather than the device. |
 | `transitionWindow.ts` | Provides the global nestable transition-in-progress latch. |
 | `layerSettleHold.ts` | Pins promotions and defers demotion until the transition window is idle. |
-| `gpuPipelinePrewarm.ts` | Runs one-shot boot-idle probes to compile Chrome Graphite GPU pipelines before the first transition. |
+| `gpuPipelinePrewarm.ts` | Runs one-shot boot-idle probes to compile Chrome Graphite GPU pipelines before the first transition. See [GPU pipeline prewarm](../gpu-pipeline-prewarm.md). |
 | `steadySixtyCadence.ts` | Provides the desktop-profile cadence verdict for settle gating, unpainted image hold, and rest promotion. Does not route drivers; desktop uses compiled motion. |
 | `perceptualSpan.ts` | Provides `perceptualCutMs` imperceptibility analysis for the perceptual completion cut. Early arrival landing is historical; current arrival landing occurs after COMPLETED. |
 | `nativeStallAnchor.ts` | Corrects main-thread-presenting native clocks through birth-window `startTime` rewind, authored-native first-frame pause/play, and authored-pin continuous stall watching. |
