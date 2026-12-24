@@ -21,3 +21,269 @@ docs/architecture/
 docs/instructions/
 packages/devtools/README.md
 # lervo:end document-rewrite-ownership
+
+# lervo:begin knowledge-format-frozen schema=2
+# Lervo-managed. A change to a listed path deletes its line, unless its hash line above names the new bytes; the list only shrinks.
+# sha256:2cd933dd261064c066ec1ac73bb2bc71e2849f4f0e59dbaa7b44cdddfc03fb2d
+/.agents/skills/flemo/SKILL.md
+# sha256:7a08f2011c08c5fbbc6b02c440a77d23fccaaad51fa225999c61020fdfaf8b7a
+/.agents/skills/flemo/references/composition.md
+# sha256:a5e714147ea65a6d55803d019ee7e97ee1292dafb72a02e2de7c8bc0dff2f65e
+/.agents/skills/flemo/references/motion-authoring.md
+# sha256:1b7d7367d52ed7d11091efb1b22eb40f2a2fd37a19b5fd1501941ceca658293e
+/.agents/skills/flemo/references/routing-and-ownership.md
+# sha256:4df57a103559afdff667f5b5f5909c3aa37fb45f3bbecdbeabc20675cf13a8dc
+/.agents/skills/flemo/references/verification.md
+# sha256:d53d993631afdd0b8fb0a7e4ce81e2c131484d922877ed72a24beacb96462baf
+/.github/pull_request_template.md
+# sha256:16a6d49c399ed803e83334f767f14e5f0c17229f49ab1e7787f76bc56d3b84f4
+/AGENTS.md
+# sha256:a5fb1ff75f1edeb6b2da195dcbeed83529b70e9104c75be91cf7ddd80f20fff7
+/CLAUDE.md
+# sha256:6d28f4cfea4fc27ac63fb187d2c09492c085ea364e6e00a56a9a1267ba2e2aaa
+/GEMINI.md
+# sha256:0d449aee1464b6b87bd2bf2b0f6168052b63a62600a52f8d5527c69def67d674
+/apps/web/AGENTS.md
+# sha256:db72195b77c551ecea357ebec91123c12d4ae06d8c9131d824ca8e70fd05816d
+/apps/web/CLAUDE.md
+# sha256:9f6c0e496eb4b12a721b74a30beded932a498438498dc01d1b5024d2f2f16b0b
+/apps/web/app/[lang]/docs/_data/writing-guide.md
+# sha256:62c510c8a00f0a4891ddd46e20f6658ba704be1f86cfb7dec2b32087fce6b42a
+/apps/web/app/[lang]/docs/_data/writing-guide/korean.md
+# sha256:8fb173615efb5b174420e425cfd36edca59535ab7b36c26b9a839625e433e62e
+/apps/web/app/[lang]/docs/_data/writing-guide/sentences.md
+# sha256:109e906066efa9d52057a560122f81b5a8b0b0c3ca89138614b70380d979d08b
+/apps/web/app/[lang]/docs/_data/writing-guide/vocabulary.md
+# sha256:5cfff7d823c0c0e1adef0147dbe57584740dcabe1267bdad557aec729b1ecdfd
+/docs/architecture/driver-routing.md
+# sha256:79b423c37c4b14f4d636584efe4cde54f879b81beba53e860f9693d7f91cfee0
+/docs/architecture/motion-engine.md
+# sha256:5a0640a2d5da56426f73fa069a27aa02a213b58251f4c0331b4418e402eaa775
+/docs/architecture/motion-engine/binding-lifecycle-and-dom-protocol.md
+# sha256:f04f43c5556b5eb6c9c12458c15189ebf7423d5a4ee909c84455adda36d2503e
+/docs/architecture/motion-engine/binding-lifecycle-and-dom-protocol/binding-lifecycle.md
+# sha256:9a0610e139a0eab4dc9699c5f38c7f7d04cec0701122935fee8a88a9cc8ff29c
+/docs/architecture/motion-engine/binding-lifecycle-and-dom-protocol/dom-protocol.md
+# sha256:ddd2226f819e40e8cbb7b579681f727756d53c331f0f849243374e1cfea6ac8d
+/docs/architecture/motion-engine/inline-leases.md
+# sha256:58d4024be34c14db5f54e39693422a008a6e18f9a85a975e353160979a8b6bfe
+/docs/architecture/motion-engine/lifecycle.md
+# sha256:b0e3f11bd2f00ac9280230ecc37b71443767680ac112fa8e4e54e0aec9aa6456
+/docs/architecture/motion-engine/lifecycle/completion.md
+# sha256:c7191db910fc6127e32779dfb16bc4d2d8588aab4a05f6341a27f7b921777e03
+/docs/architecture/motion-engine/lifecycle/hold-and-release.md
+# sha256:9a9893e07d2fbf101716c91ccb1a5ac67284309e05561dac11f79b7e9008c116
+/docs/architecture/motion-engine/lifecycle/perceptual-landing.md
+# sha256:91a3ac1c9903e5a03ad8a15f9eaab8e4829fed898d89f25c065022bbf72466a4
+/docs/architecture/motion-engine/lifecycle/transition.md
+# sha256:b32d17afcf40371654db141a279a1b7b1331d82871bbbf7d22da4c895f4e5251
+/docs/architecture/motion-engine/modules.md
+# sha256:4409f3a51ec403448987175d791ffc9660efc0ae601ddb7fcd36adcef7629f79
+/docs/architecture/motion-engine/modules/engine.md
+# sha256:96251eecac5ff92b0ceefecea7bb7d3d469ddbcb4c76ac5f9cc359882cd6537b
+/docs/architecture/motion-engine/modules/related.md
+# sha256:8051fcd44af8d478acc9fb2a156d9714fd81fda2d62270a2916823a843b83fe1
+/docs/architecture/motion-engine/morph-runtime.md
+# sha256:8b735bdb1964b9ef583df3e775a739d41e7374bf5138b007e4f13ace02253cf9
+/docs/architecture/motion-engine/morph-runtime/geometry-and-composition.md
+# sha256:24926ea8a00cbf3a4c16dedd5c7d75bb50c410d02f2722ff1e0b1c807ce1fe93
+/docs/architecture/motion-engine/morph-runtime/gesture-apis.md
+# sha256:a10c1c0e2c93b08c983b6eee338480d9b949fdf5f40f298a601023c02f034a76
+/docs/architecture/motion-engine/morph-runtime/registration-and-pairing.md
+# sha256:69c832694e21d34cfd37b8ae908f964211810978b6e7d9fdd5057d4fa6c3014b
+/docs/architecture/motion-engine/morph-runtime/staging-and-landing.md
+# sha256:84a6f577598520ab5210bacb3fe0118e347f493ab641e2e7066bca0140480774
+/docs/architecture/motion-engine/part-layer-registry.md
+# sha256:003878a407b51ea2dc2d2f34385a72ede4fdda15c903cd20cfc7e12f3f9590cf
+/docs/architecture/motion-engine/resolution.md
+# sha256:f07d132677a7dc99a20d10f0057733cd9b0baed583791456f56c1c596bf2ba17
+/docs/architecture/motion-engine/staging-and-swipe.md
+# sha256:e5faef717c8d3569e4e2e631a021f3eb1d682bc59cf10a323fcaa2c573a2d55b
+/docs/architecture/motion-engine/staging-and-swipe/cancel-recovery.md
+# sha256:1e747288cab2e95b5a84c9595e8ffdf9119da82f0ed3c8da2a82c8c0fc1813a3
+/docs/architecture/motion-engine/staging-and-swipe/shared-bar-staging.md
+# sha256:53c72eadcc67f8d268a046287365a2da11b410594ff83b2afee5119e2159bdb5
+/docs/architecture/motion-engine/staging-and-swipe/swipe-lifecycle.md
+# sha256:02ad942128cda85cb0a4dbc82d4fd1cb71b8999b360553a81b4806985f1c1be1
+/docs/architecture/motion-engine/staging-primitives.md
+# sha256:9bd731000440807a872e6eae8a1d89f71d521857a5416e53b6eaaaefb4061ba6
+/docs/architecture/motion-engine/staging-primitives/animation-clocks.md
+# sha256:783621d9c776145d956c6080cd5155da6436afa2729448d3bc64ba32380aa14b
+/docs/architecture/motion-engine/staging-primitives/layer-coordinates.md
+# sha256:bd750f65114bb7befa561bf8631c40b0aa0431e417b2773099e5c6600d7051d2
+/docs/architecture/react-binding.md
+# sha256:9dc3e98a06c2af4a145373c5d039e0b9480c2e44d90bdb63415a21467b1927a3
+/docs/architecture/react-binding/implementation-and-validation.md
+# sha256:be27eefba93107fd14b27e657369df3a10d2cebe10e85c8957e6da82046711bf
+/docs/architecture/react-binding/ownership-and-protocol.md
+# sha256:e5f8b454ea3a7c75fd03e9eae136ebf22ead5f9f2364577c58b6eeb615f30e12
+/docs/architecture/react-binding/public-package-integration.md
+# sha256:2ed34a6bd1ca083596a4d4609db3cdeb447c5feda9009e3e4359459e73b3eebe
+/docs/architecture/react-binding/public-package-integration/core-api.md
+# sha256:8b3b160cf643344b3dc8c0012710bdd88dbf27217bb797f3b4b98586e445627c
+/docs/architecture/react-binding/public-package-integration/react-package.md
+# sha256:161bbd4642f54e10c534a785bcb0e7d0a0dc4bab5fd598bbd76a7e60a8cfe616
+/docs/architecture/react-binding/rendering.md
+# sha256:f6de18ce25df87aeb984cb2bf348642ed61373dce31f19276e7044413d01e756
+/docs/architecture/react-binding/rendering/hooks-and-scope.md
+# sha256:4470fa7c1e8c5bf0894d39a754060a921bf5a9b8532381504212fd67a3dbb7f1
+/docs/architecture/react-binding/rendering/morph.md
+# sha256:f87ba1634a7a7b7e2a4974ee0fd98cdd452b4799eec5422ae0b738951ac5ac36
+/docs/architecture/react-binding/rendering/parts-and-decorator.md
+# sha256:8b5b6f9bb406a2c5c17eeca9046dcec06bef69f338e8edc905863b2e76a43e59
+/docs/architecture/react-binding/rendering/renderer.md
+# sha256:3d0f5ff14878254b67c04a3f22cab244dfb5fdb65e5e90ba9cadbf9f65dda33b
+/docs/architecture/react-binding/router.md
+# sha256:f2941a2e02779db98c31f21b0958a0ec6233bf266d4fa4f0f667a0a8a7a49476
+/docs/architecture/react-binding/router/hydration-lifetime-and-slots.md
+# sha256:f3e05f146167b50a66ad82ebc99204efd6262823a195f463fd48fea9b5ed3990
+/docs/architecture/react-binding/router/initialization-and-staging-boundaries.md
+# sha256:e0418487130a47e026fc6cc2d9960e0bdfe249d6b59e42ba5b272f463e52891f
+/docs/architecture/react-binding/router/initialization-and-staging-boundaries/initialization.md
+# sha256:6a20b7b0857245f845b9c665eba264eff911bcfb562b88e721fa46889c67510a
+/docs/architecture/react-binding/router/initialization-and-staging-boundaries/layout-and-layers.md
+# sha256:f0de82abab864bd63e5204473636ffdfd499bbb54264a57b7d43363f53ca7bb6
+/docs/architecture/react-binding/router/scope-targeting-and-publication.md
+# sha256:9521a5c80218923ec31ce3f0f03c7e725c69573b78ea50c0bf3748936d55b45a
+/docs/architecture/react-binding/router/stores-and-history.md
+# sha256:327fd3099af49e274ea499abca1a00e8409406c65ffb48efb4d2da42a4b322ec
+/docs/architecture/react-binding/screen-freeze.md
+# sha256:65b892ad606d05fccf0ff5ef727512a0ea09bba4e920376f39eb54b51a8d29f4
+/docs/architecture/react-binding/screen-motion.md
+# sha256:cc67a48c9c079d6c0ae330bcf951ce1b334b26824ae70ec8ebe58451aeff6e22
+/docs/architecture/react-binding/screen-motion/bar-identity.md
+# sha256:aec03016dabf9bd5c1d798ea9bbaa7c8353ed516df6787220cf9d85cb319cb7b
+/docs/architecture/react-binding/screen-motion/chrome-and-measurement.md
+# sha256:eb9138fa16a3c1df930b9cb7a8107958341bc7c03bddaeb8cd54a61a62a8df5d
+/docs/architecture/react-binding/screen-motion/engine-lifecycle.md
+# sha256:32221ff10d640d0ad0d1e55de665eb3d767628468a09b050194b269eac402cf6
+/docs/architecture/react-binding/screen-motion/entering-styles.md
+# sha256:36e8540cd40bac16b411995063a6680584accc2dad8edcf0e5ca3ef4d830d7e2
+/docs/architecture/react-binding/screen-motion/holds-and-release.md
+# sha256:c12a23c4ce95459f8e09455bd8354cd1c89a31884cbef9f09493924c7d35e616
+/docs/architecture/react-binding/screen-motion/layout-overlays-and-gestures.md
+# sha256:2dd70fb611a5154d34287a44be15907184f31038572698a68aa0c2fcfe8d33f6
+/docs/architecture/react-binding/screen-motion/layout-overlays-and-gestures/gestures-and-morphs.md
+# sha256:bbf0140271c81bf42db78f1c617dc0dd79596a79188da60372391f74aa45db6c
+/docs/architecture/react-binding/screen-motion/layout-overlays-and-gestures/layout-and-painting.md
+# sha256:7976d3f5412957adf905e4eda25f70d4db13ea8f8cc55cf9e88b8cc4796c708a
+/docs/architecture/react-binding/screen-motion/layout-overlays-and-gestures/measurement.md
+# sha256:8d94c2f8add39ac78afcd582a62d3d189f7a879b887ff9a59bd681d3cc923545
+/docs/architecture/react-binding/screen-motion/layout-overlays-and-gestures/overlays.md
+# sha256:d04d521355dfd990d8979d874bff8e01f3f6386b4c8280d98f83bb5eff8b273f
+/docs/architecture/react-binding/screen-motion/scope-promotion.md
+# sha256:50c214969d1f81d6a6a8abcbce55e40bda713013161ed779e16f9700adabb17c
+/docs/architecture/react-binding/screen-motion/swipe-events.md
+# sha256:f1199c62a1719eceaf668ee1e6550618a839cc5f1d6f1869b489b4bbf87a3f9b
+/docs/instructions/coverage.md
+# sha256:3e68a93e9285700548dd3730c490f6e862331861bf3d4af746d1d7b5b17bc5ac
+/docs/instructions/diagnostics.md
+# sha256:590e7e1466997080eb8ffce5037ef8750ecf12bab5245064d07d0575cd99fa63
+/docs/instructions/diagnostics/e2e.md
+# sha256:0d2810ebdaaf24e4a3751d07c7bfefd8eb27bef70c5536a740d54bac4ba05728
+/docs/instructions/diagnostics/observation.md
+# sha256:a1299b2eb7073aa0bbcfe54f2ae3232093f0a5b30f558c1df3937b39fb0945a5
+/docs/instructions/diagnostics/transition-recorder.md
+# sha256:a07cabb594c172710a1952820097ad2549c31b5560622afc9aaa937ebe469e15
+/docs/instructions/motion-jank-postmortem.md
+# sha256:67e6849bf8694dcaf651ef86e2077f641b8e8bae7733471982a2a335bc5ab335
+/docs/instructions/motion-jank-postmortem/addendum-2026-08-17.md
+# sha256:605965e00b2ea6020d48a102ea1438311eaeaf7333d4a96a43fec4329ab0aecb
+/docs/instructions/motion-jank-postmortem/debugging-checklist.md
+# sha256:2eb98df4a2c0006803ad8e959f2ff8ed8dd9ef059f5d423a3edae497e424e774
+/docs/instructions/motion-jank-postmortem/desktop-player-blank.md
+# sha256:4846dbe04dc9a86def61eb445c832c5df3276641217e1a7851e2acab3b12705f
+/docs/instructions/motion-jank-postmortem/do-not-retry.md
+# sha256:8e236cd116b1dcdb05ab4c386f055f0446bd7bdc31111b5004b23f5ba50f76ff
+/docs/instructions/motion-jank-postmortem/do-not-retry/chrome-presentation.md
+# sha256:b5b545979c96d431444fcb7c3bc308e86050bc441d8fb63e900c129426b7a0af
+/docs/instructions/motion-jank-postmortem/do-not-retry/glass-campaign.md
+# sha256:b0323b762d16f0a5456f410ce84dc2f54380fab373e3bfa5c73ca6d21b13bc38
+/docs/instructions/motion-jank-postmortem/do-not-retry/player.md
+# sha256:34646de00e9c25c7ebacb4215c9ff60d78116c1e21201bbdb6feb3e9e941d6da
+/docs/instructions/motion-jank-postmortem/do-not-retry/routing.md
+# sha256:c37c207f754436f8b9bfe90f698aed6d7998e04c666c00e3b6710950fd819e04
+/docs/instructions/motion-jank-postmortem/do-not-retry/webkit.md
+# sha256:34da710f2793e2376cbd03f66767d27290f24d1f937bc55e3939bdab6975dfec
+/docs/instructions/motion-jank-postmortem/glass-campaign-2026-08-18.md
+# sha256:d1e7978c7926cf6cb4cfd651dfcbf6e0d28006efb5d7afcd1241b1364d28ac0e
+/docs/instructions/motion-jank-postmortem/glass-campaign-2026-08-18/engine-changes.md
+# sha256:dc991748505f83f5b96b5b316e4681f1c78e312147bbdd1e9ff8a96e92e6d424
+/docs/instructions/motion-jank-postmortem/glass-campaign-2026-08-18/instrumentation.md
+# sha256:8fc41af9363646180f8ef656ce948adc83c279efe3396c64c9f8379c48d7a4fb
+/docs/instructions/motion-jank-postmortem/glass-campaign-2026-08-18/verdicts.md
+# sha256:79f73dbd11c1ff9c41546d7a46d59f673251493e0b718d25be10dc12224c32e1
+/docs/instructions/motion-jank-postmortem/layered-attributions.md
+# sha256:95e6d1775f8cd080b0cb4448b3b8126e63372efeec0d5585607a16cf2a150e08
+/docs/instructions/motion-jank-postmortem/long-content-reveal-block-2026-08-30.md
+# sha256:e0720f3c93434359822455fd0066e6921107ec9c69b09e3742bcf55f16c96007
+/docs/instructions/motion-jank-postmortem/symptom-taxonomy.md
+# sha256:5dc38c906b5c197f6491e9fad2e932adca3d5236a0a96c7ba4e4b913d67dd5e6
+/docs/instructions/transition-authoring.md
+# sha256:701b8681f967e7728b77c065ec251e4b2e0bc131571f6bc6e6953f912edcad77
+/docs/instructions/transition-authoring/semantics.md
+# sha256:bc0f6ce373e7ae8393f4f84aea025441436dc47601404394f698f71dc03718c0
+/docs/instructions/transition-authoring/semantics/factory-vocabulary.md
+# sha256:9aaaf7b365d636edb10fa8b79e68f765ed0d0e4bc69bbbb4505a85dc8b867d72
+/docs/instructions/transition-authoring/semantics/motion-behavior.md
+# sha256:f03b35b1c6fb0e1eb1c03fc77a337dae04c4cb3f420cd5587a638cc7271ffa0f
+/docs/instructions/transition-authoring/semantics/status-and-slots.md
+# sha256:2d54972c872dec823ee9565796e2e4a15f39d8be93d885e15207e4f32bd25a97
+/docs/instructions/transition-authoring/timing-options.md
+# sha256:f8967d7fc709322efaa7229bac48de7471b069632eb8dcf902da896d94a013d4
+/docs/instructions/transition-authoring/topology.md
+# sha256:7ced72781c30fe02e4b5aafa0a6472ea2ad35320f2ed2ce15cac732942ea1fcf
+/docs/instructions/transition-authoring/validation.md
+# sha256:b00030529ca4b33723860515e7496825cfd34ae25e84855fcf8117f2d0efdbdf
+/docs/instructions/workspace-commands.md
+# sha256:613fa73b07948bdd73823cc1584144127e09d699593269ce2ebe050bbe2896c8
+/docs/instructions/workspace-commands/development.md
+# sha256:9cb8a9133f2058b8326ca59e0085c55510fd973383370a3e315a39858cb0e145
+/docs/instructions/workspace-commands/evaluation.md
+# sha256:dd675569d661d32d3941f71fc461061e79da73487288681cfe776a47c7113699
+/docs/instructions/workspace-commands/formatting.md
+# sha256:8bcf6a41b7b8b02f0b02ff014faa6f55f02e00ec12f5966ae276096c6d4d2e3c
+/docs/instructions/workspace-commands/release.md
+# sha256:68e674466dbd6c626c4b1689c26817288cde028766e2be00a977b54d330dce9a
+/evals/flemo-agent-guidance/README.md
+# sha256:602e8467422426817662894024f7ab52ecc36460d1f8b374b169a5658ba03c08
+/evals/flemo-agent-guidance/README/analyse.md
+# sha256:ade2e9c00bdc8a9e36eea43a261481bc8e76d47b85d4129b496cb6dfcf8b719a
+/evals/flemo-agent-guidance/README/arms.md
+# sha256:c4d5a92a5945dc52c728dc825a2d840408f60ad7eddb1bf85490c78dc64a4520
+/evals/flemo-agent-guidance/README/release-corpus.md
+# sha256:55f3f322398a62e2eb03f52c75afa8ec5ac422402c36979fd01ebeb4dd7b63b9
+/evals/flemo-agent-guidance/README/run-and-score.md
+# sha256:e45cd5d38d93f6b57ffe8514a8331f54416eaf400997aae4aea6337fc561b75c
+/evals/flemo-agent-guidance/README/run-the-ladder.md
+# sha256:3c49f78737b08e6c4eeee4130d46116b37f5ed0ab857ecd95ac509e0e8fe5ca6
+/evals/flemo-agent-guidance/README/scoring.md
+# sha256:5f350312810b7bc2338744e391690c87ae4a6a234f7ee3f269290fddcc3e8736
+/packages/devtools/README.md
+# sha256:c6a8ced9d9d51a0221348db01e3cf287d32705187923bb09ec509690ea187fa6
+/packages/devtools/README/api.md
+# sha256:274ea441a621e5cd0b856f40d57865535cae6ffc5e6cbad507a7a733358737b7
+/packages/devtools/README/defects.md
+# sha256:a35b93392a949767a843e2806bc5f931faee4120ded48a97ce5a986f16818832
+/packages/devtools/README/judging.md
+# sha256:2640e4cf487e859a3ae7fd9458cb7e35f9352d80e8ef38eb8e1d8c6a20c69208
+/packages/devtools/README/judging/protocol.md
+# sha256:a244b07c3cd97b21c24dca05b7a39e57272a4e2c3f7c6b38c6eb1792b100d311
+/packages/devtools/README/judging/sharing.md
+# sha256:2cdff1e6d23807f3a6097cd6c0f8ab4c20d37c5822827efb27c7c61c4b495e6a
+/packages/devtools/README/panel.md
+# sha256:af25d52aae4a2a68fa683df0b7856cccf8fb417dbd173ec17e4c29b0795d4445
+/packages/devtools/README/production-safety.md
+# sha256:0e5dada8e022eab67586338350daba8399c846ce87c79fa645a31c89c8d4140b
+/packages/devtools/README/quickstart.md
+# sha256:1024be45e9977e71f382c0e2f507fc3041dd2a76432996f0efa0f1473a14bada
+/packages/devtools/README/quickstart/any-framework.md
+# sha256:f44de837a0b3664d33d0d7262e3a13d09010c8e5856a808f4b3d2ca933ab3b76
+/packages/devtools/README/quickstart/react.md
+# sha256:fa7c35d45d50344fbd4eaac1ef84c7c15e2332ef2b0bfddfbeed128ae6aaf5af
+/packages/devtools/README/readout.md
+# sha256:b95482c7261c6235b0ee1042c39a32a9bbe672e1a3594f7808b855056d3a6a9d
+/packages/devtools/README/report-schema.md
+# sha256:104235fb5c80352d5e67ec8610db93cf3b447b815795f00d3d20cc095ca1b978
+/packages/devtools/README/transition-measurements.md
+# lervo:end knowledge-format-frozen
