@@ -15,3 +15,5 @@ Exactly one live path resolves a transition's `TaskManager` navigation task. `re
 Resolution targets the live queue. Duplicate resolution can finish its deferred two-rAF landing-clear and choreography chain after the next task starts, cutting that newer navigation. Campaign R19-v3 exposed this as a fast-back pop reaching COMPLETED at about 90 ms with no motion.
 
 Any new completion path must capture and resolve its own task ID or be provably suppressed while another path is live.
+
+A paused animation seeked to its end can also dispatch `animationend` with a full `elapsedTime`. A source comment records this for morphs driven by a swipe dragged past the edge. Do not treat such an event as a landing while a gesture holds the animation; see `swipe-full-drag-morph.spec.ts` in [E2E diagnostics](../../instructions/diagnostics/e2e.md).

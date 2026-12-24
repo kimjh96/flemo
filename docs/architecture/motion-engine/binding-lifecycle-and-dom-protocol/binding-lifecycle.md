@@ -20,6 +20,12 @@ Only the active side stamps unheld outer Parts during an unreleased transitional
 
 Another sweep reads the live scope and calls `holds.abandon()` if it is absent or disconnected. If initially connected, it checks again in a microtask when that API exists, distinguishing ordinary effect reruns from detachment at commit end. The supplied engine shows the invocation; the implementation of `transitionHolds.abandon` was not supplied.
 
+The sweep matters because a screen that unmounts mid-transition never gets the later pass that would release its holds. The transition window is a session-global refcount with no timer, so a leaked one would defer image reveals and layer demotions for the rest of the session. These contracts are asserted in `__tests__/createTransitionEngine.abandonedHolds.test.ts` (not executed for this assessment), which observes only the transition window, not the response park:
+
+- Removing the scope and disposing during PUSHING closes the transition window without a COMPLETED pass.
+- Disposing and driving the same transition again while the scope stays connected keeps the window open. Releasing between passes would land the arrival hold mid-transition.
+- Without `queueMicrotask`, disposal does not throw, and a scope still connected at the synchronous check keeps its holds.
+
 Staged shared-bar Parts persist across drive calls. Any nontransitional pass releases them before the active/passive branch, including a pop destination that has become active. Passive transitional passes request staging with the supplied part layer and a stranded timeout of `statusChoreographySpanMs(...) + 1500`.
 
 Each engine has its own layer-owner symbol. Bar inline cleanup is owner-scoped because bars may be shared with swipe machinery. Active COMPLETED cleanup force-clears scope leases, explicitly strips `transform` and `opacity`, and clears skip markers on the scope, screen Parts, and decorator. Active resume budgets are keyed by task ID, removed on resolution, and pruned on stale teardown while surviving reruns of the same task.
