@@ -57,17 +57,18 @@ apps/web                  @flemo/web — Next.js 16 landing + docs (ko/en); the 
 - The playground must import the real `@flemo/react` artifact through `workspace:*`, never a mock.
 - Keep `@flemo/core` framework-agnostic. Define animation target types in `packages/core/src/transition/cssTypes.ts`; never import React, DOM-only React hooks, or motion types/runtime into core.
 - Match surrounding style. Give every React component and subcomponent its own folder and `index.ts` barrel.
-- Core aliases: `@core`, `@history`, `@morph`, `@navigate`, `@transition`, `@utils`. Register new top-level aliases in `packages/core/tsconfig.json`, `vite.config.mts`, and `vitest.config.ts`.
-- React aliases: `@history`, `@navigate`, `@renderer`, `@screen`, `@transition`, `@utils`, `@Route`, `@Router`. Import core APIs as named imports from `@flemo/core`, never core path aliases.
+- Core aliases: `@core`, `@dom`, `@history`, `@morph`, `@navigate`, `@platform`, `@runtime`, `@screen`, `@transition`, `@utils`. Register new top-level aliases in `packages/core/tsconfig.json`, `vite.config.mts`, and `vitest.config.ts`.
+- React aliases: `@history`, `@navigate`, `@renderer`, `@screen`, `@stores`, `@transition`, `@utils`, `@Route`, `@Router`. Import core APIs as named imports from `@flemo/core`, never core path aliases.
 - Use named React imports and `import type {...}` for type-only imports.
 - A package's public API is its `src/index.ts` exports; export new public modules there.
 
 ## Canonical guidance
 
-- Canonical instructions: this file, `apps/web/AGENTS.md`, `docs/architecture/motion-engine.md`, `docs/architecture/driver-routing.md`, `docs/architecture/react-binding.md`, `docs/instructions/diagnostics.md`, `docs/instructions/transition-authoring.md`, and `docs/instructions/motion-jank-postmortem/`. There is no `.claude/rules/`.
+- Canonical instructions: this file, `apps/web/AGENTS.md`, `docs/architecture/motion-engine.md`, `docs/architecture/driver-routing.md`, `docs/architecture/react-binding.md`, `docs/instructions/code-structure.md`, `docs/instructions/diagnostics.md`, `docs/instructions/transition-authoring.md`, and `docs/instructions/motion-jank-postmortem/`. There is no `.claude/rules/`.
 - Keep agent guidance provider-neutral and derived from canonical sources. The portable skill lives at `.agents/skills/flemo`; provider-specific paths and root context files are discovery adapters only.
 - Generate the web's `llms.txt` and `llms-full.txt` from `apps/web/app/[lang]/docs/_data/docPages.ts`; never maintain separate prose.
 - Before changing `packages/core/src/core/engine/`, read both engine architecture documents and the motion postmortems.
+- Before adding or moving a file, folder or package under `packages/`, or when a structure check fails, read `docs/instructions/code-structure.md`.
 - Before authoring or changing any transition, morph, part, or decorator in packages or the playground, read `docs/instructions/transition-authoring.md` for the role table, factory slot vocabulary, clock-inheritance rules, and symptom-to-cause index.
 
 ## Commit and pull request conventions

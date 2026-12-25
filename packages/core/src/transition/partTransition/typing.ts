@@ -44,7 +44,6 @@ export type PartVariantValue = {
 // User-augmentable registry of part-transition names, mirroring RegisterRoute /
 // RegisterDecorator. A binding (or the consumer) augments this to get typed
 // `name` strings on `createPartTransition` and `<Part name="...">`.
-// eslint-disable-next-line
 export interface RegisterPartTransition {}
 
 export type PartTransitionName =

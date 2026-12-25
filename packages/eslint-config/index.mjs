@@ -5,6 +5,8 @@ import pluginPrettierRecommended from "eslint-plugin-prettier/recommended";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+import { defaultStructureConfig, neutralConfig } from "./structure.mjs";
+
 export const baseConfig = [
   { files: ["**/*.{js,mjs,cjs,mts,ts,jsx,tsx}"] },
   pluginJs.configs.recommended,
@@ -47,7 +49,9 @@ export const baseConfig = [
         node: true
       }
     }
-  }
+  },
+  ...neutralConfig,
+  ...defaultStructureConfig(process.cwd())
 ];
 
 export default baseConfig;

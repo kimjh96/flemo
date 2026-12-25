@@ -1,4 +1,7 @@
+import path from "node:path";
+
 import reactConfig from "@flemo/eslint-config/react";
+import { structureConfig } from "@flemo/eslint-config/structure";
 
 export default [
   ...reactConfig,
@@ -24,5 +27,44 @@ export default [
         }
       ]
     }
+  },
+  ...structureConfig({
+    srcDir: path.join(import.meta.dirname, "src"),
+    layers: [
+      "RouterScopeContext",
+      "RouterIdContext",
+      "RouterDepthContext",
+      "RouterTarget",
+      "Route",
+      "utils",
+      "stores",
+      "screen",
+      "navigate",
+      "renderer",
+      "history",
+      "transition",
+      "Slot",
+      "Router",
+      "index"
+    ],
+    knownReversals: {
+      "stores/RouterScopeProvider.tsx": ["screen/store"],
+      "stores/useScreenStore.ts": ["screen/store"]
+    },
+    ceilings: {
+      "screen/ScreenMotion.tsx": { file: 768, functions: [710] }
+    }
+  }),
+  {
+    // Registries a consumer fills in by declaration merging, so they ship empty.
+    files: ["src/Route.tsx", "src/RouterTarget.ts"],
+    rules: {
+      "@typescript-eslint/no-empty-object-type": ["error", { allowWithName: "^Register[A-Z]" }]
+    }
+  },
+  {
+    // Reports a consumer's own mistake, in development only.
+    files: ["src/utils/devDiagnostics.ts"],
+    rules: { "no-console": ["error", { allow: ["error"] }] }
   }
 ];
