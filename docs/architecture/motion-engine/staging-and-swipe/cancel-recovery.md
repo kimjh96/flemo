@@ -25,3 +25,35 @@ The resume position comes from `animationcancel.elapsedTime`, clamped to nonnega
 - A zero-duration variant bypasses the positive-duration end test so delay-only authoring can replay.
 
 Detaching restores a rejoin delay written by this controller through the inline lease, preventing interruption from carrying that offset into a later transition. The watchdog's `fullRestart` explicitly removes the inline delay and restarts from the compiled beginning.
+
+## Engine wiring contracts
+
+These contracts are asserted in `__tests__/createTransitionEngine.cancelResume.test.ts` (not executed for this assessment):
+
+- The engine wires recovery for the scope, riding bars, the decorator, and registered Parts that animate in the current variant. A nonriding bar, an unregistered Part, or a decorator whose definition resolves no motion is not wired. Disposing the pass detaches the wiring.
+- When a cancellation arrives past the active duration, nothing restarts. The active scope resolves its task; a passive scope resolves nothing.
+- An active scope carrying the skip marker, as after a committed swipe, does not restart. It concedes and resolves its task.
+- `expectAnimationCancel` covers one cancellation. The next one is treated as a real loss and resumes.
+- When a resumed animation is cancelled again, `elapsedTime` already includes the earlier progress, so the new delay replaces the old one instead of adding to it.
+
+## Watchdog timing
+
+The same suite asserts that the active scope's watchdog first fires at the motion span plus 250 ms and restarts the animation. If no end arrives within a second window of the same length, it resolves the task. A cancellation resume does not extend either deadline.
+
+## Replace with a suspended mount
+
+A bottom-tab `replace` crossfades the leftover screen and the entering screen. The header of `__tests__/createTransitionEngine.replaceSuspenseCut.test.ts` records a past iOS Safari regression: the entering screen's feed suspended during mount, the fallback commit invalidated the screens' compositor layers, and WebKit cancelled both running animations without an `animationend`. Two engine defects turned that into a single-frame cut:
+
+- Recovery was wired only on the active screen, so the exit fade died.
+- The active screen had one restart. A rapid second cancellation resolved the task before either fade painted.
+
+The suite asserts these contracts for a `REPLACING` crossfade (not executed for this assessment):
+
+- The passive scope restarts its cancelled fade and resolves nothing.
+- Two cancellations in quick succession on the active scope do not resolve the task.
+- Each side restarts up to four times. A fifth cancellation resolves the task on the active side. On the passive side it only stops further restarts.
+- Without cancellations, a normal `animationend` on the active scope resolves the task once, after the presentation deferral.
+
+### Do not diagnose this from a jsdom suspended mount
+
+The suite dispatches synthetic cancellations instead of suspending a real mount. Its maintainer note warns future suspended-mount tests not to chase a harness artifact: jsdom with `act` withholds a suspended commit's passive effects, so the animation hold never releases in the harness. That is not the on-device cause. The note points to the git history of `ScreenMotion.suspendedMountEffects.test.tsx`.
