@@ -33,6 +33,10 @@ const transition = (
 describe("summariseBuckets", () => {
   it("stays empty until a label was armed", () => {
     expect(summariseBuckets([transition(undefined, 400)])).toEqual([]);
+    // One armed transition is already a group.
+    expect(summariseBuckets([transition("A", 400)])).toMatchObject([
+      { bucket: "A", transitions: 1, medianDurationMs: 400 }
+    ]);
   });
 
   it("groups by label and compares on medians, not means", () => {

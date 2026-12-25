@@ -1699,6 +1699,27 @@ describe("attachMorph", () => {
     expect(thumbnail.getAttribute(MORPH_ATTR)).toBe("");
   });
 
+  it("shows the departure again when the travel outlasts the navigation", () => {
+    // No later status change comes to lift the cut, so the landing has to.
+    const gallery = makeScreen("layout", true);
+    const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
+    attachMorph(thumbnail, { layoutId: "photo-6", navigateStore: store });
+    flipTo("PUSHING");
+    gallery.setAttribute(ACTIVE_ATTR, "false");
+
+    const detail = makeScreen("layout", true);
+    const hero = makeMorph(detail, [0, 0, 400, 300]);
+    attachMorph(hero, { layoutId: "photo-6", navigateStore: store });
+
+    store.getState().setStatus("COMPLETED");
+    expect(hero.parentElement).not.toBe(detail);
+    const travelName = /flemo-morph-\d+i-travel/.exec(hero.style.animation)![0];
+    hero.dispatchEvent(animationEndEvent(travelName));
+
+    expect(hero.parentElement).toBe(detail);
+    expect(thumbnail.getAttribute(MORPH_ATTR)).toBe("");
+  });
+
   it("holds the departure cut until the navigation ends, not until the travel does", async () => {
     // Caught on glass under `none`: the screens have no motion of their own, so
     // their span is set by whatever else the author gave them — a <Part>'s

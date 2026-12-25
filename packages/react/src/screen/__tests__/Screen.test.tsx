@@ -4,7 +4,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OVERLAY_LEVEL } from "@flemo/core";
-import type { History, TransitionName } from "@flemo/core";
+import type { History, SharedBarPresence, TransitionName } from "@flemo/core";
 
 import Screen from "@screen/Screen";
 import ScreenContext, { type ScreenContextProps } from "@screen/ScreenContext";
@@ -202,6 +202,23 @@ describe("Screen", () => {
     const bar = container.querySelector('[data-flemo-bar="nav"]')!;
     expect(bar.getAttribute("data-flemo-bar-status")).toBe("POPPING");
     expect(bar.getAttribute("data-flemo-bar-riding")).toBe("true");
+  });
+
+  it("does not ride a shared bar the partner screen owns (it hands over instead)", () => {
+    stores.navigate.setState({ status: "POPPING", transitionTaskId: null });
+    stores.history.setState({ index: 1, histories: [historyEntry("below"), historyEntry("top")] });
+    const presence: SharedBarPresence = { topBar: false, bottomBar: true };
+    stores.screen.setState({ sharedBars: { below: presence } });
+
+    const { container } = render(
+      <Screen sharedBottomBar={<div>tabs</div>}>
+        <div>hello</div>
+      </Screen>,
+      { wrapper: buildHarness({ isActive: true, id: "top" }) }
+    );
+
+    const bar = container.querySelector('[data-flemo-bar="nav"]')!;
+    expect(bar.getAttribute("data-flemo-bar-riding")).toBe("false");
   });
 
   it("hands over same-ID bars while different-ID bars ride with their screen", () => {

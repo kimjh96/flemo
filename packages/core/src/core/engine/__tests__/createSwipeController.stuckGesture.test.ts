@@ -189,6 +189,13 @@ describe("a gesture whose pointer never comes back", () => {
     expect(controller.shouldPreventTouch()).toBe(false);
   });
 
+  it("is safe to abandon when there was never a gesture", () => {
+    // Every idle screen is abandoned as it freezes; arming here would block its scroll.
+    const controller = createSwipeController(config);
+    controller.abandon();
+    expect(controller.shouldPreventTouch()).toBe(false);
+  });
+
   it("abandons an intent that never became a drag, too", () => {
     // Armed at pointerdown, before any movement resolved the stream: the
     // controller owns `activePointerId` but not capture, and that half-state

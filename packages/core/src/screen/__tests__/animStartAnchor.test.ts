@@ -774,6 +774,26 @@ describe("scheduleAnimHoldReadiness settle boundaries", () => {
     setPendingForTests(false);
   });
 
+  it("a wave landing at the cap finishes immediately instead of re-quieting", async () => {
+    // Only this sees the cap's own timer: before a wave, the give-up retry ends
+    // the wait at the same moment.
+    setPendingForTests(true);
+    const scope = shellScope();
+    const onReady = vi.fn();
+    scheduleAnimHoldReadiness(onReady, { scope, contentSettle: SETTLE });
+    flushFrame();
+    flushFrame();
+
+    // Ride the pending requests past the whole window, then land the wave.
+    await vi.advanceTimersByTimeAsync(SETTLE.capMs - 1);
+    const wave = document.createElement("section");
+    for (let i = 0; i < 40; i++) wave.appendChild(document.createElement("p"));
+    scope.appendChild(wave);
+    await vi.advanceTimersByTimeAsync(2);
+    await Promise.resolve();
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
   it("the first-wave deadline stands down once content has arrived", async () => {
     setPendingForTests(true);
     const scope = shellScope();

@@ -132,6 +132,8 @@ describe("createScreenStore: transition statuses", () => {
       return [dragStatus, replaceTransitionStatus];
     };
 
+    expect(statuses()).toEqual(["IDLE", "IDLE"]);
+
     setDragStatus("PENDING");
     expect(statuses()).toEqual(["PENDING", "IDLE"]);
 
