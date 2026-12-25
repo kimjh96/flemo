@@ -1,7 +1,8 @@
-import { act, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, render, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { TaskManager } from "@flemo/core";
+import type { HistoryStore } from "@flemo/core";
 
 import HistoryListener from "@history/HistoryListener";
 
@@ -29,6 +30,22 @@ const resetStores = () => {
   stores.navigate.setState({ status: "COMPLETED", transitionTaskId: null });
 };
 
+const twoEntries = (): Pick<HistoryStore, "index" | "histories"> => ({
+  index: 1,
+  histories: [
+    { id: "root", pathname: "/", params: {}, transitionName: "cupertino" },
+    { id: "second", pathname: "/posts/42", params: {}, transitionName: "cupertino" }
+  ]
+});
+
+// A real traversal lands the browser ON the entry before popstate fires; the
+// sync's coalescing verifies the event matches the present entry.
+const goBackToRoot = () => {
+  const state = { id: "root", index: 0, status: "COMPLETED" };
+  window.history.replaceState(state, "", "/");
+  window.dispatchEvent(new PopStateEvent("popstate", { state }));
+};
+
 const fireSweeper = () => {
   let sweeping = true;
   const loop = (async () => {
@@ -44,53 +61,39 @@ const fireSweeper = () => {
 };
 
 beforeEach(resetStores);
-afterEach(() => {
-  // Drain the guard so leftover marks don't bleed into other tests.
-
-  let _ = 0;
-  _ += 0;
-});
 
 describe("HistoryListener", () => {
   it("flips status to POPPING for a back navigation (nextIndex < current index)", async () => {
-    stores.history.setState({
-      index: 1,
-      histories: [
-        {
-          id: "root",
-          pathname: "/",
-          params: {},
-          transitionName: "cupertino"
-        },
-        {
-          id: "second",
-          pathname: "/posts/42",
-          params: {},
-          transitionName: "cupertino"
-        }
-      ]
-    });
+    stores.history.setState(twoEntries());
 
     render(<HistoryListener />, { wrapper });
     const stop = fireSweeper();
 
-    await act(async () => {
-      // A real traversal lands the browser ON the entry before popstate fires;
-      // the sync's coalescing verifies the event matches the present entry.
-      window.history.replaceState({ id: "root", index: 0, status: "COMPLETED" }, "", "/");
-      window.dispatchEvent(
-        new PopStateEvent("popstate", {
-          state: { id: "root", index: 0, status: "COMPLETED" }
-        })
-      );
-      // Give the manual gate one sweep tick to land setStatus("POPPING").
-      await new Promise((r) => setTimeout(r, 30));
-    });
+    act(goBackToRoot);
+    await waitFor(() => expect(stores.history.getState().histories).toHaveLength(1));
     await stop();
 
     // After the sweeper resolves the manual task, the cleanup callback
     // flips status back to COMPLETED and pops the entry at nextIndex+1=1.
     expect(stores.navigate.getState().status).toBe("COMPLETED");
-    expect(stores.history.getState().histories.length).toBe(1);
+  });
+
+  it("leaves a scope's stack alone once its listener has unmounted", async () => {
+    const gone = stores;
+    gone.history.setState(twoEntries());
+    render(<HistoryListener />, { wrapper }).unmount();
+
+    // A live scope handles the same Back, so its pop is the moment a listener
+    // left behind would have popped too. The status cannot tell: it is COMPLETED
+    // again by then either way.
+    resetStores();
+    stores.history.setState(twoEntries());
+    render(<HistoryListener />, { wrapper });
+    const stop = fireSweeper();
+    act(goBackToRoot);
+    await waitFor(() => expect(stores.history.getState().histories).toHaveLength(1));
+    await stop();
+
+    expect(gone.history.getState().histories).toHaveLength(2);
   });
 });
