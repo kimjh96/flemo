@@ -268,7 +268,8 @@ describe("intoLayerSpace", () => {
   });
 
   it("treats a layer with no laid-out size as unscaled rather than dividing by zero", () => {
-    const layer = layerAt({ left: 5, top: 5 }, { width: 0, height: 0 });
+    // Painted at a size, so only the missing layout size can say "no scale".
+    const layer = layerAt({ left: 5, top: 5, width: 320, height: 640 }, { width: 0, height: 0 });
 
     expect(intoLayerSpace({ x: 25, y: 15, width: 10, height: 10 }, layer)).toEqual({
       x: 20,

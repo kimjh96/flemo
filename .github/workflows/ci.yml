@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # The Codecov comment.
-    # Ceiling, not a target: this job lands in 2 to 3 minutes. GitHub's default is
+    # Ceiling, not a target: this job lands in about 2 minutes. GitHub's default is
     # SIX HOURS, which turns any hang into a required check that never reports
     # — and with the ruleset's strict policy, one stuck job blocks every other
     # PR's merge too.
@@ -72,7 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    # Same ceiling reasoning as Verify. A shard lands in ~2 minutes; 25 leaves
+    # Same ceiling reasoning as Verify. A shard lands in 2 to 3 minutes; 25 leaves
     # room for the install retries below without leaving a hang parked for hours.
     timeout-minutes: 25
     steps:
@@ -141,7 +141,7 @@ jobs:
         run: pnpm turbo run build --filter=@flemo/web
 
       - name: Playwright
-        # A shard runs for about a minute; 15 bounds a wedged browser without
+        # A shard runs for 60 to 90 seconds; 15 bounds a wedged browser without
         # touching a legitimately slow run.
         timeout-minutes: 15
         # Both the desktop and the mobile Chromium project.
