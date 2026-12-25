@@ -23,11 +23,12 @@ Every transition uses compiled CSS animation. There is no driver selection: the 
 | `touchGoverned` | Non-Blink and touch | Enables the governed compiled tier |
 | `forceCompiled` | Non-Blink and touch, with `POPPING` or with `PUSHING` and the settle gate on | Disables wall-clock accelerators |
 | `governedHead` | `touchGoverned`, legacy Android Blink, or `forceCompiled` | Bakes a flat opening segment into keyframes |
-| `desktopHead` | Desktop macOS Safari | Uses that tier's flat head, lengths, and gate attribute |
+| `desktopHead` | Desktop macOS Safari, or desktop Blink unless that status already opens within a frame; see [Desktop head](#desktop-head) | Uses that tier's flat head, lengths, and gate attribute |
 | `birthHoldMs` | Head-length table below | Sets the flat head's hold duration |
 | `governedSlide` | `touchGoverned` and either `PUSHING` or `POPPING` | Disables wall-clock accelerators for a slide |
 | `framePacingKeepalive` | Has an animation, is Blink, and is desktop or has a measured high-refresh cadence | Keeps a frame source alive for even Chrome presentation pacing |
 | `creepHead` | `governedHead` on the governed tier | Adds a translateZ hair to the head's end keyframe so its value changes across the head |
+| `landingClearFrames` | 1 on Blink, 4 otherwise | Sets how many frames completion waits after a clean end; see [completion](motion-engine/lifecycle/completion.md) |
 
 Head lengths in milliseconds:
 
@@ -37,6 +38,24 @@ Head lengths in milliseconds:
 | Desktop macOS Safari (`DESKTOP_HEAD_MS`) | 33 | 33 | 17 |
 
 Desktop lengths derive independently from a 60Hz pipeline: two frames for entry, one for pop. Arming the desktop head retires the birth anchor to avoid two interventions on one clock, the pairing the touch tier was built to avoid.
+
+A status that the tables do not size, such as `COMPLETED`, gets a length of 0. On desktop Safari, `desktopHead` is still true for `COMPLETED`.
+
+## Desktop head
+
+The head covers the delay between the release and the first painted frame. These contracts are asserted in `packages/core/src/core/engine/__tests__/transitionRouting.test.ts` (not executed for this assessment):
+
+- Desktop Blink gets the desktop head with a positive length. The source comment records a push on 120Hz desktop Chrome that took 28.5ms from tap to first painted frame, against an 8.3ms frame.
+- On desktop Blink, a short measured release latency drops the head, because holding a screen that could already move is dead time. The suite reports 4ms and expects no head.
+- The latency is tracked per status. A fast push does not remove the head from a slow pop.
+- Desktop Safari keeps its head whatever latency is measured, because the delay comes from how WebKit presents.
+- Touch Blink never gets the desktop head. An iPad that reports a Mac platform also reports touch, so it gets the governed head instead.
+
+The suite does not assert the exact Blink head length or the latency threshold. Read `transitionRouting.ts` for both, and [release latency sampling](motion-engine/lifecycle/release-latency.md) for when latency is measured.
+
+## Without a navigator
+
+During SSR, `birthHoldMs` is 0, `landingClearFrames` is 4, and every platform-dependent flag is false. `hasDrivableMotion` still follows its inputs.
 
 ## Clock surgery is opt in
 
@@ -67,3 +86,8 @@ The engine writes the head's root attribute in the commit that stages a morph, b
 Modern but weak touch Blink devices with UA-CH present are not legacy. They previously earned the governed head kit through the retired demotion machinery. The render-settle gate addresses the same mount weight from the other side and defaults to enabled for touch Blink.
 
 Extending the kit to all touch Blink remains a possible next lever, but must not be done blindly: the 2026-08-14 round reverted blanket treatment after fast devices developed the compiled landing snap.
+
+## Evidence boundary
+
+- A comment in `transitionRouting.test.ts` says that desktop non-Mac WebKit keeps `forceCompiled` for `POPPING`. The suite asserts only that `PUSHING` is false there, so confirm the `POPPING` value in the source.
+- `packages/core/src/core/engine/__tests__/transitionWindow.test.ts` asserts that no inline `animation` is written on desktop Blink, desktop macOS WebKit, or touch WebKit, including a replace and a chained push (not executed for this assessment). Its comments about a player describe the retired driver.

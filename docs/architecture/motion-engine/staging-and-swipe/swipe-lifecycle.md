@@ -24,6 +24,35 @@ Bar-part staging, automatic part riders, and decorator riders have separate read
 
 Decorator lookup can recover a disconnected previous handle through an own-child lookup or owner attribute query. Automatic collection chooses one decorator per side, preferring supplied or resolved handles; it does not iterate every owner-matched copy. Promotions track decorator elements so replacements can also be released.
 
+## Automatic rider eligibility
+
+A rider's motion comes from its own part or decorator definition, not from the screen transition's poses. A comment in `__tests__/createSwipeController.dragRiders.test.ts` says riders use the two POPPING variants the landing transition would run, because a swipe-back is a pop. The tests record only whether `element.animate` was called; they do not check keyframes or which variant was chosen.
+
+That file asserts these eligibility contracts (not executed for this assessment):
+
+- Registered parts without a swipe hook ride on both screens. A part with an authored `onSwipe` hook, or a part whose name is not registered, gets no automatic rider.
+- A decorator without a swipe hook rides on both screens. With an authored `onSwipe` hook, neither side's decorator gets an automatic rider.
+- A screen with no shared bar still drives its own parts and decorators. They do not wait for bar-part staging.
+- The binding renders the active screen's shared bars beside its screen box, so their parts are found through the bar references from `getElements`. This holds even when an outer screen encloses the nested Router.
+- A covered screen's part already staged in the part layer is collected through its home marker.
+- If the scope is wrapped instead of being the container's direct child, parts inside that scope are not collected. The other screen's parts still ride.
+- A decorator with a zero-duration clock gets no rider.
+- If the binding reports no decorator for the current screen, the covered screen's decorator still rides.
+- Later follow frames do not stage a second animation on a part that is already riding.
+- Without `requestAnimationFrame`, riders arm without waiting for a frame.
+
+## Declared destinations and landed pose
+
+These contracts are asserted in `__tests__/createSwipeController.declaredSwipe.test.ts`, which stubs `element.animate` (not executed for this assessment):
+
+- A swipe declared with only a `direction` is complete: the drag walks the transition's own pop motion. Adding `onStart` alone does not hand over the screens.
+- `onMove` and `onEnd` without a named destination hand the screens to the transition. Naming `current` or `prev` keeps them with flemo even beside those hooks.
+- `current` and `prev` replace the pop's destination for their side. An empty destination (`{}`) means that side does not move, and its screen is not staged.
+- If the pop animates nothing, it lends no duration. Nothing is staged, even with a declared destination. Without a declared destination, hook writes to the screens pass through in that case, and the release still reaches a verdict.
+- A destination may be a list of stops. An intermediate stop is placed at its `at` offset, or at 0 when it names none. The last stop is the landed pose. Bars riding that screen receive the same stops.
+- A declared `threshold` replaces the default commit distance.
+- On commit, both moved screens keep their landed pose as an inline transform and their animations are cancelled. Without the inline pose, cancelling would return each screen to its rest style until the stack rerenders.
+
 ## Release input and timing
 
 A normal release adds its final pointer sample to the velocity window, allowing a stationary hold to reduce measured speed. Forced cancellation uses neutral input for the handler verdict but retains real offset for the return distance. Only movement below the 6 px tap slop makes settling instantaneous; forced cancellation alone is not a tap.
@@ -45,6 +74,16 @@ Whoever owns the screens owns the release. A hook-owned screen path supplies its
 On commit, mark the outgoing scope and decorator to skip the subsequent pop animation, restore staged parts before `back()`, and release drag promotions under the swipe owner's token after navigation. Previous-side hook-written part landing values remain for engine COMPLETED cleanup.
 
 On cancellation, restore inline leases, release riders and promotions, return staged parts, and reset drag status to IDLE.
+
+## Gesture reports to the binding
+
+The optional `onDragStart`, `onDragProgress`, and `onDragSettle` callbacks let the binding pass the drag to the morph runtime. These contracts are asserted in `__tests__/createSwipeController.dragHooks.test.ts` (not executed for this assessment):
+
+- `onDragStart` fires once when the drag is confirmed, even if the transition's `onStart` hook returns `true` without calling the callback it was given.
+- `onDragProgress` measures travel from the position that armed the drag, not from first contact. It ignores any number the transition's `onMove` returns. The span is the screen's width for a horizontal swipe and its height for a vertical one; the fallback is the matching viewport dimension.
+- `onDragSettle(committed, seconds)` can report before the transition's `onEnd` hook resolves. The test for this uses a hook that announces its verdict through the supplied `onStart` callback, starts the current screen's settle through `animate`, and only then awaits.
+- A hook that only returns `true` from `onEnd`, calling neither, still produces exactly one committed report with a nonnegative duration. The tests assert no ordering between that report and the hook's resolution.
+- When a hook animates another element with a shorter duration before the current screen, the reported seconds exceed that shorter duration. The test comment explains that the report uses the screens' settle clock, so a shared element does not finish before the screen it is landing on.
 
 ## Evidence boundary
 
