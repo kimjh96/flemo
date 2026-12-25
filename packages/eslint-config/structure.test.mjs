@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
 import { ESLint } from "eslint";
 
@@ -50,6 +53,27 @@ const RULES = [
   "no-restricted-imports"
 ];
 
+const ESLINT_CLI = path.join(
+  path.dirname(fileURLToPath(import.meta.resolve("eslint/package.json"))),
+  "bin/eslint.js"
+);
+
+/**
+ * The structure rules that lint leaves off in `packageDir`.
+ *
+ * Asks ESLint in its own process, as lint does: the shared config finds the
+ * package by the working directory, which here is this package's.
+ */
+const findMissingRules = async (packageDir) => {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [ESLINT_CLI, "--print-config", "src/index.ts"],
+    { cwd: packageDir }
+  );
+  const { rules } = JSON.parse(stdout);
+  return RULES.filter((rule) => rules[rule]?.[0] !== 2);
+};
+
 describe("every published package", () => {
   it("is found by its manifest", () => {
     assert.ok(PUBLISHED.length > 0);
@@ -60,10 +84,11 @@ describe("every published package", () => {
     const srcDir = path.join(packageDir, "src");
 
     it(`${name} lints its source with the structure rules`, async () => {
-      const eslint = new ESLint({ cwd: packageDir });
-      const { rules } = await eslint.calculateConfigForFile(path.join(srcDir, "index.ts"));
-      const missing = RULES.filter((rule) => rules[rule]?.[0] !== 2);
-      assert.deepEqual(missing, [], "start eslint.config.mjs from @flemo/eslint-config");
+      assert.deepEqual(
+        await findMissingRules(packageDir),
+        [],
+        "start eslint.config.mjs from @flemo/eslint-config"
+      );
     });
 
     it(`${name} gives each component its own folder and index.ts`, () => {
@@ -155,6 +180,16 @@ describe("the rules", () => {
       "one.ts structure/layer-direction:unplaced",
       "two.ts structure/layer-direction:unplaced"
     ]);
+  });
+
+  it("are on in a new package whose config is only the shared one", async () => {
+    const sharedConfig = pathToFileURL(path.join(import.meta.dirname, "index.mjs"));
+    const packageDir = plant("shared-config-only", {
+      "eslint.config.mjs": `export { default } from "${sharedConfig}";\n`,
+      "src/index.ts": "export const one = 1;\n"
+    });
+
+    assert.deepEqual(await findMissingRules(packageDir), []);
   });
 
   it("leave a private package alone", async () => {
