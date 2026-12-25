@@ -23,6 +23,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Most of a run went to building one jsdom per file in a fresh process. A VM
+    // context isolates each file just as well and starts several times faster.
+    pool: "vmThreads",
     globals: true,
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     setupFiles: ["./vitest.setup.ts"],
@@ -34,8 +37,8 @@ export default defineConfig({
         "src/**/*.{test,spec}.{ts,tsx}",
         "src/**/__tests__/**",
         "src/index.ts",
-        "src/Route.tsx",
-        "src/Router.tsx"
+        "src/Route/Route.tsx",
+        "src/Router/Router.tsx"
       ]
     }
   }

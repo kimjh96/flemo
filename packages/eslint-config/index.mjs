@@ -5,6 +5,8 @@ import pluginPrettierRecommended from "eslint-plugin-prettier/recommended";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+import { defaultStructureConfig, neutralConfig } from "./structure.mjs";
+
 export const baseConfig = [
   { files: ["**/*.{js,mjs,cjs,mts,ts,jsx,tsx}"] },
   pluginJs.configs.recommended,
@@ -38,6 +40,9 @@ export const baseConfig = [
       // TypeScript already validates module resolution and these rules misfire
       // on path aliases / type-only imports in IDEs; defer to tsc.
       "import/no-unresolved": "off",
+      "import/named": "off",
+      "import/namespace": "off",
+      "import/default": "off",
       "import/no-named-as-default": "off",
       "import/no-named-as-default-member": "off"
     },
@@ -47,7 +52,9 @@ export const baseConfig = [
         node: true
       }
     }
-  }
+  },
+  ...neutralConfig,
+  ...defaultStructureConfig(process.cwd())
 ];
 
 export default baseConfig;

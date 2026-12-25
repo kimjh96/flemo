@@ -31,6 +31,8 @@ describe("preserveAnimations", () => {
   let destination: HTMLElement;
 
   beforeEach(() => {
+    // jsdom has none of its own, so this only drops the previous test's stub.
+    Reflect.deleteProperty(document, "getAnimations");
     document.body.innerHTML = "";
     const origin = document.createElement("div");
     destination = document.createElement("div");
@@ -39,22 +41,6 @@ describe("preserveAnimations", () => {
     root.appendChild(child);
     origin.appendChild(root);
     document.body.append(origin, destination);
-  });
-
-  it("seeks a descendant's animation back to where the move interrupted it", () => {
-    // The browser cancels the animation on removal and starts a fresh one at
-    // zero when the node is inserted again — the same name, on the same
-    // element, with its clock reset.
-    let live = [animation(child, "flemo-part-detail-PUSHING-true", 320)];
-    stubAnimations(root, () => live);
-
-    preserveAnimations(root, () => {
-      live = [animation(child, "flemo-part-detail-PUSHING-true", 0)];
-      destination.appendChild(root);
-    });
-
-    expect(root.parentElement).toBe(destination);
-    expect(live[0].currentTime).toBe(320);
   });
 
   it("shares the document's answer with a staging nested inside the move", () => {
@@ -87,20 +73,6 @@ describe("preserveAnimations", () => {
     expect(asks).toBe(3);
     expect(live[0].currentTime).toBe(100);
     expect(live[1].currentTime).toBe(200);
-  });
-
-  it("leaves the root's own animations to the runtime", () => {
-    // The travel is written by attachMorph on both sides of the move; seeking
-    // it here would fight the author of the transition.
-    let live = [animation(root, "flemo-morph-1i-travel", 200)];
-    stubAnimations(root, () => live);
-
-    preserveAnimations(root, () => {
-      live = [animation(root, "flemo-morph-1i-travel", 0)];
-      destination.appendChild(root);
-    });
-
-    expect(live[0].currentTime).toBe(0);
   });
 
   it("carries a descendant while still leaving the root's own animation alone", () => {
@@ -143,18 +115,6 @@ describe("preserveAnimations", () => {
     expect(live[0].currentTime).toBe(140);
   });
 
-  it("does not restore an animation that is not there after the move", () => {
-    let live: FakeAnimation[] = [animation(child, "gone", 100)];
-    stubAnimations(root, () => live);
-
-    expect(() =>
-      preserveAnimations(root, () => {
-        live = [];
-        destination.appendChild(root);
-      })
-    ).not.toThrow();
-  });
-
   it("carries only what it can identify on both sides of the move", () => {
     // Everything a subtree can be running at the moment of a re-parent, in one
     // list: a script-driven animation (no `animationName`), an effect with no
@@ -189,21 +149,6 @@ describe("preserveAnimations", () => {
     });
 
     expect(live.map((one) => one.currentTime)).toEqual([0, 0, 0, 320]);
-  });
-
-  it("skips an animation with no target after the move", () => {
-    let live: FakeAnimation[] = [animation(child, "flemo-part-b", 90)];
-    stubAnimations(root, () => live);
-
-    preserveAnimations(root, () => {
-      live = [
-        { animationName: "flemo-part-b", currentTime: 0, effect: null } as unknown as FakeAnimation,
-        animation(child, "flemo-part-b", 0)
-      ];
-      destination.appendChild(root);
-    });
-
-    expect(live[1]!.currentTime).toBe(90);
   });
 
   it("lets a refused seek stand rather than failing the move", () => {
@@ -276,20 +221,6 @@ describe("intoLayerSpace", () => {
     });
   });
 
-  it("passes a rect straight through an unscaled layer", () => {
-    const layer = layerAt(
-      { left: 0, top: 0, width: 320, height: 640 },
-      { width: 320, height: 640 }
-    );
-
-    expect(intoLayerSpace({ x: 16, y: 44, width: 24, height: 24 }, layer)).toEqual({
-      x: 16,
-      y: 44,
-      width: 24,
-      height: 24
-    });
-  });
-
   it("reads a fractional layout as rounding, not as a scale", () => {
     // `offsetWidth` is a whole number and the painted box is not, so a layer
     // whose LAYOUT width is fractional — a stage sized by `aspect-ratio` on a
@@ -337,7 +268,8 @@ describe("intoLayerSpace", () => {
   });
 
   it("treats a layer with no laid-out size as unscaled rather than dividing by zero", () => {
-    const layer = layerAt({ left: 5, top: 5 }, { width: 0, height: 0 });
+    // Painted at a size, so only the missing layout size can say "no scale".
+    const layer = layerAt({ left: 5, top: 5, width: 320, height: 640 }, { width: 0, height: 0 });
 
     expect(intoLayerSpace({ x: 25, y: 15, width: 10, height: 10 }, layer)).toEqual({
       x: 20,

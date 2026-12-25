@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import cupertino from "@transition/cupertino";
+
 import createRawPartTransition from "@transition/partTransition/createRawPartTransition";
 import {
   partTransitionMap,
@@ -34,10 +36,11 @@ describe("resolvePartDefinition", () => {
   it("resolves a registered part against the transition's clock", () => {
     partTransitionMap.set(registered.name as PartTransitionName, registered);
 
-    const resolved = resolvePartDefinition(registered.name, null);
+    const resolved = resolvePartDefinition(registered.name, cupertino);
 
-    expect(resolved).toBeDefined();
     expect(resolved?.initial).toEqual({ opacity: 0 });
+    // The part authored no duration, so it runs for as long as its screen does.
+    expect(resolved?.variants["PUSHING-true"].options?.duration).toBe(0.7);
   });
 
   it("yields nothing for an element that carries no part name", () => {

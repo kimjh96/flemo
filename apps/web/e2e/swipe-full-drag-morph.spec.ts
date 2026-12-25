@@ -1,6 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import {
+  openBench,
+  PUSHED_SCREEN,
+  pushDetail,
+  type ScreenBox,
+  waitForDetailGone,
+  waitForPoseAtRest
+} from "./helpers/playground";
 
 // A DRAG THAT REACHES THE END IS NOT A TRANSITION THAT FINISHED.
 //
@@ -23,44 +30,13 @@ import { waitForNavIdle } from "./helpers/flemo";
 //
 // None of this is visible to jsdom, which dispatches no animation events for a
 // seek. It is measurable here, and only here.
-const STAGE = "a, button, [role=tab]";
 
-/** Open a bench case by the name on its control and push the detail screen. */
-const enterCase = async (page: import("@playwright/test").Page, name: string) => {
-  await page.goto("/en/playground");
-  await waitForNavIdle(page);
-  await page.evaluate(
-    ({ selector, label }) => {
-      const control = [...document.querySelectorAll(selector)].find(
-        (element) => (element.textContent ?? "").trim() === label
-      );
-      (control as HTMLElement | undefined)?.click();
-    },
-    { selector: STAGE, label: name }
-  );
-  await page.waitForTimeout(500);
-  await page.evaluate((selector) => {
-    const card = [...document.querySelectorAll(selector)].find((element) =>
-      /Aria Wave/.test(element.textContent ?? "")
-    );
-    (card as HTMLElement | undefined)?.click();
-  }, STAGE);
-  await waitForNavIdle(page);
-
-  return page.evaluate(() => {
-    const active = [...document.querySelectorAll("[data-flemo-screen][data-flemo-router]")].find(
-      (element) =>
-        element.getAttribute("data-flemo-active") === "true" &&
-        element.getAttribute("data-flemo-screen") !== "root"
-    );
-    if (!active) return null;
-    const rect = active.getBoundingClientRect();
-    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-  });
-};
+// A pause at each stop, so the drag reads as a finger moving across the screen
+// and not as one jump.
+const PAUSE_BETWEEN_MOVES_MS = 40;
 
 /** Record every morph animation event, tagged with the phase it arrived in. */
-const watchMorphEvents = (page: import("@playwright/test").Page) =>
+const watchMorphEvents = (page: Page) =>
   page.evaluate(() => {
     const events: { kind: string; name: string; phase: string }[] = [];
     (window as unknown as { __morph: typeof events }).__morph = events;
@@ -78,7 +54,7 @@ const watchMorphEvents = (page: import("@playwright/test").Page) =>
     document.addEventListener("animationend", record("end"), true);
   });
 
-const morphEvents = (page: import("@playwright/test").Page) =>
+const morphEvents = (page: Page) =>
   page.evaluate(
     () =>
       (window as unknown as { __morph: { kind: string; name: string; phase: string }[] }).__morph
@@ -92,7 +68,7 @@ const morphEvents = (page: import("@playwright/test").Page) =>
  * a box the width of its line slot and re-typesets inside it. One number that
  * both move is what a direction assertion can be written against.
  */
-const inTransition = (page: import("@playwright/test").Page) =>
+const inTransition = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("[data-flemo-morph-layer] [data-flemo-morph-id]")].map(
       (element) => {
@@ -113,27 +89,24 @@ const inTransition = (page: import("@playwright/test").Page) =>
  * screen reports exactly the end — which is the case every phone produces and
  * the one that used to land the transition.
  */
-const dragPastTheEnd = async (
-  page: import("@playwright/test").Page,
-  box: { x: number; y: number; width: number; height: number }
-) => {
+const dragPastTheEnd = async (page: Page, box: ScreenBox) => {
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + 3, y);
   await page.mouse.down();
   for (const fraction of [0.1, 0.35, 0.6, 0.85]) {
     await page.mouse.move(box.x + box.width * fraction, y, { steps: 6 });
-    await page.waitForTimeout(40);
+    await page.waitForTimeout(PAUSE_BETWEEN_MOVES_MS);
   }
   await page.mouse.move(box.x + box.width + 40, y, { steps: 6 });
-  await page.waitForTimeout(200);
+  await waitForPoseAtRest(page.locator(PUSHED_SCREEN));
 };
 
 test.describe("a swipe carried the whole way across", () => {
   test("keeps the transition in the air while the finger is still down", async ({ page }) => {
-    const box = await enterCase(page, "cupertino");
-    test.skip(box === null, "no pushed screen on this bench");
+    await openBench(page, "cupertino");
+    const box = await pushDetail(page);
     await watchMorphEvents(page);
-    await dragPastTheEnd(page, box!);
+    await dragPastTheEnd(page, box);
 
     // Still in the layer, at the arrival's own metrics: the drag has taken the
     // element the whole way, and taking it there is not the same as landing it.
@@ -146,25 +119,23 @@ test.describe("a swipe carried the whole way across", () => {
     const events = await morphEvents(page);
     const landed = events.filter((event) => event.kind === "end" && /i-travel$/.test(event.name));
     expect(landed).toEqual([]);
-
-    await page.mouse.up();
   });
 
   test("brings the shared element back when the finger comes back", async ({ page }) => {
-    const box = await enterCase(page, "cupertino");
-    test.skip(box === null, "no pushed screen on this bench");
+    await openBench(page, "cupertino");
+    const box = await pushDetail(page);
     await watchMorphEvents(page);
-    await dragPastTheEnd(page, box!);
+    await dragPastTheEnd(page, box);
 
     const atTheEnd = await inTransition(page);
     expect(atTheEnd.length).toBeGreaterThan(0);
 
-    const y = box!.y + box!.height / 2;
+    const y = box.y + box.height / 2;
     for (const fraction of [0.7, 0.5, 0.3, 0.2]) {
-      await page.mouse.move(box!.x + box!.width * fraction, y, { steps: 6 });
-      await page.waitForTimeout(40);
+      await page.mouse.move(box.x + box.width * fraction, y, { steps: 6 });
+      await page.waitForTimeout(PAUSE_BETWEEN_MOVES_MS);
     }
-    await page.waitForTimeout(120);
+    await waitForPoseAtRest(page.locator(PUSHED_SCREEN));
 
     // The same elements, and every one of them back off the pose the drag had
     // carried it to: a pop shrinks the shared element into its row, so a finger
@@ -174,22 +145,22 @@ test.describe("a swipe carried the whole way across", () => {
     for (const [index, entry] of backAgain.entries()) {
       expect(entry.spread).toBeGreaterThan(atTheEnd[index]!.spread + 1);
     }
-
-    await page.mouse.up();
   });
 
   test("moves the shared element once, not twice", async ({ page }) => {
-    const box = await enterCase(page, "cupertino");
-    test.skip(box === null, "no pushed screen on this bench");
+    await openBench(page, "cupertino");
+    const box = await pushDetail(page);
     await watchMorphEvents(page);
-    await dragPastTheEnd(page, box!);
+    await dragPastTheEnd(page, box);
 
     await page.evaluate(() => {
       (window as unknown as { __phase: string }).__phase = "release";
     });
     await page.mouse.up();
-    await waitForNavIdle(page);
-    await page.waitForTimeout(600);
+    // The navigation has run once the screen is gone, so a second staging would
+    // already be in the events by the time the layer empties.
+    await waitForDetailGone(page, box);
+    await expect.poll(() => inTransition(page)).toEqual([]);
 
     const events = await morphEvents(page);
     // The gesture staged the transition and the release plays it out. A travel that
@@ -199,8 +170,5 @@ test.describe("a swipe carried the whole way across", () => {
       (event) => event.kind === "start" && event.phase === "release" && /travel$/.test(event.name)
     );
     expect(restaged).toEqual([]);
-
-    // And it did land: the layer is empty and the element is back in its tree.
-    expect(await inTransition(page)).toEqual([]);
   });
 });

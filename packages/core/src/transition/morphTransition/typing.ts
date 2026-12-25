@@ -4,7 +4,6 @@ import type { BaseTransition, TransitionVariant } from "@transition/typing";
 // RegisterTransition / RegisterDecorator / RegisterPartTransition. A consumer
 // augments this to get typed `name` strings on `createMorphTransition` and on
 // the binding's morph element.
-// eslint-disable-next-line
 export interface RegisterMorphTransition {}
 
 export type MorphTransitionName =

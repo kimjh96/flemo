@@ -8,7 +8,7 @@ import useScreen from "@screen/useScreen";
 
 import useStores from "@stores/useStores";
 
-import RouterIdContext from "../RouterIdContext";
+import RouterIdContext from "../../RouterIdContext";
 
 export interface PartProps extends PropsWithChildren<ComponentPropsWithRef<"div">> {
   /** The registered `createPartTransition` name to run on this element. */

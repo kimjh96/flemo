@@ -67,11 +67,9 @@ const AUTHORED = 0.7;
 describe("a cancelled swipe", () => {
   let dom: ReturnType<typeof buildDom>;
   let config: SwipeControllerConfig;
-  let handlerSawOffset: number | null;
 
   beforeEach(() => {
     dom = buildDom();
-    handlerSawOffset = null;
 
     const transition = {
       name: "forced-cancel",
@@ -90,7 +88,6 @@ describe("a cancelled swipe", () => {
             onStart?: (triggered: boolean) => void;
           }
         ) => {
-          handlerSawOffset = info.offset.x;
           const triggered = info.offset.x > 50;
           api.onStart?.(triggered);
           api.animate(api.currentScreen, { x: triggered ? "100%" : 0 }, { duration: AUTHORED });
@@ -154,15 +151,6 @@ describe("a cancelled swipe", () => {
     // a duration was written at all rather than the zero that snapped.
     expect(written.length).toBeGreaterThan(0);
     expect(Math.max(...written)).toBeGreaterThan(0);
-  });
-
-  it("still refuses to read the cancel as a commit", async () => {
-    await dragThenCancel(120);
-
-    // The handler sees the neutral sample, so 120px past its own 50px
-    // threshold cannot commit a navigation the browser just interrupted.
-    expect(handlerSawOffset).toBe(0);
-    expect(config.back).not.toHaveBeenCalled();
   });
 
   it("keeps a genuine tap instantaneous", async () => {

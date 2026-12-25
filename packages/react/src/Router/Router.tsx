@@ -47,11 +47,11 @@ import { devWarn } from "@utils/devDiagnostics";
 import Route, { type RouteProps } from "@Route";
 import StoreContext, { type FlemoStores } from "@stores/StoreContext";
 
-import RouterDepthContext from "./RouterDepthContext";
-import RouterIdContext from "./RouterIdContext";
-import RouterScopeContext, { type RouterScopeNode } from "./RouterScopeContext";
-import { findDuplicateNamedAncestor } from "./RouterTarget";
-import Slot from "./Slot";
+import RouterDepthContext from "../RouterDepthContext";
+import RouterIdContext from "../RouterIdContext";
+import RouterScopeContext, { type RouterScopeNode } from "../RouterScopeContext";
+import { findDuplicateNamedAncestor } from "../RouterTarget";
+import Slot from "../Slot";
 
 import type { Path } from "path-to-regexp";
 

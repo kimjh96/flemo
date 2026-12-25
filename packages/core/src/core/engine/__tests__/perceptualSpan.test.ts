@@ -138,11 +138,8 @@ describe("perceptualCutMs", () => {
 
   it("survives overshooting eases by scanning from the end", () => {
     const cut = perceptualCutMs(slide({ ease: "backOut" }), box, 2);
-    // backOut re-enters the band only after its overshoot returns; the cut
-    // must sit after that, i.e. late in the motion, never inside the
-    // overshoot.
-    if (cut !== null) {
-      expect(cut).toBeGreaterThan(300);
-    }
+    // backOut crosses the band on its way into the overshoot and settles only at
+    // its very end, so a cut at the first crossing would drop the bounce.
+    expect(cut).toBeNull();
   });
 });

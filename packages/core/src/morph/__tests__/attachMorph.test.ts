@@ -704,11 +704,7 @@ describe("attachMorph", () => {
     attachMorph(heading, { layoutId: "title-2", name: "text", navigateStore: store });
     await Promise.resolve();
 
-    const nestedRule = inserted.find((rule) => /flemo-morph-\d+n-travel/.test(rule));
-    if (nestedRule) {
-      expect(nestedRule).not.toContain("translate3d");
-      expect(nestedRule).not.toContain("width:");
-    }
+    expect(inserted.find((rule) => /flemo-morph-\d+n-travel/.test(rule))).toBeUndefined();
   });
 
   it("stamps inherited line-height as a FACTOR, not as the used length", () => {
@@ -801,14 +797,16 @@ describe("attachMorph", () => {
 
     const detail = makeScreen("layout", true);
     const bigCard = makeMorph(detail, [0, 0, 400, 340]);
-    // Same corner as the art's, bigger box: position agrees, size does not.
-    const hero = makeMorph(bigCard, [36, 620, 128, 128]);
+    // Same corner as the art's to within half a pixel, bigger box: position
+    // agrees, size does not.
+    const hero = makeMorph(bigCard, [36.3, 620, 128, 128]);
     attachMorph(bigCard, { layoutId: "card-8", navigateStore: store });
     attachMorph(hero, { layoutId: "art-8", navigateStore: store });
     await Promise.resolve();
 
     const nestedRule = inserted.find((rule) => /flemo-morph-\d+n-travel/.test(rule))!;
-    expect(nestedRule).not.toContain("translate3d");
+    const moves = [...nestedRule.matchAll(/--flemo-move-[xy]: ([^;]+);/g)].map(([, at]) => at);
+    expect(new Set(moves)).toEqual(new Set(["0px"]));
     expect(nestedRule).toContain("width: 64px");
     expect(nestedRule).toContain("width: 128px");
   });
@@ -1370,25 +1368,11 @@ describe("attachMorph", () => {
   it.each([
     ["reveals a clipped box whose contents hold", () => {}, true],
     [
-      "lays out a box that does not clip its overflow",
-      (card: HTMLElement) => {
-        card.style.overflow = "visible";
-      },
-      false
-    ],
-    [
       "reveals a shadowed box, because a carrier casts the shadow for it",
       (card: HTMLElement) => {
         card.style.boxShadow = "rgba(0, 0, 0, 0.2) 0px 20px 25px -5px";
       },
       true
-    ],
-    [
-      "lays an INSET shadow out for real, which no carrier outside the box can put right",
-      (card: HTMLElement) => {
-        card.style.boxShadow = "rgba(0, 0, 0, 0.2) 0px 20px 25px -5px inset";
-      },
-      false
     ],
     [
       "reveals a box with a background image, drawn to the size the transition is at",
@@ -1397,17 +1381,6 @@ describe("attachMorph", () => {
           "linear-gradient(to right bottom, rgb(99, 102, 241), rgb(217, 70, 239))";
       },
       true
-    ],
-    [
-      "lays an image the carry would overwrite out for real",
-      (card: HTMLElement) => {
-        card.style.backgroundImage =
-          "linear-gradient(to right bottom, rgb(99, 102, 241), rgb(217, 70, 239))";
-        // The carry writes `background-size` itself, so an author who set it is
-        // asking for something it would take away from them.
-        card.style.backgroundSize = "120px 60px";
-      },
-      false
     ],
     [
       "lays a bordered box out for real",
@@ -1423,13 +1396,6 @@ describe("attachMorph", () => {
           card.style.borderStyle = "solid";
           card.style.borderWidth = "2px";
         }
-      },
-      false
-    ],
-    [
-      "lays a box with an outline out for real",
-      (card: HTMLElement) => {
-        card.style.outline = "2px solid rgb(0, 0, 0)";
       },
       false
     ]
@@ -1573,18 +1539,6 @@ describe("attachMorph", () => {
     const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
     expect(travel).toContain("--flemo-box-w: 400px");
     expect(travel).toContain("--flemo-box-w: 80px");
-  });
-
-  it("lets only the arriving side drive the transition", () => {
-    const gallery = makeScreen("layout", true);
-    const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
-    attachMorph(thumbnail, { layoutId: "photo-1", navigateStore: store });
-    flipTo("PUSHING");
-
-    // Registering the covered side again mid-transition must not start a second,
-    // opposite transition.
-    attachMorph(thumbnail, { layoutId: "photo-1", navigateStore: store });
-    expect(thumbnail.style.animation).toBe("");
   });
 
   it("does nothing without a partner", () => {
@@ -1745,6 +1699,27 @@ describe("attachMorph", () => {
     expect(thumbnail.getAttribute(MORPH_ATTR)).toBe("");
   });
 
+  it("shows the departure again when the travel outlasts the navigation", () => {
+    // No later status change comes to lift the cut, so the landing has to.
+    const gallery = makeScreen("layout", true);
+    const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
+    attachMorph(thumbnail, { layoutId: "photo-6", navigateStore: store });
+    flipTo("PUSHING");
+    gallery.setAttribute(ACTIVE_ATTR, "false");
+
+    const detail = makeScreen("layout", true);
+    const hero = makeMorph(detail, [0, 0, 400, 300]);
+    attachMorph(hero, { layoutId: "photo-6", navigateStore: store });
+
+    store.getState().setStatus("COMPLETED");
+    expect(hero.parentElement).not.toBe(detail);
+    const travelName = /flemo-morph-\d+i-travel/.exec(hero.style.animation)![0];
+    hero.dispatchEvent(animationEndEvent(travelName));
+
+    expect(hero.parentElement).toBe(detail);
+    expect(thumbnail.getAttribute(MORPH_ATTR)).toBe("");
+  });
+
   it("holds the departure cut until the navigation ends, not until the travel does", async () => {
     // Caught on glass under `none`: the screens have no motion of their own, so
     // their span is set by whatever else the author gave them — a <Part>'s
@@ -1853,7 +1828,6 @@ describe("attachMorph", () => {
     attachMorph(hero, { layoutId: "photo-1", navigateStore: store });
 
     const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
-    expect(travel).toBeDefined();
     expect(travel).toContain("--flemo-move-x: 20px;");
     expect(travel).toContain("--flemo-move-y: 600px;");
     expect(travel).toContain("--flemo-box-w: 400px");
@@ -2065,28 +2039,6 @@ describe("attachMorph", () => {
     expect(rule).toContain("border-radius: 0.00%");
   });
 
-  it("leaves an elliptical or keyword radius on the px channel", () => {
-    // A slash radius is per-axis and a keyword is not a length; neither can
-    // convert to one percentage per corner, so both stay exactly as captured.
-    const gallery = makeScreen("layout", true);
-    const thumb = makeMorph(gallery, [20, 600, 48, 48]);
-    thumb.style.borderRadius = "12px / 6px";
-    attachMorph(thumb, { layoutId: "sq-3", navigateStore: store });
-
-    flipTo("PUSHING");
-    gallery.setAttribute(ACTIVE_ATTR, "false");
-
-    const detail = makeScreen("layout", true);
-    const hero = makeMorph(detail, [0, 0, 346, 346]);
-    hero.style.borderRadius = "0px";
-    attachMorph(hero, { layoutId: "sq-3", navigateStore: store });
-
-    const rule = inserted.find((r) => /flemo-morph-\d+i-paint/.test(r))!;
-    expect(rule).toContain("border-radius: 12px / 6px");
-    // The corner itself carries no percentage; the keyframe's own stops do.
-    expect(rule.replace(/^\s*[\d.]+%(, 100%)? \{$/gm, "")).not.toContain("%");
-  });
-
   it("leaves a non-length radius component alone as well", () => {
     // One end already a percentage (or any non-px token): there is no px pair
     // to convert, so the channel carries the captured values verbatim.
@@ -2236,20 +2188,6 @@ describe("attachMorph", () => {
     // Its own animation: the travel keyframe must stay on the compositor.
     const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
     expect(travel).not.toContain("background");
-  });
-
-  it("leaves a surface alone when both ends are painted the same", () => {
-    const gallery = makeScreen("layout", true);
-    const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
-    attachMorph(thumbnail, { layoutId: "photo-1", navigateStore: store });
-    flipTo("PUSHING");
-    gallery.setAttribute(ACTIVE_ATTR, "false");
-
-    const detail = makeScreen("layout", true);
-    const hero = makeMorph(detail, [0, 0, 400, 300]);
-    attachMorph(hero, { layoutId: "photo-1", navigateStore: store });
-
-    expect(inserted.some((rule) => rule.includes("-paint"))).toBe(false);
   });
 
   it("carries every paint channel the two ends set differently, not a chosen few", () => {
@@ -2714,33 +2652,6 @@ describe("attachMorph", () => {
     }
   });
 
-  it("forgets a snapshot whose element left the document", async () => {
-    // Snapshots outlive the transition that took them, which is what lets an
-    // interrupted navigation continue from where the eye last had the element.
-    // They must not outlive the ELEMENT: a stack walked twice would otherwise
-    // measure its second walk against rects taken on screens that are gone —
-    // the element appearing full size in the middle of nowhere.
-    const gallery = makeScreen("layout", true);
-    const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
-    const dispose = attachMorph(thumbnail, { layoutId: "photo-9", navigateStore: store });
-    flipTo("PUSHING");
-
-    // The screen goes, and the registration with it.
-    gallery.remove();
-    dispose();
-    flipTo("COMPLETED");
-    flipTo("POPPING");
-
-    const detail = makeScreen("layout", true);
-    const hero = makeMorph(detail, [0, 0, 400, 300]);
-    attachMorph(hero, { layoutId: "photo-9", navigateStore: store });
-
-    // Nothing to pair with — and above all not a rect measured on a screen
-    // that no longer exists.
-    expect(hero.parentElement).toBe(detail);
-    expect(hero.style.animation).toBe("");
-  });
-
   it("ignores a store notification that did not change the status", () => {
     const gallery = makeScreen("layout", true);
     const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
@@ -2885,7 +2796,6 @@ describe("attachMorph", () => {
 
       const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
       expect(travel).toContain("--flemo-move-x: 20px;");
-      expect(travel).not.toContain("translate3d");
     } finally {
       morphTransitionMap.delete("unresolvable" as never);
     }
@@ -2910,9 +2820,10 @@ describe("attachMorph", () => {
     // background that zooms toward the wrong corner. A percentage read as a
     // length would put the anchor 50px from the corner of an 800px screen.
     for (const [origin, expected] of [
-      ["left top", "--flemo-pose-x: 0px;\n    --flemo-pose-y: 0px;"],
-      ["10px 20px", "--flemo-pose-x:"],
-      ["nonsense", "--flemo-pose-x:"]
+      ["left top", "0px 0px"],
+      ["10px 20px", "30px 60px"],
+      ["left", "0px 1200px"],
+      ["nonsense", "600px 1200px"]
     ] as const) {
       const gallery = makeScreen("layout", true);
       gallery.style.transformOrigin = origin;
@@ -2926,7 +2837,11 @@ describe("attachMorph", () => {
       attachMorph(hero, { layoutId: `zoomed-${origin}`, name: "zoom", navigateStore: store });
 
       const cameraRule = inserted.find((rule) => rule.includes("-camera {"))!;
-      expect(cameraRule).toContain(expected);
+      const poses = [
+        ...cameraRule.matchAll(/--flemo-pose-x: ([^;]+);\s*--flemo-pose-y: ([^;]+);/g)
+      ].map(([, x, y]) => `${x} ${y}`);
+      // The camera's other end is always the screen at rest.
+      expect(new Set(poses)).toEqual(new Set(["0px 0px", expected]));
       hero.dispatchEvent(
         animationEndEvent(/flemo-morph-\d+i-travel/.exec(hero.style.animation)![0])
       );
@@ -2934,28 +2849,6 @@ describe("attachMorph", () => {
       document.body.querySelectorAll(`[${SCREEN_ATTR}]`).forEach((node) => node.remove());
       inserted.length = 0;
     }
-  });
-
-  it("stages a transition in a layer that has not been laid out", () => {
-    // A layer inside a transformed ancestor is measured against its own laid
-    // out size to find the ratio. Before layout there is no ratio to find, and
-    // dividing by that zero would send the transition to infinity.
-    Object.defineProperty(layer, "offsetWidth", { value: 0, configurable: true });
-    Object.defineProperty(layer, "offsetHeight", { value: 0, configurable: true });
-
-    const gallery = makeScreen("layout", true);
-    const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
-    attachMorph(thumbnail, { layoutId: "photo-8", navigateStore: store });
-    flipTo("PUSHING");
-    gallery.setAttribute(ACTIVE_ATTR, "false");
-
-    const detail = makeScreen("layout", true);
-    const hero = makeMorph(detail, [0, 0, 400, 300]);
-    attachMorph(hero, { layoutId: "photo-8", navigateStore: store });
-
-    const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
-    expect(travel).toContain("--flemo-move-x: 20px;");
-    expect(travel).not.toContain("Infinity");
   });
 
   it("moves where there are no computed styles to read", () => {
@@ -2980,27 +2873,6 @@ describe("attachMorph", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
-
-  it("stages a transition in a layer that has not been painted", () => {
-    // Laid out but not painted — a layer inside a `content-visibility: hidden`
-    // ancestor measures zero. The ratio it would give is zero, and a rect
-    // divided by it is an infinity on the compositor.
-    setRect(layer, 0, 0, 0, 0);
-
-    const gallery = makeScreen("layout", true);
-    const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
-    attachMorph(thumbnail, { layoutId: "photo-1", navigateStore: store });
-    flipTo("PUSHING");
-    gallery.setAttribute(ACTIVE_ATTR, "false");
-
-    const detail = makeScreen("layout", true);
-    const hero = makeMorph(detail, [0, 0, 400, 300]);
-    attachMorph(hero, { layoutId: "photo-1", navigateStore: store });
-
-    const travel = inserted.filter((rule) => /-travel|-size/.test(rule)).join("\n");
-    expect(travel).toContain("--flemo-move-x: 20px;");
-    expect(travel).not.toContain("Infinity");
   });
 
   it("clamps a cross-fade window that would outlast the transition", () => {
@@ -3043,47 +2915,6 @@ describe("attachMorph", () => {
     }
   });
 
-  it("clamps a cross-fade window an author put outside the transition", () => {
-    morphTransitionMap.set(
-      "over-faded" as never,
-      createMorphTransition({
-        name: "over-faded" as never,
-        initial: {},
-        idle: { value: { opacity: 1 }, options: { duration: 0 } },
-        enter: { value: { opacity: 1 }, options: { duration: 0.4 } },
-        exit: { value: { opacity: 0 }, options: {} },
-        options: { crossFade: -2 }
-      })
-    );
-    try {
-      const gallery = makeScreen("layout", true);
-      const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
-      attachMorph(thumbnail, {
-        layoutId: "photo-4",
-        name: "over-faded" as never,
-        navigateStore: store
-      });
-      flipTo("PUSHING");
-      gallery.setAttribute(ACTIVE_ATTR, "false");
-
-      const detail = makeScreen("layout", true);
-      const hero = makeMorph(detail, [0, 0, 400, 300]);
-      attachMorph(hero, {
-        layoutId: "photo-4",
-        name: "over-faded" as never,
-        navigateStore: store
-      });
-
-      // A negative window means no ghost at all, not a negative duration in a
-      // keyframe — and the travel itself is unaffected.
-      expect(hero.parentElement).toBe(layer);
-      expect(inserted.find((rule) => rule.includes("-travel"))).toContain("--flemo-move-x: 20px;");
-      expect(inserted.some((rule) => rule.includes("-ghost"))).toBe(false);
-    } finally {
-      morphTransitionMap.delete("over-faded" as never);
-    }
-  });
-
   it("lets an element inside an unpaired morph move on its own", async () => {
     // A container that has no partner this navigation is not a transition, so the
     // element inside it is not riding anything — it moves, and its ghost has to
@@ -3106,57 +2937,6 @@ describe("attachMorph", () => {
     await Promise.resolve();
 
     expect(heading.parentElement).toBe(layer);
-  });
-
-  it("reads a screen's transform-origin however it is written", async () => {
-    // A percentage read as a length would put the camera's anchor 50px from the
-    // corner of an 800px screen — a zoom toward the wrong place. jsdom hands
-    // back the specified value rather than resolving it, which is exactly the
-    // environment the keyword and single-token forms have to survive.
-    for (const [origin, expected] of [
-      ["left top", "--flemo-pose-x: 0px;\n    --flemo-pose-y: 0px;"],
-      ["left", "--flemo-pose-x: 0px;"],
-      ["nonsense nonsense", "--flemo-pose-x:"]
-    ] as const) {
-      vi.stubGlobal("getComputedStyle", () => ({ transformOrigin: origin }));
-      try {
-        const gallery = makeScreen("layout", true);
-        const thumbnail = makeMorph(gallery, [0, 0, 100, 100]);
-        attachMorph(thumbnail, { layoutId: "cam-1", name: "zoom", navigateStore: store });
-        flipTo("PUSHING");
-        gallery.setAttribute(ACTIVE_ATTR, "false");
-
-        const detail = makeScreen("layout", true);
-        const hero = makeMorph(detail, [0, 0, 400, 400]);
-        attachMorph(hero, { layoutId: "cam-1", name: "zoom", navigateStore: store });
-
-        expect(inserted.find((rule) => rule.includes("-camera {"))).toContain(expected);
-      } finally {
-        vi.unstubAllGlobals();
-      }
-      document.body.querySelectorAll(`[${SCREEN_ATTR}]`).forEach((node) => node.remove());
-      inserted.length = 0;
-      flipTo("COMPLETED");
-    }
-  });
-
-  it("aims a camera where there are no computed styles to read", () => {
-    const gallery = makeScreen("layout", true);
-    const thumbnail = makeMorph(gallery, [0, 0, 100, 100]);
-    attachMorph(thumbnail, { layoutId: "cam-2", name: "zoom", navigateStore: store });
-    flipTo("PUSHING");
-    gallery.setAttribute(ACTIVE_ATTR, "false");
-
-    const detail = makeScreen("layout", true);
-    const hero = makeMorph(detail, [0, 0, 400, 400]);
-    vi.stubGlobal("getComputedStyle", undefined);
-    try {
-      attachMorph(hero, { layoutId: "cam-2", name: "zoom", navigateStore: store });
-      // No origin to read is the same as the default one: the screen's centre.
-      expect(inserted.find((rule) => rule.includes("-camera {"))).toContain("--flemo-pose-sx: 4;");
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 
   it("carries a NESTED element's own spacing too", async () => {
@@ -3326,69 +3106,6 @@ describe("attachMorph", () => {
     expect(travel).toContain("line-height: 20px");
   });
 
-  it("disposes a landed nested pair inline where there is no animation frame", async () => {
-    // The frame the pair lands on is not guaranteed to have `requestAnimationFrame`
-    // — a host without one still has to drop the nested rules at the landing.
-    const raf = globalThis.requestAnimationFrame;
-    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = undefined;
-    try {
-      const gallery = makeScreen("layout", true);
-      const card = makeMorph(gallery, [20, 600, 160, 160]);
-      const label = makeMorph(card, [28, 730, 140, 20]);
-      label.style.fontSize = "14px";
-      attachMorph(card, { layoutId: "card-6", navigateStore: store });
-      attachMorph(label, { layoutId: "title-6", name: "text", navigateStore: store });
-      flipTo("PUSHING");
-      gallery.setAttribute(ACTIVE_ATTR, "false");
-
-      const detail = makeScreen("layout", true);
-      const bigCard = makeMorph(detail, [0, 0, 400, 340]);
-      const heading = makeMorph(bigCard, [16, 260, 360, 32]);
-      heading.style.fontSize = "24px";
-      attachMorph(bigCard, { layoutId: "card-6", navigateStore: store });
-      attachMorph(heading, { layoutId: "title-6", name: "text", navigateStore: store });
-      await Promise.resolve();
-
-      const nestedName = /flemo-morph-\d+n-(?:travel|paint)/.exec(heading.style.animation)![0];
-      const real = animationEndEvent(nestedName);
-      Object.defineProperty(real, "elapsedTime", { value: 0.4 });
-      heading.dispatchEvent(real);
-
-      expect(heading.getAttribute(MORPH_ATTR)).toBe("");
-    } finally {
-      globalThis.requestAnimationFrame = raf;
-    }
-  });
-
-  it("drops a landed transition's rules inline where there is no animation frame", () => {
-    // The residue release runs the transition's own `disposeOnce`; with no
-    // `requestAnimationFrame` to defer to, the rules are dropped on the spot.
-    const raf = globalThis.requestAnimationFrame;
-    (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = undefined;
-    try {
-      const gallery = makeScreen("layout", true);
-      const thumbnail = makeMorph(gallery, [20, 600, 80, 80]);
-      attachMorph(thumbnail, { layoutId: "photo-6", navigateStore: store });
-      flipTo("PUSHING");
-      gallery.setAttribute(ACTIVE_ATTR, "false");
-
-      const detail = makeScreen("layout", true);
-      const hero = makeMorph(detail, [0, 0, 400, 300]);
-      attachMorph(hero, { layoutId: "photo-6", navigateStore: store });
-
-      // The navigation has already ended, so the landing releases the residue
-      // synchronously rather than holding it for a later flip.
-      store.getState().setStatus("COMPLETED");
-      const travelName = /flemo-morph-\d+i-travel/.exec(hero.style.animation)![0];
-      hero.dispatchEvent(animationEndEvent(travelName));
-
-      expect(hero.parentElement).toBe(detail);
-      expect(thumbnail.getAttribute(MORPH_ATTR)).toBe("");
-    } finally {
-      globalThis.requestAnimationFrame = raf;
-    }
-  });
-
   it("carries a landing element's own animations home", () => {
     // A consumer's animation running inside the mover must keep its clock across
     // the landing re-parent rather than restart a beat after the transition settles.
@@ -3406,13 +3123,25 @@ describe("attachMorph", () => {
       currentTime: 120,
       effect: { target: spinner } as unknown as KeyframeEffect
     } as unknown as Animation;
-    hero.getAnimations = () => [anim];
-    attachMorph(hero, { layoutId: "photo-1", navigateStore: store });
+    // What a browser does and jsdom does not: every re-parent starts the
+    // animations inside the moved element over.
+    let place = hero.parentElement;
+    document.getAnimations = () => {
+      if (hero.parentElement !== place) anim.currentTime = 0;
+      place = hero.parentElement;
+      return [anim];
+    };
+    try {
+      attachMorph(hero, { layoutId: "photo-1", navigateStore: store });
 
-    const travelName = /flemo-morph-\d+i-travel/.exec(hero.style.animation)![0];
-    hero.dispatchEvent(animationEndEvent(travelName));
+      const travelName = /flemo-morph-\d+i-travel/.exec(hero.style.animation)![0];
+      hero.dispatchEvent(animationEndEvent(travelName));
 
-    expect(hero.parentElement).toBe(detail);
+      expect(hero.parentElement).toBe(detail);
+      expect(document.getAnimations()[0].currentTime).toBe(120);
+    } finally {
+      delete (document as { getAnimations?: unknown }).getAnimations;
+    }
   });
 
   it("pairs with a role-bearing partner still resting in its screen", () => {

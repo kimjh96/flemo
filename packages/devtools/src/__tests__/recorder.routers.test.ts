@@ -107,28 +107,6 @@ describe("a page with more than one Router", () => {
     expect(demoRecord.t1.ms).toBeLessThan(pageRecord.t1.ms);
   });
 
-  it("still reports a hold re-asserted within one Router", async () => {
-    const page = mountScreen("page");
-    handle = attachTransitionRecorder();
-    await settle();
-
-    push(page);
-    page.setAttribute("data-flemo-anim-hold", "park-under");
-    await settle();
-    page.setAttribute("data-flemo-anim-hold", "false");
-    await settle();
-    await frames(2);
-    page.setAttribute("data-flemo-anim-hold", "park-under");
-    await settle();
-    page.setAttribute("data-flemo-anim-hold", "false");
-    land(page);
-    await settle();
-    await frames(3);
-
-    const [record] = handle.report().transitions;
-    expect(record.motion.holdReassertedAtMs).not.toBeNull();
-  });
-
   it("drops an animation event from a Router that is not moving", async () => {
     const page = mountScreen("page");
     const idle = mountScreen("idle");

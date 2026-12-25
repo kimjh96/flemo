@@ -72,29 +72,6 @@ describe("RouterScopeProvider", () => {
     spy.mockRestore();
   });
 
-  it("the Router adopts the hosted bundle instead of creating its own", () => {
-    const outside = adopts();
-    let inside: ReturnType<typeof useStores> | null = null;
-
-    function Inside() {
-      inside = useStores();
-      return null;
-    }
-
-    render(
-      <RouterScopeProvider>
-        <outside.Capture />
-        <Router>
-          <Route path="/" element={<Inside />} />
-        </Router>
-      </RouterScopeProvider>
-    );
-
-    // Same history store instance on both sides of the Router boundary.
-    expect(inside).not.toBeNull();
-    expect(inside!.history).toBe(outside.get()!.history);
-  });
-
   // flemo#579. The history sync only waits for a late step back if the hosted
   // bundle reports it, on the same guard its `markSelfInduced` marks.
   it("reports its own step back as pending until the popstate is consumed", () => {

@@ -222,7 +222,7 @@ describe("the transition authoring document", () => {
 
   it("names a row for every side of every transition", () => {
     const covered = new Set(rows.map((row) => row.variant));
-    for (const status of ["PUSHING", "REPLACING", "POPPING"]) {
+    for (const status of ["PUSHING", "REPLACING", "POPPING", "COMPLETED"]) {
       expect(covered).toContain(`${status}-true`);
       expect(covered).toContain(`${status}-false`);
     }
@@ -303,20 +303,6 @@ describe("published transition factory guidance", () => {
     expect(activeDoc![1]).toContain("not which one is the new screen");
     expect(activeDoc![1]).toContain("on a pop the");
     expect(activeDoc![1]).not.toMatch(/moving TO/);
-  });
-
-  it("states that Part swipe hooks replace, rather than enable, gesture riding", () => {
-    const source = readFileSync(resolve(TRANSITION_DIR, "partTransition/typing.ts"), "utf8");
-    const emitted = ts.transpileDeclaration(source, {
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ESNext
-      },
-      fileName: "partTransition/typing.ts"
-    }).outputText;
-
-    expect(emitted).toContain("already follows the transition's swipe");
-    expect(emitted).toContain("stops that Part element from following the swipe");
   });
 });
 

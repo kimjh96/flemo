@@ -61,7 +61,7 @@ import useNavigateStore from "@stores/useNavigateStore";
 import useScreenStore from "@stores/useScreenStore";
 import useStores from "@stores/useStores";
 
-import RouterIdContext from "../RouterIdContext";
+import RouterIdContext from "../../RouterIdContext";
 
 // Every per-browser decision this component makes comes from ONE call:
 // `resolvePlatformProfile()` (@flemo/core). This file asks and renders; it does

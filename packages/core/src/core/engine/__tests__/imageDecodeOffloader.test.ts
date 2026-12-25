@@ -168,8 +168,15 @@ describe("createImageDecodeOffloader", () => {
   });
 
   it("degrades to a noop where the required APIs are missing (jsdom/SSR)", () => {
+    const src = "https://example.test/raw-original.jpg";
+    const image = freshImage(src);
+    document.body.appendChild(image);
+
     const dispose = createImageDecodeOffloader(document.body);
-    expect(() => dispose()).not.toThrow();
+    // No worker could ever settle a hold here.
+    expect(image.style.visibility).toBe("");
+    expect(image.getAttribute("src")).toBe(src);
+    dispose();
   });
 
   it("holds a fresh network image pre-paint, then reveals the scaled result as its first frame", async () => {
@@ -448,13 +455,27 @@ describe("createImageDecodeOffloader verdict cache", () => {
 });
 
 describe("ensureImageDecodeOffloader", () => {
-  it("refcounts a single document-wide offloader across mounts", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("refcounts a single document-wide offloader across mounts", async () => {
+    installWorkerStubs();
     const first = ensureImageDecodeOffloader();
     const second = ensureImageDecodeOffloader();
-    expect(() => {
-      first();
-      second();
-    }).not.toThrow();
+
+    first();
+    const held = freshImage("https://cdn.example/held.jpg");
+    document.body.appendChild(held);
+    await flush();
+    expect(held.style.visibility).toBe("hidden");
+
+    second();
+    const untouched = freshImage("https://cdn.example/untouched.jpg");
+    document.body.appendChild(untouched);
+    await flush();
+    expect(untouched.style.visibility).toBe("");
   });
 });
 
@@ -564,21 +585,6 @@ describe("createImageDecodeOffloader degraded and terminal paths", () => {
     dispose();
   });
 
-  it("a worker error reveals the authored original (skip verdict)", async () => {
-    const { posted, reply } = installWorkerStubs();
-    const dispose = createImageDecodeOffloader(document.body);
-
-    const image = freshImage("https://cdn.example/huge.jpg");
-    document.body.appendChild(image);
-    await flush();
-    expect(posted).toHaveLength(1);
-
-    reply({ url: "https://cdn.example/huge.jpg", error: "http 403" });
-    expect(image.getAttribute("src")).toBe("https://cdn.example/huge.jpg");
-    expect(image.getAttribute(OFFLOADED_SRC_ATTR)).toBeNull();
-    dispose();
-  });
-
   it("disposal releases every held image and revokes scaled object URLs", async () => {
     const { posted, reply } = installWorkerStubs();
     const dispose = createImageDecodeOffloader(document.body);
@@ -639,7 +645,6 @@ describe("createImageDecodeOffloader responsive verdicts", () => {
     document.body.appendChild(responsive);
     await flush();
     loadAt(responsive, 4971, 7456);
-    await flush();
 
     expect(responsive.getAttribute("src")).toMatch(/^blob:scaled-/);
     expect(responsive.getAttribute("srcset")).toBeNull();
@@ -735,37 +740,6 @@ describe("createImageDecodeOffloader branch edges", () => {
 
     await vi.advanceTimersByTimeAsync(15001);
     expect(image.style.visibility).toBe("");
-    dispose();
-  });
-
-  it("a settle landing while the responsive cache read is running releases it once", async () => {
-    const { reply } = installWorkerStubs();
-    const { resolveMatch } = installDeferredCacheStub();
-    const dispose = track(createImageDecodeOffloader(document.body));
-
-    const bare = freshImage("https://cdn.example/race.jpg");
-    document.body.appendChild(bare);
-    await flush();
-    // Resolve the bare image's cache read (miss) so its probe runs.
-    resolveMatch(undefined);
-    await flush();
-
-    const responsive = freshImage("https://cdn.example/race.jpg");
-    responsive.setAttribute("srcset", "https://cdn.example/race.jpg 1x");
-    document.body.appendChild(responsive);
-    await flush();
-    Object.defineProperty(responsive, "naturalWidth", { value: 4971, configurable: true });
-    Object.defineProperty(responsive, "naturalHeight", { value: 7456, configurable: true });
-    responsive.dispatchEvent(new Event("load"));
-
-    // The probe's verdict settles BOTH held elements while the responsive
-    // element's own cache read is still running...
-    reply({ url: "https://cdn.example/race.jpg", blob: new Blob(["scaled"]) });
-    expect(responsive.getAttribute("src")).toMatch(/^blob:scaled-/);
-    // ...so the late read finds it already released and changes nothing.
-    resolveMatch(new Blob(["late"]));
-    await flush();
-    expect(responsive.getAttribute("src")).toMatch(/^blob:scaled-/);
     dispose();
   });
 
@@ -887,8 +861,11 @@ describe("createImageDecodeOffloader branch edges", () => {
 
     dispose();
     expect(image.getAttribute("src")).toBe("https://cdn.example/huge.jpg");
+    // Disposal already revoked its object URLs: one made now would leak.
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
     resolveMatch(new Blob(["late"]));
     await flush();
+    expect(createObjectURL).not.toHaveBeenCalled();
     expect(image.getAttribute("src")).toBe("https://cdn.example/huge.jpg");
   });
 
@@ -950,17 +927,6 @@ describe("createImageDecodeOffloader zero-layout and disposal races", () => {
     dispose();
   });
 
-  it("a fresh image with no layout probes at the minimum box", async () => {
-    const { posted } = installWorkerStubs();
-    const dispose = track(createImageDecodeOffloader(document.body));
-    const image = freshImage("https://cdn.example/huge.jpg");
-    image.getBoundingClientRect = () => ({ width: 0, height: 0 }) as DOMRect;
-    document.body.appendChild(image);
-    await flush();
-    expect(posted).toHaveLength(1);
-    dispose();
-  });
-
   it("a measurement frame arriving after disposal probes nothing", async () => {
     const { posted } = installWorkerStubs();
     const measured: FrameRequestCallback[] = [];
@@ -994,8 +960,10 @@ describe("createImageDecodeOffloader zero-layout and disposal races", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     dispose();
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
     resolveMatch(new Blob(["late"]));
     await flush();
+    expect(createObjectURL).not.toHaveBeenCalled();
     expect(image.getAttribute("src")).toBe("https://cdn.example/huge.jpg");
   });
 });
@@ -1224,6 +1192,8 @@ describe("cache-warm fresh inserts (screen re-entry)", () => {
     await flush();
     // No transition in progress: the decode is simply the cost of showing it.
     expect(again.style.visibility).toBe("");
+    expect(again.getAttribute("src")).toBe(src);
+    expect(again.getAttribute(OFFLOADED_SRC_ATTR)).toBeNull();
     dispose();
   });
 

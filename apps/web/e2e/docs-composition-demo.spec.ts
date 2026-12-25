@@ -31,10 +31,14 @@ test("the panel's menu opens inside the demo, above its header", async ({ page }
 
 // The page used to live at /docs/composition. That address was published, so
 // it redirects for good rather than falling through to a 404.
-test("the old composition address redirects to Putting it together", async ({ page }) => {
-  await page.goto("/docs/composition");
-  await expect(page).toHaveURL(/\/docs\/putting-it-together$/);
+test(
+  "the old composition address redirects to Putting it together",
+  { tag: "@desktop" },
+  async ({ page }) => {
+    await page.goto("/docs/composition");
+    await expect(page).toHaveURL(/\/docs\/putting-it-together$/);
 
-  await page.goto("/ko/docs/composition");
-  await expect(page).toHaveURL(/\/ko\/docs\/putting-it-together$/);
-});
+    await page.goto("/ko/docs/composition");
+    await expect(page).toHaveURL(/\/ko\/docs\/putting-it-together$/);
+  }
+);

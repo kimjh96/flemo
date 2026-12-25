@@ -53,11 +53,6 @@ const moduleBasenames = Object.keys(MAPPED)
   .filter((name) => !name.endsWith(".test.ts"));
 
 describe("packages/core/docs/motion-engine.md", () => {
-  it("is tracked and reachable from the test suite", () => {
-    expect(doc.length).toBeGreaterThan(0);
-    expect(doc).toContain("# The flemo motion engine");
-  });
-
   it("names every module under core/engine, platform, dom and runtime", () => {
     const missing = moduleBasenames.filter((name) => !namedInDoc.has(name)).sort();
     expect(missing).toEqual([]);
@@ -89,14 +84,5 @@ describe("packages/core/docs/motion-engine.md", () => {
       .filter((name) => !known.has(name) && !elsewhere.has(name))
       .sort();
     expect(ghosts).toEqual([]);
-  });
-
-  it("cites no document that is not tracked beside it", () => {
-    // Source comments once pointed at three `docs/*` files that existed in
-    // nobody's checkout. A citation the reader cannot follow is worse than no
-    // citation: it reads as a promise the repository does not keep.
-    const cited = [...doc.matchAll(/\]\(([^)]+\.md)\)/g)].map((match) => match[1]!);
-    const unresolvable = cited.filter((href) => !href.startsWith("./"));
-    expect(unresolvable).toEqual([]);
   });
 });

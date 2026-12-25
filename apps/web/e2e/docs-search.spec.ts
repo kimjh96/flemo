@@ -18,25 +18,29 @@ const runningAnimations = (page: import("@playwright/test").Page) =>
     )
   );
 
-test("opens with motion as a step, and Back closes it with motion", async ({ page }) => {
-  await page.goto("/docs/introduction");
-  await waitForNavIdle(page);
+test(
+  "opens with motion as a step, and Back closes it with motion",
+  { tag: "@desktop" },
+  async ({ page }) => {
+    await page.goto("/docs/introduction");
+    await waitForNavIdle(page);
 
-  await page.keyboard.press("Control+k");
-  await expect(dialog(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/docs\/introduction\?search=true$/);
-  expect(await runningAnimations(page)).toContain("search-panel-in");
-  await expect(page.getByPlaceholder(/search/i)).toBeFocused();
+    await page.keyboard.press("Control+k");
+    await expect(dialog(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/docs\/introduction\?search=true$/);
+    expect(await runningAnimations(page)).toContain("search-panel-in");
+    await expect(page.getByPlaceholder(/search/i)).toBeFocused();
 
-  await page.goBack();
-  await expect(page).toHaveURL(/\/docs\/introduction$/);
-  // Still on screen for its close, then gone.
-  await expect(dialog(page)).toHaveAttribute("data-state", "closed");
-  expect(await runningAnimations(page)).toContain("search-panel-out");
-  await expect(dialog(page)).toHaveCount(0);
-});
+    await page.goBack();
+    await expect(page).toHaveURL(/\/docs\/introduction$/);
+    // Still on screen for its close, then gone.
+    await expect(dialog(page)).toHaveAttribute("data-state", "closed");
+    expect(await runningAnimations(page)).toContain("search-panel-out");
+    await expect(dialog(page)).toHaveCount(0);
+  }
+);
 
-test("Escape closes the step without leaving the page", async ({ page }) => {
+test("Escape closes the step without leaving the page", { tag: "@desktop" }, async ({ page }) => {
   await page.goto("/docs/introduction");
   await waitForNavIdle(page);
 
@@ -49,7 +53,7 @@ test("Escape closes the step without leaving the page", async ({ page }) => {
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("a chosen result leaves no search step behind it", async ({ page }) => {
+test("a chosen result leaves no search step behind it", { tag: "@desktop" }, async ({ page }) => {
   await page.goto("/docs/introduction");
   await waitForNavIdle(page);
 

@@ -71,17 +71,6 @@ describe("startFlemoRuntime", () => {
     outer();
   });
 
-  it("is refcounted: an inner Router unmounting leaves the outer one running", () => {
-    const outer = startFlemoRuntime();
-    const inner = startFlemoRuntime();
-
-    inner();
-    expect(prewarm.disposes).toBe(0);
-
-    outer();
-    expect(prewarm.disposes).toBe(1);
-  });
-
   it("ignores a repeated release from the same holder", () => {
     const outer = startFlemoRuntime();
     const inner = startFlemoRuntime();

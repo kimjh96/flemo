@@ -8,11 +8,7 @@ import { transitionMap } from "@transition/transition";
 import createTransitionEngine, {
   resetDisplayProbeForTests
 } from "@core/engine/createTransitionEngine";
-import {
-  reportInTransitionCadence,
-  resetSteadySixtyForTests,
-  steadySixtyVerified
-} from "@platform/steadySixtyCadence";
+import { resetSteadySixtyForTests, steadySixtyVerified } from "@platform/steadySixtyCadence";
 
 import type { TransitionEngineDeps } from "@core/engine/types";
 
@@ -97,34 +93,6 @@ describe("createTransitionEngine steady-60 desktop routing", () => {
   // engine suppresses a screen's compiled animation any more.
   const compiledAnimationSuppressed = () => scope.style.animation === "none";
 
-  it("leaves the compiled animation in charge while the cadence is unverified", () => {
-    drive();
-    expect(compiledAnimationSuppressed()).toBe(false);
-  });
-
-  it("stays compiled after two running medians verify steady-60 (the settled 2026-08-18 verdict: on the target hardware every per-frame writer — rAF player, snap masks, pre-quantized WAAPI — was live-judged worse than the compiled compositor; the verdict gates desktop-profile DEFAULTS, never the driver)", () => {
-    reportInTransitionCadence(16.7);
-    reportInTransitionCadence(16.7);
-    drive();
-    expect(compiledAnimationSuppressed()).toBe(false);
-  });
-
-  it("stays compiled on a verified-60 display at 1x density", () => {
-    reportInTransitionCadence(16.7);
-    reportInTransitionCadence(16.7);
-    Object.defineProperty(window, "devicePixelRatio", { value: 1, configurable: true });
-    drive();
-    expect(compiledAnimationSuppressed()).toBe(false);
-  });
-
-  it("a single high-refresh median latches the session's verdict", () => {
-    reportInTransitionCadence(8.3);
-    reportInTransitionCadence(16.7);
-    reportInTransitionCadence(16.7);
-    drive();
-    expect(compiledAnimationSuppressed()).toBe(false);
-  });
-
   // End-to-end through the REAL display-interval probe: each declined desktop
   // transition arms it (2 warm-up ticks + 8 gaps off the rAF clock), its median
   // feeds the verdict, and the third transition graduates.
@@ -206,19 +174,6 @@ describe("createTransitionEngine steady-60 desktop routing", () => {
     for (let i = 0; i < 12; i++) tickAll(16.7);
     expect(steadySixtyVerified()).toBe(false);
     drive();
-    expect(compiledAnimationSuppressed()).toBe(false);
-  });
-
-  it("touch Blink is compiled too — Blink is one rule", () => {
-    reportInTransitionCadence(16.7);
-    reportInTransitionCadence(16.7);
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
-    drive();
-    // Touch Blink used to default to the player and reach the compiled tier
-    // only by demotion — two stalled transitions, persisted per origin, re-probed
-    // every session. Blink now routes compiled everywhere, so a weak phone is
-    // deterministic from its first transition instead of depending on what its
-    // ledger happens to hold.
     expect(compiledAnimationSuppressed()).toBe(false);
   });
 

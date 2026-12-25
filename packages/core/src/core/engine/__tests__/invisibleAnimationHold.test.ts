@@ -131,12 +131,14 @@ describe("createInvisibleAnimationHold", () => {
     const scope = scopeWith([]);
     const { section } = invisibleChild(scope);
     const animation = fakeAnimation(section);
-    (scope as { getAnimations?: () => Animation[] }).getAnimations = () => [animation];
+    const scan = vi.fn(() => [animation]);
+    (scope as { getAnimations?: () => Animation[] }).getAnimations = scan;
     const release = createInvisibleAnimationHold(scope);
     // The observer delivers before the creation-scheduled frame runs.
     scope.appendChild(document.createElement("i"));
     await nextFrame();
     expect(animation.pause).toHaveBeenCalledOnce();
+    expect(scan).toHaveBeenCalledOnce();
     release();
     scope.remove();
   });

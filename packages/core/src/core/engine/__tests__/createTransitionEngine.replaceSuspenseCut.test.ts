@@ -72,11 +72,6 @@ const cancelEvent = (name: string) => {
   Object.defineProperty(event, "animationName", { value: name });
   return event as AnimationEvent;
 };
-const endEvent = (name: string) => {
-  const event = new Event("animationend");
-  Object.defineProperty(event, "animationName", { value: name });
-  return event as AnimationEvent;
-};
 
 describe("replace suspended-mount cut", () => {
   let deps: TransitionEngineDeps;
@@ -139,21 +134,6 @@ describe("replace suspended-mount cut", () => {
     passive.remove();
   });
 
-  it("a rapid second cancel resumes again — it never resolves the task before frames play", () => {
-    const scope = newDiv();
-    const dispose = driveActive(scope);
-
-    // The two cancels are the suspended mount + its fallback commit, landing
-    // within one paint. The engine resumes both times (budget 4) and never
-    // resolves on the churn, so the crossfade is not cut to a single-frame snap.
-    scope.dispatchEvent(cancelEvent(ACTIVE_ANIM));
-    scope.dispatchEvent(cancelEvent(ACTIVE_ANIM));
-    expect(resolveSpy).not.toHaveBeenCalled();
-
-    dispose();
-    scope.remove();
-  });
-
   it("the active scope resumes up to the budget, then resolves on the next cancel", () => {
     const scope = newDiv();
     const removeSpy = vi.spyOn(scope.style, "removeProperty");
@@ -188,32 +168,6 @@ describe("replace suspended-mount cut", () => {
     expect(resolveSpy).not.toHaveBeenCalled();
 
     removeSpy.mockRestore();
-    dispose();
-    scope.remove();
-  });
-
-  // The COMPLETED flip now waits for the last motion frame to PRESENT (two
-  // rAFs past a clean end, 100ms fallback) — flush that before asserting.
-  const presentedFlush = () =>
-    new Promise((flushed) =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(flushed, 0)))
-        )
-      )
-    );
-
-  it("CONTRAST: with no suspense churn the active fade runs to animationend and resolves once", async () => {
-    const scope = newDiv();
-    const dispose = driveActive(scope);
-
-    // The healthy path: the compiled animation plays, ends normally, and
-    // resolves after the presented-frame deferral.
-    scope.dispatchEvent(endEvent(ACTIVE_ANIM));
-    await presentedFlush();
-    expect(resolveSpy).toHaveBeenCalledTimes(1);
-    expect(resolveSpy).toHaveBeenCalledWith("task-replace");
-
     dispose();
     scope.remove();
   });

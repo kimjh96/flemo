@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("agent documentation", () => {
+test.describe("agent documentation", { tag: "@desktop" }, () => {
   test("serves a compact llms.txt discovery map", async ({ request }) => {
     const response = await request.get("/llms.txt");
     const body = await response.text();

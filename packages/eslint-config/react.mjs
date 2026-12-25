@@ -17,7 +17,9 @@ export const reactConfig = [
         {
           paths: [{ name: "react", importNames: ["default"] }]
         }
-      ]
+      ],
+      // Lifts the rest of the base config's framework ban.
+      "no-restricted-syntax": "off"
     },
     settings: {
       react: { version: "detect" }

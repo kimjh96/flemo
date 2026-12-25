@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import { openBench, PUSHED_SCREEN, pushDetail, type ScreenBox } from "./helpers/playground";
 
 // WHAT A CANCELLED SWIPE LOOKS LIKE, which is the half no unit test can see.
 //
@@ -16,41 +16,16 @@ import { waitForNavIdle } from "./helpers/flemo";
 // answers `getKeyframes`, and Chromium answers a CSS animation without its
 // custom properties, which is a morph's whole travel), and that the motion on
 // glass decelerates rather than running at a constant speed.
-const STAGE = "a, button, [role=tab]";
 
-/** Open a bench case by the name on its control and push the detail screen. */
-const enterCase = async (page: import("@playwright/test").Page, name: string) => {
-  await page.goto("/en/playground");
-  await waitForNavIdle(page);
-  await page.evaluate(
-    ({ selector, label }) => {
-      const control = [...document.querySelectorAll(selector)].find(
-        (element) => (element.textContent ?? "").trim() === label
-      );
-      (control as HTMLElement | undefined)?.click();
-    },
-    { selector: STAGE, label: name }
-  );
-  await page.waitForTimeout(500);
-  await page.evaluate((selector) => {
-    const card = [...document.querySelectorAll(selector)].find((element) =>
-      /Aria Wave/.test(element.textContent ?? "")
-    );
-    (card as HTMLElement | undefined)?.click();
-  }, STAGE);
-  await waitForNavIdle(page);
+// A pause at each stop, so the drag reads as a finger moving across the screen
+// and not as one jump.
+const PAUSE_BETWEEN_MOVES_MS = 80;
 
-  return page.evaluate(() => {
-    const active = [...document.querySelectorAll("[data-flemo-screen][data-flemo-router]")].find(
-      (element) =>
-        element.getAttribute("data-flemo-active") === "true" &&
-        element.getAttribute("data-flemo-screen") !== "root"
-    );
-    if (!active) return null;
-    const rect = active.getBoundingClientRect();
-    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-  });
-};
+// Long enough at rest for the release to read no speed from the pointer.
+const REST_BEFORE_RELEASE_MS = 260;
+
+// The return lasts under 40 frames at 60 Hz, so the trace ends after it landed.
+const RETURN_FRAMES = 40;
 
 /**
  * Drag an eighth of the way across and come to rest there.
@@ -58,25 +33,21 @@ const enterCase = async (page: import("@playwright/test").Page, name: string) =>
  * Short of the distance a commit takes, and still by the time the finger
  * lifts, so the release is a cancel on both counts flemo reads.
  */
-const dragAndHold = async (
-  page: import("@playwright/test").Page,
-  box: { x: number; y: number; width: number; height: number }
-) => {
+const dragAndHold = async (page: Page, box: ScreenBox) => {
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + 5, y);
   await page.mouse.down();
   for (const fraction of [0.04, 0.08, 0.12]) {
     await page.mouse.move(box.x + box.width * fraction, y, { steps: 4 });
-    await page.waitForTimeout(80);
+    await page.waitForTimeout(PAUSE_BETWEEN_MOVES_MS);
   }
-  await page.waitForTimeout(260);
+  await page.waitForTimeout(REST_BEFORE_RELEASE_MS);
 };
 
 test.describe("a cancelled swipe", () => {
   test("stages the return of the transition it is holding", async ({ page }) => {
-    const box = await enterCase(page, "cupertino");
-    test.skip(box === null, "no pushed screen on this bench");
-    await dragAndHold(page, box!);
+    await openBench(page, "cupertino");
+    await dragAndHold(page, await pushDetail(page));
 
     const staged = await page.evaluate(() => {
       // A compiled animation carries the name it was compiled under; one the
@@ -104,38 +75,38 @@ test.describe("a cancelled swipe", () => {
     // commit. A zero here is the sheet read failing silently, which leaves the
     // transition on the straight-line hand-back it used to have.
     expect(staged.returns).toBeGreaterThan(0);
-
-    await page.mouse.up();
   });
 
   test("comes home on the curve rather than at a constant speed", async ({ page }) => {
-    const box = await enterCase(page, "cupertino");
-    test.skip(box === null, "no pushed screen on this bench");
-    await dragAndHold(page, box!);
+    await openBench(page, "cupertino");
+    await dragAndHold(page, await pushDetail(page));
 
-    await page.evaluate(() => {
-      const trace: { at: number; x: number }[] = [];
-      (window as unknown as { __return: { at: number; x: number }[] }).__return = trace;
-      const read = (at: number) => {
-        const screen = [...document.querySelectorAll("[data-flemo-screen]")].find(
-          (element) =>
-            element.getAttribute("data-flemo-active") === "true" &&
-            element.getAttribute("data-flemo-screen") !== "root"
-        );
-        if (screen) {
-          const style = getComputedStyle(screen);
-          trace.push({
-            at,
-            x:
-              new DOMMatrixReadOnly(style.transform).m41 + (Number.parseFloat(style.translate) || 0)
-          });
-        }
-        if (trace.length < 40) requestAnimationFrame(read);
-      };
-      requestAnimationFrame(read);
-    });
+    await page.evaluate(
+      ({ selector, frames }) => {
+        const trace: { at: number; x: number }[] = [];
+        (window as unknown as { __return: { at: number; x: number }[] }).__return = trace;
+        const read = (at: number) => {
+          const screen = document.querySelector(selector);
+          if (screen) {
+            const style = getComputedStyle(screen);
+            trace.push({
+              at,
+              x:
+                new DOMMatrixReadOnly(style.transform).m41 +
+                (Number.parseFloat(style.translate) || 0)
+            });
+          }
+          if (trace.length < frames) requestAnimationFrame(read);
+        };
+        requestAnimationFrame(read);
+      },
+      { selector: PUSHED_SCREEN, frames: RETURN_FRAMES }
+    );
     await page.mouse.up();
-    await page.waitForTimeout(900);
+    await page.waitForFunction(
+      (frames) => (window as unknown as { __return: unknown[] }).__return.length >= frames,
+      RETURN_FRAMES
+    );
 
     const trace = await page.evaluate(
       () => (window as unknown as { __return: { at: number; x: number }[] }).__return

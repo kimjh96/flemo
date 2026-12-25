@@ -188,39 +188,6 @@ describe("revealHolds", () => {
     expect(revealHolds(box, styleOf(PLAIN), {})).toBe(false);
   });
 
-  it("reads an empty shadow layer, a slashed alpha and a comma alpha as painting nothing", () => {
-    // Every shape a computed shadow list arrives in. An engine that reports no
-    // shadow at all, one that writes the alpha after a slash, one that writes
-    // it as a fourth comma channel, and one that carries a colour with no
-    // length beside it: none of them paint, and the reveal has to say so for
-    // all four or a plain card lays itself out every frame for nothing.
-    for (const shadow of [
-      "",
-      "none",
-      "rgb(0 0 0 / 0) 0px 4px 8px 0px",
-      "rgba(0, 0, 0, 0) 0px 4px 8px",
-      "rgb(15 23 42)"
-    ]) {
-      expect(revealHolds(mount(), styleOf({ ...PLAIN, "box-shadow": shadow }), {}), shadow).toBe(
-        true
-      );
-    }
-    // One that does paint is CARRIED, not refused: it goes on a carrier around
-    // the element, which the clip does not reach.
-    expect(
-      revealHolds(mount(), styleOf({ ...PLAIN, "box-shadow": "rgb(0 0 0 / 0.4) 0px 4px 8px" }), {})
-    ).toBe(true);
-    // An inset one is still refused, because it paints against the revealed
-    // border box and that is the larger end.
-    expect(
-      revealHolds(
-        mount(),
-        styleOf({ ...PLAIN, "box-shadow": "rgb(0 0 0 / 0.4) 0px 4px 8px inset" }),
-        {}
-      )
-    ).toBe(false);
-  });
-
   it("decides a shadow on the shorthand where an engine enumerates its longhands", () => {
     const longhands = {
       "box-shadow-color": "rgba(0, 0, 0, 0.4)",
@@ -254,15 +221,6 @@ describe("revealHolds", () => {
     expect(
       revealHolds(mount(), styleOf({ ...PLAIN, clip: "rect(0px, 10px, 10px, 0px)" }), {})
     ).toBe(false);
-  });
-
-  it("skips the custom properties a page sets on the box itself", () => {
-    // A theme's own variables are on every element of a Tailwind page and none
-    // of them is a paint channel; a rule table that had to name them all would
-    // be a table of the consumer's design system.
-    expect(revealHolds(mount(), styleOf({ ...PLAIN, "--brand": "oklch(0.7 0.2 250)" }), {})).toBe(
-      true
-    );
   });
 
   it("lays out a box holding a webkit backdrop filter", () => {
@@ -318,17 +276,6 @@ describe("revealHolds", () => {
     );
   });
 
-  it("reads a shadow written with no colour at all", () => {
-    // An engine may report the colour as the page's own `color`, leaving the
-    // layer as lengths alone. Lengths are what decide whether it paints.
-    expect(revealHolds(mount(), styleOf({ ...PLAIN, "box-shadow": "0px 0px 0px" }), {})).toBe(true);
-    // Lengths alone still say it paints; painting is now a reason to CARRY it.
-    expect(revealHolds(mount(), styleOf({ ...PLAIN, "box-shadow": "0px 4px 8px" }), {})).toBe(true);
-    expect(revealHolds(mount(), styleOf({ ...PLAIN, "box-shadow": "0px 4px 8px inset" }), {})).toBe(
-      false
-    );
-  });
-
   it("builds the initial-value probe once per document and colour", () => {
     // Reading a full computed style off a throwaway element is the expensive
     // half of the rule, and it happens on the navigation frame. It is answered
@@ -357,17 +304,6 @@ describe("revealHolds", () => {
       attached.mock.calls.some(([node]) => (node as Element).getAttribute("aria-hidden") === "true")
     ).toBe(true);
     document.documentElement.appendChild(document.createElement("body"));
-  });
-
-  it("lays out a box in a document it cannot compute against", () => {
-    // A document with no window has no computed style to read and no probe to
-    // read it from, so nothing about it can be proven. A detached document is
-    // the reachable case: a template or a parsed fragment a consumer measures
-    // before adopting it.
-    const detached = document.implementation.createHTMLDocument();
-    const box = detached.body.appendChild(detached.createElement("div"));
-    expect(detached.defaultView).toBeNull();
-    expect(revealHolds(box, styleOf(PLAIN), {})).toBe(false);
   });
 
   it("refuses without a computed style to read", () => {

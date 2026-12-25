@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import createTransition from "@transition/createTransition";
 
@@ -6,6 +6,7 @@ import { transitionMap } from "@transition/transition";
 
 import type { Transition } from "@transition/typing";
 
+import { LAYER_SETTLE_MS } from "@core/engine/layerSettleHold";
 import { holdParticipantLayers, releaseParticipantLayers } from "@core/engine/participantLayers";
 import { BAR_RIDING_ATTR, PART_NAME_ATTR, SCREEN_ATTR } from "@dom/attributes";
 
@@ -66,6 +67,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   container.remove();
   transitionMap.delete(NAME as never);
   partTransitionMap.delete("layers-part" as never);
@@ -75,27 +77,6 @@ afterEach(() => {
 });
 
 describe("holdParticipantLayers", () => {
-  it("promotes the scope, its RIDING bars and the decorator — but not a non-riding bar", () => {
-    const scope = wide(document.createElement("div"));
-    scope.setAttribute(SCREEN_ATTR, "true");
-    const riding = document.createElement("div");
-    riding.setAttribute(BAR_RIDING_ATTR, "true");
-    const parked = document.createElement("div");
-    const decorator = document.createElement("div");
-    container.append(scope, riding, parked, decorator);
-
-    holdParticipantLayers(
-      { scope, decorator, bars: [riding, parked, null] },
-      transitionMap.get(NAME as never)!,
-      "PUSHING-true",
-      owner
-    );
-
-    expect(scope.style.willChange).not.toBe("");
-    expect(riding.style.willChange).not.toBe("");
-    expect(parked.style.willChange).toBe(""); // it does not run the screen's rule
-  });
-
   it("stamps one shared governed easing on the scope and its riding bar", () => {
     asGovernedBlink();
     const scope = wide(document.createElement("div"));
@@ -177,6 +158,7 @@ describe("holdParticipantLayers", () => {
 
 describe("releaseParticipantLayers", () => {
   it("releases every participant, and no-ops on unstamped or absent ones", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const scope = document.createElement("div");
     scope.setAttribute(SCREEN_ATTR, "true");
     const riding = document.createElement("div");
@@ -193,6 +175,7 @@ describe("releaseParticipantLayers", () => {
       owner
     );
     expect(scope.style.willChange).not.toBe("");
+    expect(riding.style.willChange).not.toBe("");
 
     // Unstamped elements and holes in the bar list must not throw.
     expect(() =>
@@ -201,5 +184,9 @@ describe("releaseParticipantLayers", () => {
     // A release with no scope and no bar list at all is the passive-teardown
     // shape — the caller does not always have elements to hand back.
     expect(() => releaseParticipantLayers({}, owner)).not.toThrow();
+
+    vi.advanceTimersByTime(LAYER_SETTLE_MS);
+    expect(scope.style.willChange).toBe("");
+    expect(riding.style.willChange).toBe("");
   });
 });
