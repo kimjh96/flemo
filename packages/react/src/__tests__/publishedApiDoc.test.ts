@@ -35,7 +35,7 @@ const documented = (property: string) =>
 
 const PUBLIC_SURFACE = [
   {
-    file: "Router.tsx",
+    file: "Router/Router.tsx",
     declaration: "Router",
     properties: [
       "name",
@@ -52,10 +52,10 @@ const PUBLIC_SURFACE = [
       "style"
     ]
   },
-  { file: "Route.tsx", declaration: "Route", properties: ["path", "element"] },
-  { file: "Slot.tsx", declaration: "Slot", properties: ["className", "style"] },
+  { file: "Route/Route.tsx", declaration: "Route", properties: ["path", "element"] },
+  { file: "Slot/Slot.tsx", declaration: "Slot", properties: ["className", "style"] },
   {
-    file: "screen/Screen.tsx",
+    file: "screen/Screen/Screen.tsx",
     declaration: "Screen",
     properties: [
       "statusBarHeight",
@@ -74,15 +74,19 @@ const PUBLIC_SURFACE = [
       "contentScrollable"
     ]
   },
-  { file: "screen/Part.tsx", declaration: "Part", properties: ["name"] },
-  { file: "screen/Morph.tsx", declaration: "Morph", properties: ["layoutId", "name", "as"] },
-  { file: "screen/Layer.tsx", declaration: "Layer", properties: [] },
+  { file: "screen/Part/Part.tsx", declaration: "Part", properties: ["name"] },
+  { file: "screen/Morph/Morph.tsx", declaration: "Morph", properties: ["layoutId", "name", "as"] },
+  { file: "screen/Layer/Layer.tsx", declaration: "Layer", properties: [] },
   { file: "navigate/useNavigate.ts", declaration: "useNavigate", properties: ["router"] },
   // The rest of the public surface. Props are covered above where the
   // component has its own; these carry the component or hook doc alone.
-  { file: "screen/ScreenMotion.tsx", declaration: "ScreenMotion", properties: [] },
-  { file: "screen/ScreenFreeze.tsx", declaration: "ScreenFreeze", properties: [] },
-  { file: "screen/ScreenDecorator.tsx", declaration: "ScreenDecorator", properties: [] },
+  { file: "screen/ScreenMotion/ScreenMotion.tsx", declaration: "ScreenMotion", properties: [] },
+  { file: "screen/ScreenFreeze/ScreenFreeze.tsx", declaration: "ScreenFreeze", properties: [] },
+  {
+    file: "screen/ScreenDecorator/ScreenDecorator.tsx",
+    declaration: "ScreenDecorator",
+    properties: []
+  },
   { file: "screen/useScreen.ts", declaration: "useScreen", properties: [] },
   { file: "screen/ParamsProvider/useParams.ts", declaration: "useParams", properties: [] },
   {
@@ -98,7 +102,7 @@ const PUBLIC_SURFACE = [
 // cold agents reading only the published tarball reported the augmentation
 // target as the one thing they could not determine, so the recipe ships.
 const REGISTRIES = [
-  { file: "Route.tsx", type: "RegisterRoute", recipe: "declare module" },
+  { file: "Route/Route.tsx", type: "RegisterRoute", recipe: "declare module" },
   { file: "RouterTarget.ts", type: "RegisterRouter", recipe: "declare module" }
 ] as const;
 
@@ -125,20 +129,20 @@ describe("published @flemo/react declarations", () => {
   // this repository has already shipped and fixed, so each is stated where a
   // consumer reads it rather than only in docs/ this package does not publish.
   it.each([
-    ["Router.tsx", "NEAREST enclosing Router"],
-    ["Router.tsx", "There is no per-`Route`"],
+    ["Router/Router.tsx", "NEAREST enclosing Router"],
+    ["Router/Router.tsx", "There is no per-`Route`"],
     ["navigate/useNavigate.ts", "IGNORED rather"],
-    ["screen/Morph.tsx", "the element on the old screen"],
-    ["screen/Morph.tsx", "disappears at once"],
-    ["screen/Morph.tsx", "which is the INACTIVE side"],
-    ["screen/Part.tsx", "Easing never inherits"],
-    ["screen/Screen.tsx", "same `sharedTopBarId`"],
+    ["screen/Morph/Morph.tsx", "the element on the old screen"],
+    ["screen/Morph/Morph.tsx", "disappears at once"],
+    ["screen/Morph/Morph.tsx", "which is the INACTIVE side"],
+    ["screen/Part/Part.tsx", "Easing never inherits"],
+    ["screen/Screen/Screen.tsx", "same `sharedTopBarId`"],
     // Corrections found by checking each published sentence against the code
     // it describes. Each replaced a claim that was wrong in a way an author
     // would act on, so each is pinned rather than left to be re-broken.
-    ["screen/Morph.tsx", "authors no DURATION"],
-    ["screen/Morph.tsx", "Its curve is authored rather than"],
-    ["screen/Screen.tsx", "verifiably opaque surface"],
+    ["screen/Morph/Morph.tsx", "authors no DURATION"],
+    ["screen/Morph/Morph.tsx", "Its curve is authored rather than"],
+    ["screen/Screen/Screen.tsx", "verifiably opaque surface"],
     ["navigate/useNavigate.ts", "`skip` below the top"]
   ])("states in %s that %s", (file, claim) => {
     expect(declarationOf(file)).toContain(claim);

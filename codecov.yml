@@ -47,7 +47,7 @@ ignore:
   - "**/*.test.{ts,tsx}"
   - "**/*.spec.{ts,tsx}"
   - "**/dist/**"
-  - "packages/react/src/screen/ScreenMotion.tsx"
+  - "packages/react/src/screen/ScreenMotion/ScreenMotion.tsx"
   - "packages/core/src/core/engine/imageDecodeOffloader.ts"
 
 comment:

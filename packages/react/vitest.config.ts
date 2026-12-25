@@ -37,8 +37,8 @@ export default defineConfig({
         "src/**/*.{test,spec}.{ts,tsx}",
         "src/**/__tests__/**",
         "src/index.ts",
-        "src/Route.tsx",
-        "src/Router.tsx"
+        "src/Route/Route.tsx",
+        "src/Router/Router.tsx"
       ]
     }
   }

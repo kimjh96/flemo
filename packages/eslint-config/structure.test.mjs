@@ -25,26 +25,6 @@ import {
 const PACKAGES_DIR = path.join(import.meta.dirname, "..");
 const PUBLISHED = publishedPackages(PACKAGES_DIR);
 
-// Components that predate the folder rule. This list may only shrink.
-const KNOWN_MISPLACED_COMPONENTS = {
-  react: [
-    "Route.tsx",
-    "Router.tsx",
-    "Slot.tsx",
-    "history/HistoryListener.tsx",
-    "renderer/Renderer.tsx",
-    "screen/Layer.tsx",
-    "screen/Morph.tsx",
-    "screen/ParamsProvider/ParamsProvider.tsx",
-    "screen/Part.tsx",
-    "screen/Screen.tsx",
-    "screen/ScreenDecorator.tsx",
-    "screen/ScreenFreeze.tsx",
-    "screen/ScreenMotion.tsx",
-    "stores/RouterScopeProvider.tsx"
-  ]
-};
-
 const RULES = [
   "import/no-cycle",
   "structure/layer-direction",
@@ -92,10 +72,7 @@ describe("every published package", () => {
     });
 
     it(`${name} gives each component its own folder and index.ts`, () => {
-      assert.deepEqual(
-        findMisplacedComponents(readShippedSource(srcDir)).sort(),
-        KNOWN_MISPLACED_COMPONENTS[name] ?? []
-      );
+      assert.deepEqual(findMisplacedComponents(readShippedSource(srcDir)), []);
     });
 
     it(`${name} names the rule and the reason when it silences a check`, () => {
