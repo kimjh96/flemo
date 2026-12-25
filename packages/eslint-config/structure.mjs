@@ -300,7 +300,12 @@ export const structureConfig = ({ srcDir, layers = ["."], knownReversals = {}, c
       plugins: { structure: structurePlugin },
       // The import plugin reads only .js files unless told otherwise, and then
       // `import/no-cycle` passes without looking at anything.
-      settings: { "import/extensions": [".ts", ".tsx"] },
+      // Other packages cannot be part of a cycle here, and parsing their type
+      // definitions took more than half of the rule's time in devtools.
+      settings: {
+        "import/extensions": [".ts", ".tsx"],
+        "import/ignore": ["/node_modules/", "/dist/"]
+      },
       rules: {
         "import/no-cycle": "error",
         "structure/layer-direction": direction([]),

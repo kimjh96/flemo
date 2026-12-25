@@ -111,7 +111,11 @@ describe("the rules", () => {
       overrideConfigFile: true,
       overrideConfig: [
         ...baseConfig,
-        { settings: { "import/resolver": { typescript: { project: packageDir } } } },
+        {
+          settings: { "import/resolver": { typescript: { project: packageDir } } },
+          // Formatting long planted files took most of this suite's time.
+          rules: { "prettier/prettier": "off" }
+        },
         ...(options
           ? structureConfig({ srcDir: path.join(packageDir, "src"), ...options })
           : defaultStructureConfig(packageDir))
