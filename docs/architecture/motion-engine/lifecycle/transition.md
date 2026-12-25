@@ -28,6 +28,7 @@ See [native stall anchor](native-stall-anchor.md) for the clock corrections avai
 | Element added | Marked with `data-flemo-held-arrival`, which hides it until release. |
 | Element or text node removed as part of a swap | Put back in its spot until release. |
 | Removal that is not part of a swap | Reflects live. |
+| Node moved, such as a reordered list item | Reflects live. |
 | Text or attribute write on an existing node | Reverted before paint, then the latest value is replayed at release. |
 | Text node added | Not held. Only elements can carry the marker. |
 
@@ -39,6 +40,14 @@ A removal is part of a swap in either of these cases:
 Other removals, such as a closing overlay, reflect live because putting them back would paint ghost UI over the moving screen. Nothing is put back if the parent has itself left the document.
 
 A held arrival that is removed before release was never visible. It loses its marker and is not put back.
+
+The DOM reports a move as a removal and an addition of the same node. The hold treats a node as moved, not as a departure or an arrival, when it was visible and is added again in the same delivery, or is still in the document when the delivery is processed. A move alone does not make another removal part of a swap. The new order shows during the transition because React inserts relative to the nodes it knows: keeping the old order in the DOM would make its next insertion land in the wrong place.
+
+- A held arrival that moves stays held.
+- A node that moves out of a held arrival is held, because it was never visible.
+- A departure that was put back and is then taken by the app is no longer tracked, so release leaves it where the app put it.
+
+`packages/core/src/core/engine/__tests__/arrivalHold.test.ts` covers these rules.
 
 ### Reverting in-place writes
 
