@@ -538,7 +538,7 @@ const page: LocalizedDocPage = {
               "The duration of the animation after release is the shorter of two lengths: the authored curve's time for the remaining distance, or the time the finger's speed needs. It never exceeds the authored duration and is never under 0.12s",
               "A drag needs 8px of movement in the positive direction (right for `x`, down for `y`) with a 3:1 lead over the other axis. Otherwise it stays a scroll for that pointer",
               "A drag that begins inside a scroller on the swipe axis normally scrolls. A vertical scroller already at its top lets a `y` swipe start",
-              "Navigation input that arrives while a transition is running is ignored, not queued"
+              "Navigation calls that arrive while a transition is running are ignored, and so is every click on the two screens of a push or replace. See [Navigation](navigation)"
             ]
           }
         ]
@@ -907,7 +907,7 @@ const page: LocalizedDocPage = {
               "손을 뗀 뒤 애니메이션의 길이는 두 값 중 짧은 쪽이에요. 하나는 작성한 easing으로 남은 거리를 가는 시간이고, 다른 하나는 손가락 속도로 가는 데 필요한 시간이에요. 작성한 duration보다 길어지지 않고, 0.12초보다 짧아지지도 않아요",
               "드래그로 인정되려면 양의 방향(`x`는 오른쪽, `y`는 아래)으로 8px 이상 움직이고, 다른 축보다 3배 이상 더 움직여야 해요. 그렇지 않으면 그 포인터 입력은 스크롤로 처리돼요",
               "스와이프 방향으로 스크롤되는 영역 안에서 시작한 드래그는 보통 스크롤돼요. 다만 세로 스크롤 영역이 이미 맨 위에 있으면 `y` 스와이프를 시작할 수 있어요",
-              "화면 전환 중에 들어온 이동 요청은 대기열에 쌓이지 않고 무시돼요"
+              "화면 전환 중에 들어온 이동 요청은 무시되고, push나 replace 중에는 두 화면 안의 클릭도 모두 무시돼요. 자세한 내용은 [Navigation](navigation)에서 볼 수 있어요"
             ]
           }
         ]

@@ -73,7 +73,7 @@ const enBlocks: DocBlock[] = [
   },
   {
     type: "p",
-    text: "Only one move runs at a time. A tap that asks for another push or pop while one is running is ignored rather than saved for later, so tapping a button twice moves once."
+    text: "Only one move runs at a time. Another push or pop requested while one is running is ignored rather than saved for later, so tapping a button twice moves once. A push or replace also ignores every other tap on the two screens. See [Navigation](navigation)."
   },
   { type: "h", text: "Your finger drives the swipe" },
   {
@@ -206,7 +206,7 @@ const koBlocks: DocBlock[] = [
   },
   {
     type: "p",
-    text: "이동은 한 번에 하나만 일어나요. 화면이 움직이는 동안 들어온 push나 pop은 나중으로 미뤄지지 않고 무시돼요. 그래서 버튼을 두 번 눌러도 한 번만 이동해요."
+    text: "이동은 한 번에 하나만 일어나요. 화면이 움직이는 동안 들어온 push나 pop은 나중으로 미뤄지지 않고 무시돼요. 그래서 버튼을 두 번 눌러도 한 번만 이동해요. push나 replace 중에는 두 화면 안의 다른 탭도 모두 무시돼요. 자세한 내용은 [Navigation](navigation)에서 볼 수 있어요."
   },
   { type: "h", text: "스와이프는 손가락을 따라가요" },
   {
