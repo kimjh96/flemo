@@ -31,7 +31,7 @@ The checks live in `packages/eslint-config/structure.mjs`. Lint runs them inside
 
 Exceptions that predate the rules are listed beside the rule they break. No entry may be added, and an entry the code no longer needs fails, so an improvement cannot be undone later.
 
-- `ceilings` in a package's `eslint.config.mjs` gives each file and function over its limit a ceiling: its size rounded up to the next multiple of `CEILING_STEP`, also set in `structure.mjs`. Ordinary fixes fit under it. Lint fails above the ceiling, and asks for a lower one only when the code has shrunk enough to fit a lower multiple.
+- `ceilings` in a package's `eslint.config.mjs` gives each file and function over its limit a ceiling: its size rounded up to the next multiple of `CEILING_STEP`, also set in `structure.mjs`. Code over a limit should not grow. The room under a ceiling is there so that lint does not stop a small fix, not to hold new code. Lint fails above the ceiling, and asks for a lower one only when the code has shrunk enough to fit a lower multiple.
 - `knownReversals` in the same file gives the upward imports that remain.
 - `KNOWN_MISPLACED_COMPONENTS` in `structure.test.mjs` gives the components without their own folder.
 

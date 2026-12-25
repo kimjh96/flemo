@@ -40,6 +40,9 @@ export const baseConfig = [
       // TypeScript already validates module resolution and these rules misfire
       // on path aliases / type-only imports in IDEs; defer to tsc.
       "import/no-unresolved": "off",
+      "import/named": "off",
+      "import/namespace": "off",
+      "import/default": "off",
       "import/no-named-as-default": "off",
       "import/no-named-as-default-member": "off"
     },
