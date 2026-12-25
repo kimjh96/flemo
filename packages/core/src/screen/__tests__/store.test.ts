@@ -120,3 +120,23 @@ describe("createScreenStore: shared bar registry", () => {
     });
   });
 });
+
+describe("createScreenStore: transition statuses", () => {
+  beforeEach(reset);
+
+  it("holds the drag and the replace status apart", () => {
+    // The engine's suites stub both setters, so only this sees the real ones.
+    const { setDragStatus, setReplaceTransitionStatus } = useScreenStore.getState();
+    const statuses = () => {
+      const { dragStatus, replaceTransitionStatus } = useScreenStore.getState();
+      return [dragStatus, replaceTransitionStatus];
+    };
+
+    setDragStatus("PENDING");
+    expect(statuses()).toEqual(["PENDING", "IDLE"]);
+
+    setReplaceTransitionStatus("PENDING");
+    setDragStatus("IDLE");
+    expect(statuses()).toEqual(["IDLE", "PENDING"]);
+  });
+});

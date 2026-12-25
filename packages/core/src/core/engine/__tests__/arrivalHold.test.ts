@@ -91,6 +91,22 @@ describe("createArrivalHold", () => {
     scope.remove();
   });
 
+  it("treats a same-value in-place write as glass-neutral", async () => {
+    const { scope, section } = buildScreen();
+    const label = document.createElement("span");
+    label.textContent = "same";
+    section.appendChild(label);
+    const release = createArrivalHold(scope);
+
+    label.firstChild!.nodeValue = "same";
+    await observerFlush();
+    expect(label.textContent).toBe("same");
+
+    release();
+    expect(label.textContent).toBe("same");
+    scope.remove();
+  });
+
   it("reverts a freshly ADDED attribute and replays it at release", async () => {
     const { scope, section } = buildScreen();
     const chip = document.createElement("div");
