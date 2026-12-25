@@ -11,6 +11,22 @@ navigate.pop({ until: "/posts/:slug" }); // ${c[2]}`;
 const awaitCode = (comment: string) => `await navigate.push("/posts/:slug", { slug: "hello" });
 // ${comment}`;
 
+const transitionDisabledCode = `function SaveButton({ onSave }: { onSave: () => void }) {
+  const moving = useNavigateStore(
+    ({ status }) => status === "PUSHING" || status === "REPLACING"
+  );
+
+  return (
+    <button
+      aria-disabled={moving}
+      style={{ opacity: moving ? 0.5 : 1 }}
+      onClick={onSave}
+    >
+      Save
+    </button>
+  );
+}`;
+
 const routerTargetCode = (c: [string, string, string]) => `// ${c[0]}
 const navigate = useNavigate();
 
@@ -96,10 +112,27 @@ const page: LocalizedDocPage = {
           ["`router`", "Run on a different Router"]
         ]
       },
+      { type: "h", text: "Taps during a transition" },
       {
-        type: "note",
-        kind: "tip",
-        text: "A call made while a transition is running is ignored, not queued, so only the first tap counts."
+        type: "p",
+        text: "While a push or replace is running, flemo ignores every click inside the new screen and the previous screen. That covers buttons that do not navigate, links and form submits too. Ignored clicks are not saved for later. Scrolling still works."
+      },
+      {
+        type: "p",
+        text: "This keeps a quick second tap from pressing whatever the new screen just put under the finger, or from submitting the previous screen's form twice."
+      },
+      {
+        type: "p",
+        text: "A pop does not block clicks. In every transition, though, a `push`, `replace` or `pop` call on the Router that is moving is ignored, so only the first one counts."
+      },
+      {
+        type: "p",
+        text: "To show that a button is not ready yet, read the status with `useNavigateStore`:"
+      },
+      { type: "code", lang: "tsx", code: transitionDisabledCode, highlight: [2, 3, 4, 8] },
+      {
+        type: "p",
+        text: "flemo already ignores the click, so `aria-disabled` is enough. With `disabled`, a focused button loses keyboard focus when the transition starts."
       },
       { type: "h", text: "Reaching past the top screen" },
       {
@@ -194,7 +227,8 @@ const page: LocalizedDocPage = {
             type: "list",
             items: [
               "The promise settles when the navigation task completes, so after `await` the move has finished. Jumping several screens still plays one transition, not one per screen.",
-              "A call ignored because the Router is mid-transition resolves at once without navigating. Rapid taps never play the move twice."
+              "A call ignored because the Router is mid-transition resolves at once without navigating.",
+              "`useNavigateStore` reads the nearest Router. Inside a nested Router it does not report the outer Router's transition, even though clicks are ignored while the outer screen is pushed or replaced."
             ]
           },
           { type: "h3", text: "skip and until" },
@@ -295,10 +329,27 @@ const page: LocalizedDocPage = {
           ["`router`", "다른 Router에서 이동을 실행해요"]
         ]
       },
+      { type: "h", text: "화면 전환 중의 탭" },
       {
-        type: "note",
-        kind: "tip",
-        text: "화면 전환 중에 들어온 호출은 대기열에 쌓이지 않고 무시돼요. 그래서 버튼을 여러 번 눌러도 처음 누른 것만 반영돼요."
+        type: "p",
+        text: "push나 replace로 화면이 바뀌는 동안에는 새 화면과 이전 화면 안의 클릭이 모두 무시돼요. 이동과 관계없는 버튼, 링크, 폼 제출도 마찬가지예요. 무시된 클릭은 나중에 다시 실행되지 않아요. 스크롤은 그대로 할 수 있어요."
+      },
+      {
+        type: "p",
+        text: "빠르게 두 번 탭했을 때 두 번째 탭이 새 화면에서 손가락 아래에 온 버튼을 누르거나, 이전 화면의 폼을 두 번 제출하는 일을 막기 위해서예요."
+      },
+      {
+        type: "p",
+        text: "pop 중에는 클릭을 막지 않아요. 다만 어떤 전환이든 진행 중인 Router에 들어온 `push`, `replace`, `pop` 호출은 무시되고, 처음 호출만 반영돼요."
+      },
+      {
+        type: "p",
+        text: "버튼을 아직 누를 수 없다는 걸 보여주려면 `useNavigateStore`로 상태를 읽으세요."
+      },
+      { type: "code", lang: "tsx", code: transitionDisabledCode, highlight: [2, 3, 4, 8] },
+      {
+        type: "p",
+        text: "클릭은 flemo가 이미 무시하니 `aria-disabled`만으로 충분해요. `disabled`를 쓰면 포커스된 버튼이 전환이 시작될 때 키보드 포커스를 잃어요."
       },
       { type: "h", text: "여러 화면 건너뛰기" },
       {
@@ -390,7 +441,8 @@ const page: LocalizedDocPage = {
             type: "list",
             items: [
               "promise는 이동 작업이 끝나야 resolve돼요. 그래서 `await` 다음 줄에서는 이동이 이미 끝나 있어요. 여러 화면을 한 번에 건너뛰어도 화면 전환은 화면마다가 아니라 한 번만 재생돼요.",
-              "Router가 전환 중이라 무시된 호출은 이동하지 않고 바로 resolve돼요. 빠르게 연타해도 같은 이동이 반복 재생되지 않아요."
+              "Router가 전환 중이라 무시된 호출은 이동하지 않고 바로 resolve돼요.",
+              "`useNavigateStore`는 가장 가까운 Router의 상태를 읽어요. 그래서 중첩 Router 안에서는 바깥 Router의 전환을 알 수 없어요. 바깥 화면이 push나 replace로 바뀌는 동안 클릭이 무시되는 건 똑같아요."
             ]
           },
           { type: "h3", text: "skip과 until" },
