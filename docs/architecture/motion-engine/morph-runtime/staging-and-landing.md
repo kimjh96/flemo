@@ -22,8 +22,16 @@ The source's intended contract is that any held end keeps the morph paused, incl
 
 ## Landing and retained residue
 
-Top-level and nested runs listen for their geometry animation name and ignore zero-elapsed ends when duration is positive. Their initial backstop runs after start plus duration plus 250 ms. `MorphRun` exposes `suspendBackstop()` and `armBackstop(seconds)` so a gesture can suspend the normal deadline and later arm a release deadline.
+Top-level and nested runs listen for their geometry animation name and ignore zero-elapsed ends when duration is positive. Both set the backstop in `packages/core/src/morph/morphBackstop.ts`, first due after start plus duration plus 250 ms of wall time. A travel's own clock can be behind that: it waits paused under the birth hold, and a renderer stall delays its start. So a due backstop asks the element for its geometry animation by name:
 
-Top-level finish is idempotent. It disconnects the hold mirror, removes the layer hold, releases pinned Parts, restores the exact arrival style, and returns the element through its stand-in when home remains connected. Otherwise it removes the arrival. It removes the stand-in, shadow carrier, ghost, and arrival role and deletes the run.
+- `running` or `paused` with time left, and further along than when last asked (the first ask always counts): it waits for the time left at the current playback rate, plus 250 ms.
+- No further along than when last asked: the travel is frozen, and it lands.
+- Absent, idle, finished, or with no readable clock: it lands at once.
+
+Every further wait needs progress along a finite travel, so a run always lands. `packages/core/src/morph/__tests__/morphBackstop.test.ts` covers these answers. `MorphRun` exposes `suspendBackstop()` and `armBackstop(seconds)` so a gesture can suspend the normal deadline and later arm a release deadline.
+
+Top-level finish is idempotent. It disconnects the hold mirror, removes the layer hold, finishes every run nested inside its element, releases pinned Parts, restores the exact arrival style, and returns the element through its stand-in when home remains connected. Otherwise it removes the arrival. It removes the stand-in, shadow carrier, ghost, and arrival role and deletes the run.
+
+Nested runs finish before the element moves home, because the move restarts the CSS animations inside it. WebKit then reports a finished nested travel as `running` at 0, and the nested backstop would let it play again. `packages/core/src/morph/__tests__/attachMorph.test.ts` covers this order.
 
 The departure cut and camera can outlive travel. Residue releases immediately if the partner is disconnected or the store is already nontransitional at landing. Otherwise the runtime records residue callbacks, subscribes for a nontransitional status, and sets a stranded timeout of start plus duration plus 1000 ms from that registration. A later run can supersede this residue. Camera marker removal checks ownership. Rule disposal is scheduled on the next animation frame when available, or performed immediately without rAF.

@@ -2461,6 +2461,153 @@ describe("attachMorph", () => {
     }
   });
 
+  // The deadline is wall time and the travel's clock is not: a stall longer than
+  // the deadline used to set both of them down mid-flight (flemo#589).
+  it("keeps a stalled container and its nested morph in the air until they arrive", async () => {
+    vi.useFakeTimers();
+    try {
+      const gallery = makeScreen("layout", true);
+      const card = makeMorph(gallery, [20, 600, 160, 160]);
+      const label = makeMorph(card, [28, 730, 140, 20]);
+      label.style.fontSize = "14px";
+      attachMorph(card, { layoutId: "card-3", navigateStore: store });
+      attachMorph(label, { layoutId: "title-3", name: "text", navigateStore: store });
+      flipTo("PUSHING");
+      gallery.setAttribute(ACTIVE_ATTR, "false");
+
+      const detail = makeScreen("layout", true);
+      const bigCard = makeMorph(detail, [0, 0, 400, 340]);
+      const heading = makeMorph(bigCard, [16, 260, 360, 32]);
+      heading.style.fontSize = "24px";
+      attachMorph(bigCard, { layoutId: "card-3", navigateStore: store });
+      attachMorph(heading, { layoutId: "title-3", name: "text", navigateStore: store });
+      await vi.advanceTimersByTimeAsync(0);
+
+      // Still at zero, five seconds of travel ahead: longer than any deadline
+      // the transition itself could have set.
+      for (const element of [bigCard, heading]) {
+        const name = /flemo-morph-\S+-travel/.exec(element.style.animation)![0];
+        element.getAnimations = () =>
+          [
+            {
+              animationName: name,
+              playState: "running",
+              playbackRate: 1,
+              effect: { getComputedTiming: () => ({ localTime: 0, endTime: 5_000 }) }
+            }
+          ] as unknown as Animation[];
+      }
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(layer.contains(bigCard)).toBe(true);
+      expect(heading.getAttribute(MORPH_ATTR)).toBe(MORPH_ROLE.ENTER);
+
+      // Asked again and no further along: frozen, so both come home.
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(layer.contains(bigCard)).toBe(false);
+      expect(heading.getAttribute(MORPH_ATTR)).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe("a nested morph whose container lands", () => {
+    // What a browser does and jsdom does not: the move home restarts every CSS
+    // animation inside the container, so the nested travel reads as just begun.
+    const openNested = async () => {
+      const gallery = makeScreen("layout", true);
+      const card = makeMorph(gallery, [20, 600, 160, 160]);
+      const label = makeMorph(card, [28, 730, 140, 20]);
+      label.style.fontSize = "14px";
+      attachMorph(card, { layoutId: "card-3", navigateStore: store });
+      attachMorph(label, { layoutId: "title-3", name: "text", navigateStore: store });
+      flipTo("PUSHING");
+      gallery.setAttribute(ACTIVE_ATTR, "false");
+
+      const detail = makeScreen("layout", true);
+      const bigCard = makeMorph(detail, [0, 0, 400, 340]);
+      const heading = makeMorph(bigCard, [16, 260, 360, 32]);
+      heading.style.fontSize = "24px";
+      attachMorph(bigCard, { layoutId: "card-3", navigateStore: store });
+      attachMorph(heading, { layoutId: "title-3", name: "text", navigateStore: store });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(heading.getAttribute(MORPH_ATTR)).toBe(MORPH_ROLE.ENTER);
+
+      const travelOf = (element: HTMLElement) =>
+        /flemo-morph-\S+-travel/.exec(element.style.animation)![0];
+      const headingTravel = travelOf(heading);
+      let homeAt: number | null = null;
+      heading.getAnimations = () => {
+        // Its rule is what plays it: landed, there is no animation left.
+        if (!heading.style.animation.includes(headingTravel)) return [];
+        if (homeAt === null && !layer.contains(heading)) homeAt = Date.now();
+        return [
+          {
+            animationName: headingTravel,
+            playState: "running",
+            playbackRate: 1,
+            effect: {
+              getComputedTiming: () => ({
+                localTime: homeAt === null ? 100 : Date.now() - homeAt,
+                endTime: 5_000
+              })
+            }
+          }
+        ] as unknown as Animation[];
+      };
+      return { bigCard, heading, cardTravel: travelOf(bigCard) };
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it("lands with it, before the move home can restart its travel", async () => {
+      const { bigCard, heading, cardTravel } = await openNested();
+      const rolesAtMove: (string | null)[] = [];
+      const replaceWith = Element.prototype.replaceWith;
+      vi.spyOn(Element.prototype, "replaceWith").mockImplementation(function (
+        this: Element,
+        ...nodes
+      ) {
+        if (nodes.includes(bigCard)) rolesAtMove.push(heading.getAttribute(MORPH_ATTR));
+        replaceWith.apply(this, nodes);
+      });
+
+      bigCard.dispatchEvent(animationEndEvent(cardTravel));
+
+      expect(rolesAtMove).toEqual([""]);
+      expect(layer.contains(bigCard)).toBe(false);
+      expect(heading.style.animation).toBe("");
+      expect(heading.style.fontSize).toBe("24px");
+    });
+
+    it("lands with a container whose end was lost, its own travel unfinished", async () => {
+      const { bigCard, heading } = await openNested();
+      // No animation to ask: the container's net sets it down at its deadline.
+      bigCard.getAnimations = () => [];
+
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(layer.contains(bigCard)).toBe(false);
+      expect(heading.getAttribute(MORPH_ATTR)).toBe("");
+    });
+
+    it("lands once when a new navigation finishes every run", async () => {
+      const { bigCard, heading } = await openNested();
+
+      flipTo("POPPING");
+
+      expect(layer.contains(bigCard)).toBe(false);
+      expect(heading.getAttribute(MORPH_ATTR)).toBe("");
+      expect(heading.style.fontSize).toBe("24px");
+    });
+  });
+
   it("ignores an animationend that belongs to something else on the element", () => {
     // The mover keeps whatever the consumer was already animating inside it,
     // and those ends bubble to the same listener.
