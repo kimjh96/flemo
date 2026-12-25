@@ -136,6 +136,12 @@ describe("a swipe declared with nothing but a direction", () => {
     }
   };
 
+  /** jsdom runs no transition, so the test says when the release has ended. */
+  const endRelease = async () => {
+    for (const { element } of ANIMATED) element.dispatchEvent(new Event("transitionend"));
+    await flush();
+  };
+
   beforeEach(() => {
     ANIMATED.length = 0;
     CANCELLED.length = 0;
@@ -170,12 +176,12 @@ describe("a swipe declared with nothing but a direction", () => {
     expect(dom.prevScope.style.transform).toBe("");
   });
 
-  it("births the release running and lets the drag go in the same task", async () => {
+  it("transitions every rider home and lets the drag go in the same task", async () => {
     // A held animation woken with its clock rewritten is what WebKit keeps off
     // the compositor (the motion-jank postmortem's do-not-retry list), and an
     // iPad Pro showed it as a shimmer the same pop run by a button never had.
-    // So each staged rider gets one animation born at the release, and the one
-    // the finger held is cancelled before any frame can show both.
+    // So each staged rider gets a CSS transition started at the release, and the
+    // animation the finger held is cancelled before any frame can show both.
     const controller = createSwipeController(buildConfig(declared()));
     await drag(controller, [120, 200]);
     const staged = ANIMATED.map((entry) => entry.element);
@@ -183,9 +189,9 @@ describe("a swipe declared with nothing but a direction", () => {
 
     controller.pointerUp(event({ clientX: 200, clientY: 100 }));
 
-    const born = ANIMATED.slice(staged.length).map((entry) => entry.element);
-    expect(born).toEqual(staged);
-    expect(CANCELLED.slice(0, staged.length)).toEqual(staged);
+    expect(ANIMATED).toHaveLength(staged.length);
+    for (const rider of staged) expect(rider.style.transition).toMatch(/^transform [\d.]+s/);
+    expect(CANCELLED).toEqual(staged);
     await flush();
   });
 
@@ -201,6 +207,7 @@ describe("a swipe declared with nothing but a direction", () => {
     await flush();
     near.pointerUp(event({ clientX: 45, clientY: 100, timeStamp: 800 }));
     await flush();
+    await endRelease();
     expect(back).not.toHaveBeenCalled();
 
     dom.root.remove();
@@ -210,6 +217,7 @@ describe("a swipe declared with nothing but a direction", () => {
     await drag(across, [200, 300]);
     across.pointerUp(event({ clientX: 300, clientY: 100 }));
     await flush();
+    await endRelease();
     expect(far).toHaveBeenCalledTimes(1);
   });
 
@@ -226,12 +234,12 @@ describe("a swipe declared with nothing but a direction", () => {
     });
     await drag(controller, [200, 300]);
 
-    // The staged animations land on a microtask (see the stub), so anything
-    // that waits for them is ordered after this.
-    queueMicrotask(() => order.push("landed"));
     controller.pointerUp(event({ clientX: 300, clientY: 100 }));
     await flush();
+    expect(order).toEqual([]);
 
+    order.push("landed");
+    await endRelease();
     expect(order).toEqual(["landed", "commit"]);
   });
 
@@ -594,6 +602,8 @@ describe("a swipe declared with nothing but a direction", () => {
     await drag(controller, [200, 300]);
     controller.pointerUp(event({ clientX: 300, clientY: 100 }));
     await flush();
+
+    await endRelease();
 
     // The gesture carried the screen across, so flemo committed it, and the
     // hook was handed that answer rather than asked for one.

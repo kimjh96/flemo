@@ -194,7 +194,7 @@ Every inline CSS property flemo writes on an element is covered by a **lease**:
 - Writers exist because two drivers legitimately co-write one element (a swipe settle
   and the engine on a shared bar); a single-owner lease let whichever finished first
   snap the element out from under the other. The inline `transition` property has
-  its own single-value writer tag (`transitionWriters`).
+  its own single-value writer tag (`transitionLeases`, which also keeps the consumer's own value to restore).
 
 **The lease-restore hazard (PR #259).** The binding renders the entering screen's
 from-pose as an _inline style_ (`enteringInitialStyle` — `transform:
