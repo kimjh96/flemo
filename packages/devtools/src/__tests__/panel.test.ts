@@ -944,6 +944,23 @@ describe("attachDevtoolsPanel — shared elements, tripwires and input", () => {
     expect(chips.some((chip) => chip.startsWith("display-cadence"))).toBe(false);
   });
 
+  // The tab was hidden for a moment: no transition ran, so only these two moved.
+  it("shows a precondition that fails while the panel is open", () => {
+    let current = report({ verdict: ["No transitions were recorded."], preconditions: [] });
+    mount({ recorder: stub(() => current), initialOpen: true });
+    expect(texts(".chip")).toEqual(["No transitions were recorded."]);
+
+    current = report({
+      verdict: ["NOT EVIDENCE: 1 judging precondition(s) failed — page-foreground."],
+      preconditions: [{ id: "page-foreground", status: "violated", detail: "was hidden" }]
+    });
+    vi.advanceTimersByTime(400);
+    expect(texts(".chip")).toEqual([
+      "NOT EVIDENCE: 1 judging precondition(s) failed — page-foreground.",
+      "page-foreground: was hidden"
+    ]);
+  });
+
   it("names the shared elements that did not move, and the residue they left", () => {
     mount({ recorder: stub(rich), initialOpen: true });
     vi.advanceTimersByTime(400);

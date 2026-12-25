@@ -37,37 +37,49 @@ const line = (parent: Element, text: string, className = "li"): void => {
   parent.appendChild(el("div", className, text));
 };
 
+interface HeaderChip {
+  className: string;
+  text: string;
+}
+
 /**
- * Header chips: override warnings and session-level anomalies first (they
- * decide whether the rest of the report describes stock behavior at all),
- * then the raw active overrides. Values come from storage the user can edit,
- * so they land via textContent like everything else.
+ * Header chips: override warnings and session-level anomalies come before the
+ * raw active overrides, because they decide whether the rest of the report
+ * describes stock behavior at all. The caller compares this list to decide on
+ * a redraw, so a chip added here can never be left out of that decision.
  */
-export const renderChips = (node: Element, report: FlemoReport | null): void => {
-  clear(node);
+export const headerChips = (report: FlemoReport | null): HeaderChip[] => {
+  const chips: HeaderChip[] = [];
   // The verdict first, then the preconditions it rests on. A number read
   // without them is what this package exists to stop happening.
   for (const sentence of report?.verdict ?? []) {
-    node.appendChild(el("span", "chip lead", formatText(sentence)));
+    chips.push({ className: "chip lead", text: formatText(sentence) });
   }
   for (const check of report?.preconditions ?? []) {
     if (check?.status !== "violated") continue;
-    node.appendChild(el("span", "chip bad", `${check.id}: ${formatText(check.detail)}`));
+    chips.push({ className: "chip bad", text: `${check.id}: ${formatText(check.detail)}` });
   }
   for (const warning of report?.overrides?.warnings ?? []) {
-    node.appendChild(el("span", "chip warn", formatText(warning)));
+    chips.push({ className: "chip warn", text: formatText(warning) });
   }
   for (const anomaly of report?.anomalies ?? []) {
-    node.appendChild(el("span", "chip bad", formatText(anomaly)));
+    chips.push({ className: "chip bad", text: formatText(anomaly) });
   }
   // A key a warning already spelled out (retired residue) is not chipped a
   // second time as a raw value; the report keeps both.
   const warned = report?.overrides?.warnings ?? [];
   for (const [key, value] of Object.entries(report?.overrides?.active ?? {})) {
-    const chip = `${key}=${String(value)}`;
-    if (warned.some((warning) => warning.startsWith(chip))) continue;
-    node.appendChild(el("span", "chip", chip));
+    const text = `${key}=${String(value)}`;
+    if (warned.some((warning) => warning.startsWith(text))) continue;
+    chips.push({ className: "chip", text });
   }
+  return chips;
+};
+
+/** Values come from storage the user can edit, so they land via textContent. */
+export const renderChips = (node: Element, chips: readonly HeaderChip[]): void => {
+  clear(node);
+  for (const chip of chips) node.appendChild(el("span", chip.className, chip.text));
 };
 
 /** Newest first — the transition you just ran is the one you came to look at. */
