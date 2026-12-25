@@ -532,4 +532,162 @@ describe("createArrivalHold", () => {
     release();
     scope.remove();
   });
+
+  // React's Suspense calls, on the element it hides (react-dom hideInstance /
+  // unhideInstance).
+  const suspenseHide = (element: HTMLElement) =>
+    element.style.setProperty("display", "none", "important");
+  const suspenseReveal = (element: HTMLElement, display = "") => {
+    element.style.display = display;
+  };
+
+  const buildBox = (style?: string) => {
+    const { scope, section } = buildScreen();
+    const box = document.createElement("div");
+    if (style) box.setAttribute("style", style);
+    section.appendChild(box);
+    return { scope, box };
+  };
+
+  it.each([
+    ["no inline style", undefined, ""],
+    ["an inline display", "display: flex;", "flex"],
+    ["another inline property", "color: red;", ""]
+  ])("ends revealed after a Suspense hide and reveal, with %s", async (_, style, display) => {
+    const { scope, box } = buildBox(style);
+    const release = createArrivalHold(scope);
+
+    suspenseHide(box);
+    await observerFlush();
+    // The hide itself is still held.
+    expect(box.getAttribute("style")).toBe(style ?? null);
+
+    suspenseReveal(box, display);
+    await observerFlush();
+    expect(box.getAttribute("style") ?? "").toBe(style ?? "");
+
+    release();
+    expect(box.getAttribute("style") ?? "").toBe(style ?? "");
+    scope.remove();
+  });
+
+  it("ends hidden when the content suspends again after a reveal", async () => {
+    const { scope, box } = buildBox();
+    const release = createArrivalHold(scope);
+
+    suspenseHide(box);
+    await observerFlush();
+    suspenseReveal(box);
+    await observerFlush();
+    suspenseHide(box);
+    await observerFlush();
+    expect(box.style.display).toBe("none");
+    await observerFlush();
+    expect(box.getAttribute("style") ?? "").toBe("");
+
+    release();
+    expect(box.style.display).toBe("none");
+    scope.remove();
+  });
+
+  it("keeps a reveal made in the same task as the release", async () => {
+    const { scope, box } = buildBox();
+    const release = createArrivalHold(scope);
+
+    suspenseHide(box);
+    await observerFlush();
+    suspenseReveal(box);
+    // A second reach in the same task must not bring the hide back.
+    box.style.color = "red";
+    release();
+
+    expect(box.getAttribute("style")).toBe("color: red;");
+    scope.remove();
+  });
+
+  it("accumulates inline property writes made across deliveries", async () => {
+    const { scope, box } = buildBox("color: red;");
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    box.style.width = "10px";
+    await observerFlush();
+    expect(box.getAttribute("style")).toBe("color: red;");
+
+    release();
+    expect(box.getAttribute("style")).toBe("color: red; opacity: 0.5; width: 10px;");
+    scope.remove();
+  });
+
+  it("holds a whole-declaration assignment and lands on it", async () => {
+    const { scope, box } = buildBox("color: red;");
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    (box as unknown as { style: string }).style = "width: 10px;";
+    await observerFlush();
+    expect(box.getAttribute("style")).toBe("color: red;");
+
+    release();
+    expect(box.getAttribute("style")).toBe("width: 10px;");
+    scope.remove();
+  });
+
+  it.each([
+    ["an HTML element", () => document.createElement("button"), "tabIndex"],
+    [
+      "an SVG element",
+      () => document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+      "viewBox"
+    ]
+  ])("drops an attribute added and removed mid-transition on %s", async (_, create, name) => {
+    const { scope, section } = buildScreen();
+    const element = create();
+    section.appendChild(element);
+    const release = createArrivalHold(scope);
+
+    element.setAttribute(name, "0");
+    await observerFlush();
+    expect(element.hasAttribute(name)).toBe(false);
+    element.removeAttribute(name);
+    await observerFlush();
+
+    release();
+    expect(element.hasAttribute(name)).toBe(false);
+    scope.remove();
+  });
+
+  it("leaves an image the image hold took over with what it shows", async () => {
+    const { scope, section } = buildScreen();
+    const img = document.createElement("img");
+    section.appendChild(img);
+    const release = createArrivalHold(scope);
+
+    img.style.opacity = "0.5";
+    await observerFlush();
+    img.setAttribute("data-flemo-img-hold", "");
+    img.style.display = "none";
+    await observerFlush();
+    expect(img.getAttribute("style")).toBe("opacity: 0.5; display: none;");
+
+    release();
+    expect(img.getAttribute("style")).toBe("opacity: 0.5; display: none;");
+    scope.remove();
+  });
+
+  it("hands the element back untouched at release", async () => {
+    const { scope, box } = buildBox();
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    expect(Object.hasOwn(box, "style")).toBe(true);
+
+    release();
+    expect(Object.hasOwn(box, "style")).toBe(false);
+    expect(Object.hasOwn(box, "removeAttribute")).toBe(false);
+    scope.remove();
+  });
 });

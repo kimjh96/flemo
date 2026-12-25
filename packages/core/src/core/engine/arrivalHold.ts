@@ -22,7 +22,8 @@
 //   to their on-glass value inside the observer microtask — before paint, so
 //   the write never presents — and replayed at release. React never reads
 //   the DOM back for reconciliation, so the revert is invisible to it and
-//   the release converges on what React last wrote.
+//   the release converges on what React last wrote. The one thing the revert
+//   does change is the BASE of the next write, see `giveBack`.
 //
 // The release — at COMPLETED, or the instant the transition is interrupted —
 // reflects everything in ONE commit: the same events, the same content, just
@@ -68,11 +69,13 @@ interface TargetBatch {
 // for the whole transition; `latest` is what React believes and what the release
 // replays; `pendingEcho` marks that our own revert's mutation record is still
 // due, so a delivery showing the glass value again is our echo, not a
-// consumer write.
+// consumer write. `givenBack` marks that `latest` is on the element again for
+// the consumer to write on, until the next delivery reverts it.
 interface FrozenValue {
   glass: string | null;
   latest: string | null;
   pendingEcho: boolean;
+  givenBack: boolean;
 }
 
 // Everything flemo's own runtime owns the visibility of. Selected with
@@ -86,6 +89,13 @@ const EXEMPT_SELECTOR = [
   attrSelector(HELD_ARRIVAL_ATTR),
   attrSelector(OFFLOADED_SRC_ATTR)
 ].join(", ");
+
+// The hold's own attribute write. Through the prototype, because a frozen
+// element carries the hold's `removeAttribute` (see `giveBack`).
+const writeAttribute = (element: Element, name: string, value: string | null) => {
+  if (value === null) Element.prototype.removeAttribute.call(element, name);
+  else element.setAttribute(name, value);
+};
 
 export default function createArrivalHold(scope: HTMLElement): () => void {
   if (typeof MutationObserver === "undefined") return () => {};
@@ -111,6 +121,61 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
     return element.closest(EXEMPT_SELECTOR) !== null;
   };
 
+  // Two consumer writes depend on what the attribute holds when they run: a
+  // `style` property write edits the declarations already there, and removing
+  // something that is already absent changes nothing and queues NO record. On
+  // the reverted glass both go wrong. React hides suspended content with
+  // `display: none !important` and reveals it by clearing `display`; with the
+  // hide reverted, that clear is a no-op the observer never hears of, and the
+  // release would replay a hide React has undone (#578). `disabled` added and
+  // removed mid-transition is the same loss.
+  //
+  // So the consumer gets its own value back at the moment it reaches for the
+  // attribute, and writes on that. Putting it back queues a record, so the
+  // observer decides on the outcome in the same microtask checkpoint, before
+  // paint: the glass never shows it.
+  const giveBack = (element: Element, name: string) => {
+    const freeze = attrFreeze.get(element)?.get(name);
+    if (!freeze || freeze.givenBack || freeze.latest === freeze.glass) return;
+    freeze.givenBack = true;
+    // The delivery now due carries the consumer's outcome, not just our echo.
+    freeze.pendingEcho = false;
+    writeAttribute(element, name, freeze.latest);
+  };
+
+  // Shadows the two entry points on this one element, for the hold's lifetime.
+  const interceptWrites = (element: Element) => {
+    const { style } = element as HTMLElement;
+    Object.defineProperties(element, {
+      style: {
+        configurable: true,
+        get: () => {
+          giveBack(element, "style");
+          return style;
+        },
+        // `element.style = "..."` forwards to cssText natively.
+        set: (cssText: string) => {
+          giveBack(element, "style");
+          style.cssText = cssText;
+        }
+      },
+      removeAttribute: {
+        configurable: true,
+        value: (name: string) => {
+          // HTML attribute names are matched in lower case; React removes
+          // some of them by their camelCase prop name.
+          giveBack(element, element instanceof HTMLElement ? name.toLowerCase() : name);
+          writeAttribute(element, name, null);
+        }
+      }
+    });
+  };
+
+  const stopIntercepting = (element: Element) => {
+    Reflect.deleteProperty(element, "style");
+    Reflect.deleteProperty(element, "removeAttribute");
+  };
+
   // One decision per key per delivery (grouped): with N raw records for a key
   // in one batch, only the FIRST carries the pre-delivery on-glass value and
   // only the LIVE value matters — per-record processing cannot tell our own
@@ -125,8 +190,9 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
       // Same-value write: glass is already right and nothing needs freezing.
       if (live === firstOldValue) return null;
       write(firstOldValue);
-      return { glass: firstOldValue, latest: live, pendingEcho: true };
+      return { glass: firstOldValue, latest: live, pendingEcho: true, givenBack: false };
     }
+    freeze.givenBack = false;
     if (live === freeze.glass) {
       if (freeze.pendingEcho) {
         // Our revert's own record coming back around.
@@ -143,7 +209,7 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
     return freeze;
   };
 
-  const observer = new MutationObserver((records) => {
+  const hold = (records: MutationRecord[]) => {
     const batches = new Map<Node, TargetBatch>();
     const batchOf = (target: Node) => {
       let batch = batches.get(target);
@@ -220,13 +286,13 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
           frozen?.get(name),
           firstOldValue,
           element.getAttribute(name),
-          (value) => {
-            if (value === null) element.removeAttribute(name);
-            else element.setAttribute(name, value);
-          }
+          (value) => writeAttribute(element, name, value)
         );
         if (next) {
-          if (!frozen) attrFreeze.set(element, (frozen = new Map()));
+          if (!frozen) {
+            attrFreeze.set(element, (frozen = new Map()));
+            interceptWrites(element);
+          }
           frozen.set(name, next);
         }
       }
@@ -258,7 +324,9 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
         parkedDepartures.add(departed);
       }
     }
-  });
+  };
+
+  const observer = new MutationObserver(hold);
 
   observer.observe(scope, {
     childList: true,
@@ -270,6 +338,9 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
   });
 
   return () => {
+    // Writes of this very task are not delivered yet, and disconnecting drops
+    // them: decide on them now, or the replay below overwrites them.
+    hold(observer.takeRecords());
     observer.disconnect();
     for (const parked of parkedDepartures) {
       parked.parentNode?.removeChild(parked);
@@ -291,10 +362,12 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
     }
     textFreeze.clear();
     for (const [element, frozen] of attrFreeze) {
+      stopIntercepting(element);
       if (!element.isConnected) continue;
       for (const [name, freeze] of frozen) {
-        if (freeze.latest === null) element.removeAttribute(name);
-        else element.setAttribute(name, freeze.latest);
+        // Still given back: the element left the freeze (the image hold took
+        // it), so what it shows is already newer than `latest`.
+        if (!freeze.givenBack) writeAttribute(element, name, freeze.latest);
       }
     }
     attrFreeze.clear();
