@@ -2,14 +2,13 @@ import { Children, useContext, type PropsWithChildren, type ReactElement } from 
 
 import { createScreenSelector, getMatchedPathPattern, matchesPathname } from "@flemo/core";
 
+import ParamsProvider from "@screen/ParamsProvider";
 import ScreenContext from "@screen/ScreenContext";
-
-import ParamsProvider from "@screen/ParamsProvider/ParamsProvider";
 
 import useHistoryStore from "@stores/useHistoryStore";
 import useStores from "@stores/useStores";
 
-import RouterIdContext from "../RouterIdContext";
+import RouterIdContext from "../../RouterIdContext";
 
 import type { RouteProps } from "@Route";
 

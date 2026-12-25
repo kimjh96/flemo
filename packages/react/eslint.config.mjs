@@ -48,16 +48,16 @@ export default [
       "index"
     ],
     knownReversals: {
-      "stores/RouterScopeProvider.tsx": ["screen/store"],
+      "stores/RouterScopeProvider/RouterScopeProvider.tsx": ["screen/store"],
       "stores/useScreenStore.ts": ["screen/store"]
     },
     ceilings: {
-      "screen/ScreenMotion.tsx": { file: 800, functions: [750] }
+      "screen/ScreenMotion/ScreenMotion.tsx": { file: 800, functions: [750] }
     }
   }),
   {
     // Registries a consumer fills in by declaration merging, so they ship empty.
-    files: ["src/Route.tsx", "src/RouterTarget.ts"],
+    files: ["src/Route/Route.tsx", "src/RouterTarget.ts"],
     rules: {
       "@typescript-eslint/no-empty-object-type": ["error", { allowWithName: "^Register[A-Z]" }]
     }

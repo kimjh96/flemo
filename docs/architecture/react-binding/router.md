@@ -1,6 +1,6 @@
 # Router
 
-`src/Router.tsx` owns React wiring for Router scope, history, and lifetime.
+`src/Router/Router.tsx` owns React wiring for Router scope, history, and lifetime.
 
 - [Stores and history](router/stores-and-history.md)
 - [Scope targeting and publication](router/scope-targeting-and-publication.md)

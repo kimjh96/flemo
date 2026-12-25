@@ -22,7 +22,7 @@ Check this table before instrumenting.
 | Shared element paints over the header, tab bar, or dim while moving | The transition layer sits above every screen container; a scope's own content cannot outrank it. | [Motion semantics](semantics/motion-behavior.md) |
 | Morph pairs backwards only on pops | `active` was interpreted as travel direction. | [Status slots](semantics/status-and-slots.md) |
 | Correctly spelled name animates nothing | Nothing registered under that name; lookup was total and silent before the warning. | `utils/devWarn.ts` `warnUnregistered` |
-| Header or provider inside `<Router>` is ignored | Without `<Slot>`, children are the routes. | `react/src/Router.tsx` |
+| Header or provider inside `<Router>` is ignored | Without `<Slot>`, children are the routes. | `react/src/Router/Router.tsx` |
 | Nested Router's shared element moves outside its box | The transition layer fell back to document level; a binding must publish the scope's layer. | `morph/morphLayer.ts` |
 | First push runs element 33ms ahead of screen; later pushes align | Head kit read from root attribute instead of routing. | `morph/morphSide.ts` `headSeconds` |
 | Curve differs from authored easing | An easing string unknown to flemo and CSS resolved to `ease`. | `transition/easing.ts` |

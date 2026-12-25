@@ -1,6 +1,6 @@
 # Router layout and staging layers
 
-These observations cover the supplied `packages/react/src/Router.tsx` and `packages/react/src/screen/PartLayer/PartLayer.tsx`; no browser or automated validation was performed.
+These observations cover the supplied `packages/react/src/Router/Router.tsx` and `packages/react/src/screen/PartLayer/PartLayer.tsx`; no browser or automated validation was performed.
 
 ## Static Slots and nested regions
 

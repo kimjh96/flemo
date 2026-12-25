@@ -17,7 +17,7 @@ import useScreen from "@screen/useScreen";
 
 import useStores from "@stores/useStores";
 
-import RouterIdContext from "../RouterIdContext";
+import RouterIdContext from "../../RouterIdContext";
 
 export interface MorphProps extends PropsWithChildren<ComponentPropsWithRef<"div">> {
   /**
