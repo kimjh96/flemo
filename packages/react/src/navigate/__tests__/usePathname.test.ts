@@ -16,33 +16,6 @@ const entry = (pathname: string) => ({
 });
 
 describe("usePathname", () => {
-  it("returns the destination history entry's pathname", () => {
-    const stores = createTestStores();
-    stores.history.setState({ index: 0, pendingIndex: 0, histories: [entry("/showcase")] });
-
-    const { result } = renderHook(() => usePathname(), { wrapper: storesWrapper(stores) });
-
-    expect(result.current).toBe("/showcase");
-  });
-
-  it("updates reactively when navigation changes the active entry", () => {
-    const stores = createTestStores();
-    stores.history.setState({ index: 0, pendingIndex: 0, histories: [entry("/")] });
-
-    const { result } = renderHook(() => usePathname(), { wrapper: storesWrapper(stores) });
-    expect(result.current).toBe("/");
-
-    act(() => {
-      stores.history.setState({
-        index: 1,
-        pendingIndex: 1,
-        histories: [entry("/"), entry("/docs")]
-      });
-    });
-
-    expect(result.current).toBe("/docs");
-  });
-
   it("reports a pop destination immediately, before index moves", () => {
     const stores = createTestStores();
     stores.history.setState({

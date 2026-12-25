@@ -14,7 +14,10 @@ jobs:
   verify:
     name: Verify
     runs-on: ubuntu-latest
-    # Ceiling, not a target: this job lands in ~2 minutes. GitHub's default is
+    permissions:
+      contents: read
+      pull-requests: write # The Codecov comment.
+    # Ceiling, not a target: this job lands in 2 to 3 minutes. GitHub's default is
     # SIX HOURS, which turns any hang into a required check that never reports
     # — and with the ruleset's strict policy, one stuck job blocks every other
     # PR's merge too.
@@ -41,17 +44,36 @@ jobs:
       - name: Lint
         run: pnpm turbo run lint
 
+      # One run gives both the verdict and the coverage, so the suite never
+      # runs a second time only to be measured.
       - name: Test
         run: pnpm turbo run test
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          slug: kimjh96/flemo
+          files: ./packages/core/coverage/lcov.info,./packages/react/coverage/lcov.info,./packages/devtools/coverage/lcov.info
+          flags: unittests
+          fail_ci_if_error: false
 
       - name: Build
         run: pnpm turbo run build
 
-  e2e:
-    name: E2E
+  e2e-shard:
+    name: E2E shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    # Same ceiling reasoning as Verify. This job lands in ~5 minutes; 25 leaves
-    # room for a slow runner without leaving a hang parked for hours.
+    # The suite is split over machines, never over workers on one machine:
+    # these specs time real transitions, and a second browser on the same CPU
+    # makes them miss frames.
+    strategy:
+      # Let every shard finish, so one run shows every failure.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    # Same ceiling reasoning as Verify. A shard lands in ~2 minutes; 25 leaves
+    # room for the install retries below without leaving a hang parked for hours.
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -119,17 +141,33 @@ jobs:
         run: pnpm turbo run build --filter=@flemo/web
 
       - name: Playwright
-        # The suite runs in ~30s locally and ~2min on a CI runner; 15 bounds a
-        # wedged browser without touching a legitimately slow run.
+        # A shard runs for about a minute; 15 bounds a wedged browser without
+        # touching a legitimately slow run.
         timeout-minutes: 15
-        # Run the public site suite in both desktop and mobile Chromium.
-        run: pnpm --filter @flemo/web exec playwright test --project=chromium --project=mobile-chromium
+        # Both the desktop and the mobile Chromium project.
+        run: pnpm --filter @flemo/web exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report
           retention-days: 14
           if-no-files-found: ignore
+
+  # The one check the ruleset requires, whatever the number of shards. A skipped
+  # job counts as passing there, so this one always runs and reads the result.
+  e2e:
+    name: E2E
+    needs: e2e-shard
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every shard to pass
+        env:
+          SHARDS_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "E2E shards: $SHARDS_RESULT"
+          test "$SHARDS_RESULT" = "success"

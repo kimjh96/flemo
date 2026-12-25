@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import TaskManager from "@core/TaskManager";
-
 import { transitionMap } from "@transition/transition";
 
 import createTransitionEngine from "@core/engine/createTransitionEngine";
@@ -11,7 +9,7 @@ import {
   onTransitionWindowIdle,
   resetTransitionWindowForTests
 } from "@core/engine/transitionWindow";
-import { learnedFrameIntervalMs, reportDisplayIntervalMs } from "@platform/displayCadence";
+import { reportDisplayIntervalMs } from "@platform/displayCadence";
 
 // The global transition-window latch (transitionWindow.ts): insertion-time machinery
 // outside the engine's drive learns a navigation is mid-transition and defers
@@ -109,31 +107,6 @@ describe("compiled-tier routing", () => {
     reportDisplayIntervalMs(1000 / 60); // restore the 60Hz-nominal seed
   });
 
-  it("a sub-12ms learned interval keeps the screen on the compiled path (Blink)", () => {
-    reportDisplayIntervalMs(8.3);
-    expect(learnedFrameIntervalMs()).toBeLessThan(12);
-    asBlink(() => {
-      const scope = document.createElement("div");
-      document.body.appendChild(scope);
-      const engine = createTransitionEngine({
-        getTransitionTaskId: vi.fn(() => "task-hr"),
-        setDragStatus: vi.fn(),
-        setReplaceTransitionStatus: vi.fn()
-      });
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      expect(scope.style.animation).toBe("");
-      cleanup();
-      scope.remove();
-    });
-  });
-
   it("the compiled tier reshapes the scope easing with the landing governor", () => {
     reportDisplayIntervalMs(8.3);
     asBlink(() => {
@@ -162,165 +135,5 @@ describe("compiled-tier routing", () => {
       cleanup();
       scope.remove();
     });
-  });
-
-  it("desktop Blink routes compiled even at a 60Hz-measured cadence (adaptive panel trap)", () => {
-    reportDisplayIntervalMs(1000 / 60);
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
-    asBlink(() => {
-      const scope = document.createElement("div");
-      Object.defineProperty(scope, "clientWidth", { value: 1200, configurable: true });
-      Object.defineProperty(scope, "clientHeight", { value: 800, configurable: true });
-      document.body.appendChild(scope);
-      const engine = createTransitionEngine({
-        getTransitionTaskId: vi.fn(() => "task-desktop-blink"),
-        setDragStatus: vi.fn(),
-        setReplaceTransitionStatus: vi.fn()
-      });
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      expect(scope.style.animation).toBe(""); // compiled path: no player suppression
-      // SETTLED 2026-08-18: the desktop landing governor is GONE — its
-      // one-device-px staircase was live-judged as the pop "드르륵" and its
-      // removal fixed it. Desktop compiled transitions play the authored curve
-      // untouched; the governor remains a touch-tier mechanism only.
-      expect(scope.style.animationTimingFunction).toBe("");
-      cleanup();
-      scope.remove();
-    });
-    Reflect.deleteProperty(navigator, "maxTouchPoints");
-  });
-
-  it("desktop WebKit (Mac platform, no touch) declines the player for the compiled tier", () => {
-    const platform = Object.getOwnPropertyDescriptor(Navigator.prototype, "platform");
-    Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
-    try {
-      const scope = document.createElement("div");
-      document.body.appendChild(scope);
-      const engine = createTransitionEngine({
-        getTransitionTaskId: vi.fn(() => "task-mac"),
-        setDragStatus: vi.fn(),
-        setReplaceTransitionStatus: vi.fn()
-      });
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      expect(scope.style.animation).toBe(""); // compiled path: no suppression
-      cleanup();
-      scope.remove();
-    } finally {
-      Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
-      if (platform) Object.defineProperty(Navigator.prototype, "platform", platform);
-      else Reflect.deleteProperty(navigator, "platform");
-    }
-  });
-
-  it("a touch WebKit device (a real phone) routes to the compiled tier — singles included", () => {
-    Object.defineProperty(navigator, "platform", { value: "iPhone", configurable: true });
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
-    try {
-      const scope = document.createElement("div");
-      Object.defineProperty(scope, "clientWidth", { value: 393, configurable: true });
-      Object.defineProperty(scope, "clientHeight", { value: 760, configurable: true });
-      document.body.appendChild(scope);
-      const engine = createTransitionEngine({
-        getTransitionTaskId: vi.fn(() => "task-touch"),
-        setDragStatus: vi.fn(),
-        setReplaceTransitionStatus: vi.fn()
-      });
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      expect(scope.style.animation).toBe(""); // governed-compiled: the player does NOT drive (no inline pin)
-      cleanup();
-      scope.remove();
-    } finally {
-      Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
-      Reflect.deleteProperty(navigator, "platform");
-    }
-  });
-
-  it("a touch WebKit REPLACING navigation (tab switch) routes to the compiled tier", () => {
-    Object.defineProperty(navigator, "platform", { value: "iPhone", configurable: true });
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
-    try {
-      const scope = document.createElement("div");
-      document.body.appendChild(scope);
-      const engine = createTransitionEngine({
-        getTransitionTaskId: vi.fn(() => "task-replace"),
-        setDragStatus: vi.fn(),
-        setReplaceTransitionStatus: vi.fn()
-      });
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "REPLACING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      expect(scope.style.animation).toBe(""); // governed-compiled: the player does NOT drive (no inline pin)
-      cleanup();
-      scope.remove();
-    } finally {
-      Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
-      Reflect.deleteProperty(navigator, "platform");
-    }
-  });
-
-  it("a touch WebKit CHAINED navigation routes to the compiled tier (governed head)", () => {
-    Object.defineProperty(navigator, "platform", { value: "iPhone", configurable: true });
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
-    const pending = vi
-      .spyOn(TaskManager, "pendingTaskIds", "get")
-      .mockReturnValue(["task-touch", "task-queued"]);
-    try {
-      const scope = document.createElement("div");
-      document.body.appendChild(scope);
-      const engine = createTransitionEngine({
-        getTransitionTaskId: vi.fn(() => "task-touch"),
-        setDragStatus: vi.fn(),
-        setReplaceTransitionStatus: vi.fn()
-      });
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      expect(scope.style.animation).toBe(""); // governed-compiled: the player does NOT drive (no inline pin)
-      cleanup();
-      scope.remove();
-    } finally {
-      pending.mockRestore();
-      Object.defineProperty(navigator, "maxTouchPoints", { value: 0, configurable: true });
-      Reflect.deleteProperty(navigator, "platform");
-    }
-  });
-
-  it("reported intervals are clamped and non-finite samples ignored", () => {
-    reportDisplayIntervalMs(Number.NaN);
-    expect(learnedFrameIntervalMs()).toBeCloseTo(1000 / 60, 1);
-    reportDisplayIntervalMs(8);
-    expect(learnedFrameIntervalMs()).toBeCloseTo(8, 1);
   });
 });

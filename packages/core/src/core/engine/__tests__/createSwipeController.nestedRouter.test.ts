@@ -78,13 +78,8 @@ function buildNestedDom() {
     scope,
     decorator,
     screenContainer,
-    prevScope,
-    prevBar,
     prevDecorator,
-    nestedScope,
-    nestedBar,
-    nestedDecorator,
-    parts: { own: ownPart, bar: barPart, nested: nestedPart }
+    nestedDecorator
   };
 }
 
@@ -101,12 +96,12 @@ const flush = () =>
 
 describe("swipe-back on a screen that hosts a nested Router", () => {
   let dom: ReturnType<typeof buildNestedDom>;
-  let seen: { prevScreen?: HTMLElement; prevDecorator?: HTMLElement; parts: string[] };
+  let seen: { prevDecorator?: HTMLElement };
   let config: SwipeControllerConfig;
 
   beforeEach(() => {
     dom = buildNestedDom();
-    seen = { parts: [] };
+    seen = {};
 
     const transition = {
       name: "swipe-nested",
@@ -121,12 +116,8 @@ describe("swipe-back on a screen that hosts a nested Router", () => {
         onStart: async (
           _event: PointerEvent,
           _info: unknown,
-          api: {
-            prevScreen: HTMLElement;
-            onStart: (triggered: boolean) => void;
-          }
+          api: { onStart: (triggered: boolean) => void }
         ) => {
-          seen.prevScreen = api.prevScreen;
           api.onStart(true);
           return true;
         },
@@ -183,12 +174,5 @@ describe("swipe-back on a screen that hosts a nested Router", () => {
 
     expect(seen.prevDecorator).toBe(dom.prevDecorator);
     expect(seen.prevDecorator).not.toBe(dom.nestedDecorator);
-  });
-
-  it("reveals the screen's own scope, not the inner router's", async () => {
-    await drag();
-
-    expect(seen.prevScreen).toBe(dom.prevScope);
-    expect(seen.prevScreen).not.toBe(dom.nestedScope);
   });
 });

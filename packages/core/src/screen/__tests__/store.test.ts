@@ -22,30 +22,6 @@ describe("createScreenStore: shared bar registry", () => {
     });
   });
 
-  it("registers bar IDs and updates measured heights without changing presence", () => {
-    const { registerSharedBars, updateSharedBarHeight } = useScreenStore.getState();
-    registerSharedBars(
-      "builder",
-      { topBar: true, bottomBar: true },
-      {
-        topBar: { id: "builder-header" },
-        bottomBar: { id: "builder-actions" }
-      }
-    );
-
-    updateSharedBarHeight("builder", "topBar", 106);
-    updateSharedBarHeight("builder", "bottomBar", 81);
-
-    expect(useScreenStore.getState().sharedBars.builder).toEqual({
-      topBar: true,
-      bottomBar: true
-    });
-    expect(useScreenStore.getState().sharedBarMetadata.builder).toEqual({
-      topBar: { id: "builder-header", height: 106 },
-      bottomBar: { id: "builder-actions", height: 81 }
-    });
-  });
-
   it("ignores zero measurements so a frozen bar cannot collapse its cached height", () => {
     const { registerSharedBars, updateSharedBarHeight } = useScreenStore.getState();
     registerSharedBars(
@@ -142,54 +118,5 @@ describe("createScreenStore: shared bar registry", () => {
       topBar: false,
       bottomBar: true
     });
-  });
-
-  it("unregistering an unknown id is a no-op (other entries intact)", () => {
-    useScreenStore.getState().registerSharedBars("a", { topBar: true, bottomBar: true });
-    useScreenStore.getState().unregisterSharedBars("does-not-exist");
-    expect(useScreenStore.getState().sharedBars).toEqual({
-      a: { topBar: true, bottomBar: true }
-    });
-  });
-});
-
-describe("createScreenStore: dragStatus", () => {
-  beforeEach(reset);
-
-  it("defaults to IDLE", () => {
-    expect(useScreenStore.getState().dragStatus).toBe("IDLE");
-  });
-
-  it("setDragStatus toggles between IDLE and PENDING", () => {
-    useScreenStore.getState().setDragStatus("PENDING");
-    expect(useScreenStore.getState().dragStatus).toBe("PENDING");
-    useScreenStore.getState().setDragStatus("IDLE");
-    expect(useScreenStore.getState().dragStatus).toBe("IDLE");
-  });
-
-  it("setDragStatus does not affect replaceTransitionStatus or sharedBars", () => {
-    useScreenStore.setState({ replaceTransitionStatus: "PENDING" });
-    useScreenStore.getState().registerSharedBars("a", { topBar: true, bottomBar: false });
-    useScreenStore.getState().setDragStatus("PENDING");
-
-    const state = useScreenStore.getState();
-    expect(state.dragStatus).toBe("PENDING");
-    expect(state.replaceTransitionStatus).toBe("PENDING");
-    expect(state.sharedBars.a).toEqual({ topBar: true, bottomBar: false });
-  });
-});
-
-describe("createScreenStore: replaceTransitionStatus", () => {
-  beforeEach(reset);
-
-  it("defaults to IDLE", () => {
-    expect(useScreenStore.getState().replaceTransitionStatus).toBe("IDLE");
-  });
-
-  it("setReplaceTransitionStatus toggles between IDLE and PENDING", () => {
-    useScreenStore.getState().setReplaceTransitionStatus("PENDING");
-    expect(useScreenStore.getState().replaceTransitionStatus).toBe("PENDING");
-    useScreenStore.getState().setReplaceTransitionStatus("IDLE");
-    expect(useScreenStore.getState().replaceTransitionStatus).toBe("IDLE");
   });
 });

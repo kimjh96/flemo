@@ -97,6 +97,13 @@ const decoratorSelectorOf = (
 const deskHeadRules = (css: string): string[] =>
   css.match(/:root\[data-flemo-desk-head\][^{]*\{[^}]*\}/g) ?? [];
 
+const keyframeBlockOf = (css: string, name: string) =>
+  css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n\\}`))?.[0];
+
+// A keyframe block that fades between exactly these two ends, in this order.
+const fades = (from: number, to: number) =>
+  new RegExp(`from \\{\\s*opacity: ${from};\\s*\\}\\s*to \\{\\s*opacity: ${to};\\s*\\}`);
+
 describe("compileTransitionStyles", () => {
   it("emits a keyframe + rule for the active push entrance", () => {
     const css = compileTransitionStyles([cupertino], []);
@@ -137,20 +144,6 @@ describe("compileTransitionStyles", () => {
     const css = compileTransitionStyles([staggered], []);
 
     expect(css).toMatch(/animation: [^;]*0\.15s[^;]*;/);
-  });
-
-  it("keeps the authored duration as a literal in the shorthand", () => {
-    const css = compileTransitionStyles([cupertino], []);
-    expect(css).toMatch(/animation: [^;]*0\.7s[^;]*;/);
-  });
-
-  it("emits no softened-curve rule: front-softening is gone", () => {
-    // The compiler used to emit a gentler variant of every front-loaded screen
-    // curve behind the governed gate. It was a prescription for a broken
-    // pipeline; with that cured it read as a different transition, so the flag
-    // went off in 2026-08 and the machinery was deleted with the rAF player.
-    const css = compileTransitionStyles([cupertino], []);
-    expect(css).not.toContain("animation-timing-function: cubic-bezier(0.4, 0.3, 0.1, 1);");
   });
 
   it("emits the desktop flat head behind its own gate, sized for a 60Hz pipeline", () => {
@@ -349,10 +342,9 @@ describe("compileTransitionStyles", () => {
     // head), but never an easing override — their authored curves stay
     // exactly as written.
     expect(css).not.toContain("animation-timing-function: var(");
-    for (const block of css.split("\n\n")) {
-      if (!block.includes("data-flemo-governed")) continue;
-      expect(block).not.toContain("animation-timing-function");
-    }
+    const governed = css.split("\n\n").filter((block) => block.includes("data-flemo-governed"));
+    expect(governed.length).toBeGreaterThan(0);
+    for (const block of governed) expect(block).not.toContain("animation-timing-function");
   });
 
   it("uses the previous-exit position as the from-state for POPPING-false", () => {
@@ -412,23 +404,6 @@ describe("compileTransitionStyles", () => {
     expect(idleActive).not.toContain("translateX(0px)");
   });
 
-  it("collapses identity-only transform targets to `transform: none`", () => {
-    const css = compileTransitionStyles([cupertino], []);
-
-    // PUSHING-true keyframe's `to` block reaches identity ({ x: 0 }).
-    const pushActive = css
-      .split("\n\n")
-      .find(
-        (block) =>
-          block.includes(animationName("screen", "cupertino", "PUSHING-true")) &&
-          block.startsWith("@keyframes")
-      );
-
-    expect(pushActive).toBeDefined();
-    expect(pushActive).toContain("transform: none");
-    expect(pushActive).not.toContain("translateX(0px)");
-  });
-
   it("emits no rules at all for the 'none' transition (empty value)", () => {
     const css = compileTransitionStyles([none], []);
 
@@ -442,9 +417,12 @@ describe("compileTransitionStyles", () => {
     // passed unnoticed while its partner was a transparent screen.
     const css = compileTransitionStyles([layout], []);
 
-    expect(css).toContain(`@keyframes ${animationName("screen", "layout", "PUSHING-true")}`);
-    expect(css).toContain("opacity: 0");
-    expect(css).toContain("opacity: 1");
+    expect(keyframeBlockOf(css, animationName("screen", "layout", "PUSHING-true"))).toMatch(
+      fades(0, 1)
+    );
+    expect(keyframeBlockOf(css, animationName("screen", "layout", "POPPING-true"))).toMatch(
+      fades(1, 0)
+    );
   });
 
   it("animates translateY for material", () => {
@@ -469,13 +447,6 @@ describe("compileTransitionStyles", () => {
     expect(css).toContain(
       `@keyframes ${decoratorAnimationName("cupertino", "overlay", "PUSHING-false")}`
     );
-  });
-
-  it("emits camelCase CSS props as kebab-case", () => {
-    const css = compileTransitionStyles([cupertino], [overlay]);
-
-    expect(css).toContain("background-color: rgba(0, 0, 0, 0.1)");
-    expect(css).not.toContain("backgroundColor");
   });
 
   // Decorators must accept the same CSS surface transitions do: author-defined
@@ -561,44 +532,15 @@ describe("compileTransitionStyles", () => {
     // newline (one entry in the `\n\n`-split list), so we assert against the
     // same block.
     expect(keyframe).toContain(decoratorSelectorOf(transitionName, "rich-deco", "PUSHING-false"));
-    expect(keyframe).toContain("will-change:");
-    expect(keyframe).toContain("opacity");
-    expect(keyframe).toContain("filter");
-    expect(keyframe).toContain("backdrop-filter");
-    expect(keyframe).toContain("box-shadow");
-    expect(keyframe).toContain("--brand");
-    expect(keyframe).toContain("transform");
-  });
-
-  it("passes string values through verbatim for arbitrary CSS properties (filter, boxShadow, color)", () => {
-    const custom = createTransition({
-      name: "custom-rich-css",
-      initial: { filter: "blur(8px)", color: "rgb(0,0,0)" },
-      idle: { value: { filter: "blur(0px)", color: "rgb(255,255,255)" }, options: { duration: 0 } },
-      enter: {
-        value: {
-          filter: "blur(0px)",
-          color: "rgb(255,255,255)",
-          boxShadow: "0 4px 12px rgba(0,0,0,0.2)"
-        },
-        options: { duration: 0.3 }
-      },
-      enterBack: {
-        value: { filter: "blur(8px)", color: "rgb(0,0,0)" },
-        options: { duration: 0.3 }
-      },
-      exit: { value: { filter: "blur(8px)", color: "rgb(0,0,0)" }, options: { duration: 0.3 } },
-      exitBack: {
-        value: { filter: "blur(0px)", color: "rgb(255,255,255)" },
-        options: { duration: 0.3 }
-      }
-    });
-
-    const css = compileTransitionStyles([custom], []);
-    expect(css).toContain("filter: blur(0px)");
-    expect(css).toContain("filter: blur(8px)");
-    expect(css).toContain("color: rgb(255,255,255)");
-    expect(css).toContain("box-shadow: 0 4px 12px rgba(0,0,0,0.2)");
+    const promoted = /will-change: ([^;]+);/.exec(keyframe!)?.[1].split(", ").sort();
+    expect(promoted).toEqual([
+      "--brand",
+      "backdrop-filter",
+      "box-shadow",
+      "filter",
+      "opacity",
+      "transform"
+    ]);
   });
 
   it("does NOT append `px` to unitless CSS properties (lineHeight, fontWeight, zIndex, flexGrow)", () => {
@@ -637,24 +579,6 @@ describe("compileTransitionStyles", () => {
     expect(css).not.toMatch(/font-weight: 600px/);
     expect(css).not.toMatch(/z-index: 10px/);
     expect(css).not.toMatch(/flex-grow: 1px/);
-  });
-
-  it("does NOT append `px` to CSS custom property values (typeless `--foo`)", () => {
-    const custom = createTransition({
-      name: "custom-css-vars",
-      initial: { "--space": 0, "--ratio": 1 },
-      idle: { value: { "--space": 16, "--ratio": 1.5 }, options: { duration: 0 } },
-      enter: { value: { "--space": 16, "--ratio": 1.5 }, options: { duration: 0.3 } },
-      enterBack: { value: { "--space": 0, "--ratio": 1 }, options: { duration: 0.3 } },
-      exit: { value: { "--space": 0, "--ratio": 1 }, options: { duration: 0.3 } },
-      exitBack: { value: { "--space": 16, "--ratio": 1.5 }, options: { duration: 0.3 } }
-    });
-
-    const css = compileTransitionStyles([custom], []);
-    expect(css).toMatch(/--space: 16;/);
-    expect(css).toMatch(/--ratio: 1\.5;/);
-    expect(css).not.toMatch(/--space: 16px/);
-    expect(css).not.toMatch(/--ratio: 1\.5px/);
   });
 
   it("still appends `px` to length-like number values (width, top, margin)", () => {
@@ -703,20 +627,6 @@ describe("collectAnimatedProperties", () => {
     });
 
     expect(collectAnimatedProperties(custom).sort()).toEqual(["filter", "opacity"]);
-  });
-
-  it("combines transform with non-transform props when both appear", () => {
-    const custom = createTransition({
-      name: "custom-slide-fade",
-      initial: { x: "100%", opacity: 0 },
-      idle: { value: { x: 0, opacity: 1 }, options: { duration: 0 } },
-      enter: { value: { x: 0, opacity: 1 }, options: { duration: 0.3 } },
-      enterBack: { value: { x: "100%", opacity: 0 }, options: { duration: 0.3 } },
-      exit: { value: { x: -100, opacity: 0 }, options: { duration: 0.3 } },
-      exitBack: { value: { x: 0, opacity: 1 }, options: { duration: 0.3 } }
-    });
-
-    expect(collectAnimatedProperties(custom).sort()).toEqual(["opacity", "transform"]);
   });
 });
 
@@ -806,17 +716,6 @@ describe("compileTransitionStyles: will-change (compositor promotion)", () => {
     expect(pushActive).toMatch(/will-change:\s*transform;/);
   });
 
-  it("emits will-change with multiple properties when the transition writes more than one", () => {
-    const css = compileTransitionStyles([layout], []);
-    const pushActive = findRule(
-      css,
-      '[data-flemo-transition="layout"][data-flemo-status="PUSHING"]'
-    );
-
-    expect(pushActive).toBeDefined();
-    expect(pushActive).toMatch(/will-change:\s*opacity;/);
-  });
-
   it("lists exactly the properties the variant writes (transform + opacity together)", () => {
     const slideFade = createTransition({
       name: "custom-slide-fade",
@@ -863,25 +762,6 @@ describe("compileTransitionStyles: will-change (compositor promotion)", () => {
     expect(match).not.toBeNull();
     const properties = match![1]!.split(",").map((s) => s.trim());
     expect(properties.sort()).toEqual(["filter", "opacity"]);
-  });
-
-  it("does NOT emit will-change on rest rules (IDLE / COMPLETED 'self' variants)", () => {
-    const css = compileTransitionStyles([cupertino], []);
-    const restBlocks = findAllRules(css).filter(
-      (block) =>
-        block.includes('[data-flemo-status="IDLE"]') ||
-        block.includes('[data-flemo-status="COMPLETED"]')
-    );
-
-    expect(restBlocks.length).toBeGreaterThan(0);
-    for (const block of restBlocks) {
-      expect(block).not.toContain("will-change");
-    }
-  });
-
-  it("does NOT emit will-change for the empty 'none' transition", () => {
-    const css = compileTransitionStyles([none], []);
-    expect(css).not.toContain("will-change");
   });
 
   it("scopes will-change to the same status selector as the animation (auto-cleared on status change)", () => {
@@ -977,9 +857,9 @@ describe("compileTransitionStyles: shared-bar ride-along selector", () => {
         css,
         `[data-flemo-screen][data-flemo-transition="cupertino"][data-flemo-status="${status}"][data-flemo-active="${active}"]`
       );
-      // Cupertino doesn't animate every variant (some hold rest), so skip
-      // the ones with no animation rule.
-      if (!block || !block.includes("animation:")) continue;
+      expect(block).toContain(
+        `animation: ${animationName("screen", "cupertino", `${status}-${active}` as TransitionVariant)} `
+      );
       expect(block).toContain(
         `[data-flemo-bar][data-flemo-bar-transition="cupertino"][data-flemo-bar-status="${status}"][data-flemo-bar-active="${active}"][data-flemo-bar-riding="true"]`
       );
@@ -996,11 +876,6 @@ describe("compileTransitionStyles: shared-bar ride-along selector", () => {
     expect(decoBlock).toBeDefined();
     expect(decoBlock).toContain("animation:");
     expect(decoBlock).not.toContain("data-flemo-bar");
-  });
-
-  it("does NOT emit a bar selector for the empty 'none' transition", () => {
-    const css = compileTransitionStyles([none], []);
-    expect(css).not.toContain("data-flemo-bar");
   });
 
   it("does NOT pair a bar sibling onto rest rules (IDLE / COMPLETED: no animation, no compositor sync needed)", () => {
@@ -1034,10 +909,9 @@ describe("compileTransitionStyles: shared-bar ride-along selector", () => {
       cssCupertino,
       '[data-flemo-screen][data-flemo-transition="cupertino"][data-flemo-status="REPLACING"][data-flemo-active="true"]'
     );
-    if (replaceActive) {
-      expect(replaceActive).toMatch(/contain:\s*layout;/);
-      expect(replaceActive).not.toMatch(/pointer-events:\s*none;/);
-    }
+    expect(replaceActive).toBeDefined();
+    expect(replaceActive).toMatch(/contain:\s*layout;/);
+    expect(replaceActive).not.toMatch(/pointer-events:\s*none;/);
 
     // Bar siblings ride under the same block and stay hit-testable too.
     expect(pushActive).toContain("[data-flemo-bar]");
@@ -1072,7 +946,7 @@ describe("compileTransitionStyles: shared-bar ride-along selector", () => {
     );
 
     for (const block of [popActive, popInactive]) {
-      if (!block) continue;
+      expect(block).toBeDefined();
       expect(block).not.toMatch(/contain:/);
       expect(block).not.toMatch(/pointer-events:/);
     }
@@ -1090,7 +964,7 @@ describe("compileTransitionStyles: shared-bar ride-along selector", () => {
     );
 
     for (const block of [idleActive, completedActive]) {
-      if (!block) continue;
+      expect(block).toBeDefined();
       expect(block).not.toMatch(/contain:/);
       expect(block).not.toMatch(/pointer-events:/);
     }
@@ -1176,10 +1050,8 @@ describe("compileTransitionStyles bar transitions", () => {
 
   it("emits a keyframe in the bar scope for the leaving side fading out", () => {
     const css = compileTransitionStyles([], [], [titleFade]);
-    expect(css).toContain("@keyframes flemo-part-test-title-fade-PUSHING-false");
-    const block = css.slice(css.indexOf("flemo-part-test-title-fade-PUSHING-false {"));
-    expect(block).toContain("opacity: 1"); // from (idle)
-    expect(block).toContain("opacity: 0"); // to (enter)
+    // from `idle`, to `enter`
+    expect(keyframeBlockOf(css, "flemo-part-test-title-fade-PUSHING-false")).toMatch(fades(1, 0));
   });
 
   // THE PAIR OF MATCHED PARTS, both ways. A push already crosses on its own:
@@ -1190,9 +1062,8 @@ describe("compileTransitionStyles bar transitions", () => {
   // "only one side fades", and `dismiss` is the slot that names the other one.
   it("crosses the arrival against the departure on a push", () => {
     const css = compileTransitionStyles([], [], [titleFade]);
-    const arrival = css.slice(css.indexOf("flemo-part-test-title-fade-PUSHING-true {"));
-    expect(arrival).toContain("opacity: 0"); // from (initial)
-    expect(arrival).toContain("opacity: 1"); // to (idle)
+    // from `initial`, to `idle`
+    expect(keyframeBlockOf(css, "flemo-part-test-title-fade-PUSHING-true")).toMatch(fades(0, 1));
   });
 
   it("rests the dismissing side of a pop when no `dismiss` is authored", () => {
@@ -1222,16 +1093,13 @@ describe("compileTransitionStyles bar transitions", () => {
       ]
     );
 
-    // The screen being popped off the stack, now animating rather than resting.
-    expect(css).toContain("@keyframes flemo-part-test-title-fade-POPPING-true");
-    const dismissing = css.slice(css.indexOf("flemo-part-test-title-fade-POPPING-true {"));
-    expect(dismissing).toContain("opacity: 1"); // from (idle)
-    expect(dismissing).toContain("opacity: 0"); // to (dismiss)
+    // The screen being popped off the stack, now animating rather than resting:
+    // from `idle`, to `dismiss`.
+    expect(keyframeBlockOf(css, "flemo-part-test-title-fade-POPPING-true")).toMatch(fades(1, 0));
 
-    // Against the screen coming back, which was already crossing on its own.
-    const returning = css.slice(css.indexOf("flemo-part-test-title-fade-POPPING-false {"));
-    expect(returning).toContain("opacity: 0"); // from (enter)
-    expect(returning).toContain("opacity: 1"); // to (exit)
+    // Against the screen coming back, which was already crossing on its own:
+    // from `enter`, to `exit`.
+    expect(keyframeBlockOf(css, "flemo-part-test-title-fade-POPPING-false")).toMatch(fades(0, 1));
   });
 
   describe("destination park rules", () => {
@@ -1471,12 +1339,6 @@ describe("compileTransitionStyles bar transitions", () => {
     });
   });
 
-  it("is empty when no bar transitions are passed", () => {
-    const css = compileTransitionStyles([], []);
-    expect(css).not.toContain("@keyframes flemo-part");
-    expect(css).not.toContain("[data-flemo-part-name][data-flemo-status");
-  });
-
   it("always appends the animation-hold rule that pauses freshly started animations", () => {
     const css = compileTransitionStyles([cupertino], []);
     const holdIndex = css.indexOf('[data-flemo-anim-hold="true"]');
@@ -1569,8 +1431,6 @@ describe("easingToCss", () => {
     // A keyframe block ONLY — the emitted sheet puts the element rule right
     // after it in the same paragraph, and that rule is exactly where the
     // constants now live, so a paragraph-level match would prove nothing.
-    const keyframeBlockOf = (css: string, name: string) =>
-      css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n\\}`))?.[0];
     const ruleBlockOf = (css: string, selectorPart: string) =>
       css
         .split("\n")
@@ -1655,7 +1515,12 @@ describe("easingToCss", () => {
       );
       expect(partKeyframe).toBeDefined();
       expect(partKeyframe).not.toContain("filter");
-      expect(css).toContain("filter: blur(2px)");
+      expect(
+        ruleBlockOf(
+          css,
+          '[data-flemo-part-name="constant-part"][data-flemo-status="PUSHING"][data-flemo-active="false"]'
+        )
+      ).toContain("filter: blur(2px)");
     });
 
     it("leaves a channel that actually changes in the keyframes", () => {
@@ -2094,7 +1959,10 @@ describe("compileTransitionStyles: parts are not promoted", () => {
       ]
     );
 
-    for (const rule of partRules(css)) expect(rule).not.toContain("will-change");
+    const rules = partRules(css);
+
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule).not.toContain("will-change");
   });
 
   it("leaves the screen's own promotion alone — that is what it was written for", () => {

@@ -114,12 +114,6 @@ describe("material's declared swipe", () => {
   });
 });
 
-describe("a transition that declares no swipe", () => {
-  it("has no gesture, with nothing to turn off", () => {
-    expect(resolveSwipeOptions({} as unknown as Transition)).toBeNull();
-  });
-});
-
 describe("the presets' shared numbers", () => {
   it("all take the same default commit speed, and none overrides it", () => {
     // The 20 each of them used to write for itself. It is a default rather

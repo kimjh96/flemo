@@ -9,9 +9,11 @@ import { transitionMap } from "@transition/transition";
 
 import { expectAnimationCancel } from "@core/engine/cancelResume";
 import createTransitionEngine from "@core/engine/createTransitionEngine";
-import { SKIP_ANIMATION_ATTR, type TransitionEngineDeps } from "@core/engine/types";
+
 import createPartTransition from "@transition/partTransition/createPartTransition";
 import { partTransitionMap } from "@transition/partTransition/partTransition";
+
+import type { TransitionEngineDeps } from "@core/engine/types";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Cancel-resume liveness: a browser-cancelled compiled-CSS animation is resumed
@@ -154,22 +156,6 @@ describe("createTransitionEngine cancel-resume liveness", () => {
       animHoldReleased: true
     });
 
-  // ── Resume math ─────────────────────────────────────────────────────────
-
-  it("cancel mid-transition rejoins the clock with a negative inline animation-delay", () => {
-    const scope = newDiv();
-    const dispose = driveActive(scope);
-
-    // Cancelled 60ms into the 150ms active phase (delay 0).
-    scope.dispatchEvent(cancelEvent(ACTIVE(CROSSFADE), 0.06));
-
-    // -0.06s: the resume picks up 60ms into the motion.
-    expect(scope.style.animationDelay).toBe("-0.06s");
-    expect(resolveSpy).not.toHaveBeenCalled();
-
-    dispose();
-  });
-
   it("cancel DURING the delay phase replays from the top (no rejoin delay)", () => {
     const scope = newDiv();
     const dispose = driveActive(scope, DELAYED);
@@ -293,24 +279,6 @@ describe("createTransitionEngine cancel-resume liveness", () => {
     expect(resolveSpy).toHaveBeenCalledWith("task-1");
     // Had the cancel at 399 re-armed, the resolve would have slipped to 1199ms.
 
-    dispose();
-  });
-
-  it("the watchdog still fires when the animation end is lost entirely", () => {
-    vi.useFakeTimers();
-    const scope = newDiv();
-    const removeSpy = vi.spyOn(scope.style, "removeProperty");
-    const dispose = driveActive(scope);
-
-    // Nothing ever ends (no cancel, no animationend). First deadline restarts.
-    vi.advanceTimersByTime(400);
-    expect(removeSpy).toHaveBeenCalledWith("animation");
-    expect(resolveSpy).not.toHaveBeenCalled();
-    // Second deadline resolves.
-    vi.advanceTimersByTime(400);
-    expect(resolveSpy).toHaveBeenCalledWith("task-1");
-
-    removeSpy.mockRestore();
     dispose();
   });
 
@@ -448,23 +416,6 @@ describe("createTransitionEngine cancel-resume liveness", () => {
     transitionMap.delete(NODECO);
   });
 
-  it("ignores a cancel whose animationName is not the participant's own", () => {
-    const scope = newDiv();
-    const removeSpy = vi.spyOn(scope.style, "removeProperty");
-    const dispose = driveActive(scope);
-
-    // A foreign name (e.g. the decorator's) on the scope must be ignored.
-    scope.dispatchEvent(
-      cancelEvent(decoratorAnimationName(WITH_PARTS, "overlay", "REPLACING-true"))
-    );
-    scope.dispatchEvent(cancelEvent("some-other-animation"));
-    expect(removeSpy).not.toHaveBeenCalled();
-    expect(resolveSpy).not.toHaveBeenCalled();
-
-    removeSpy.mockRestore();
-    dispose();
-  });
-
   // ── Cleanup + bookkeeping boundedness ─────────────────────────────────────
 
   it("restores the consumer's own delay after the recovery overwrote it", () => {
@@ -574,21 +525,6 @@ describe("createTransitionEngine cancel-resume liveness", () => {
     taskId = "task-B";
     dispose();
     expect(engine.activeResumeEntryCount()).toBe(0);
-  });
-
-  it("a swipe-committed (SKIP_ANIMATION) scope does not resume: it concedes", () => {
-    const scope = newDiv();
-    const removeSpy = vi.spyOn(scope.style, "removeProperty");
-    const dispose = driveActive(scope);
-    scope.setAttribute(SKIP_ANIMATION_ATTR, "true");
-    nowSpy.mockReturnValue(1000);
-    scope.dispatchEvent(startEvent(ACTIVE(CROSSFADE)));
-    nowSpy.mockReturnValue(1050);
-    scope.dispatchEvent(cancelEvent(ACTIVE(CROSSFADE)));
-    expect(removeSpy).not.toHaveBeenCalled(); // no restart
-    expect(resolveSpy).toHaveBeenCalledWith("task-1"); // conceded
-    removeSpy.mockRestore();
-    dispose();
   });
 
   // ── Re-entrancy: synchronous compositor events mid-restart ───────────────

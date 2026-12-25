@@ -17,28 +17,30 @@ const shellHeading = (page: import("@playwright/test").Page) =>
     return screens.at(-1)?.querySelector("h1")?.textContent?.trim() ?? "";
   });
 
-test("Back from a pushed screen onto a heading anchor shows the page the anchor is on", async ({
-  page
-}) => {
-  await page.goto("/docs/introduction");
-  await waitForNavIdle(page);
+test(
+  "Back from a pushed screen onto a heading anchor shows the page the anchor is on",
+  { tag: "@desktop" },
+  async ({ page }) => {
+    await page.goto("/docs/introduction");
+    await waitForNavIdle(page);
 
-  await page.locator("h2 a[href^='#']").first().click();
-  await expect(page).toHaveURL(/\/docs\/introduction#/);
+    await page.locator("h2 a[href^='#']").first().click();
+    await expect(page).toHaveURL(/\/docs\/introduction#/);
 
-  await navButton(page, "Home").click();
-  await expect(page).toHaveURL(/\/$/);
-  await waitForNavIdle(page);
-  expect(await shellHeading(page)).not.toBe("Introduction");
+    await navButton(page, "Home").click();
+    await expect(page).toHaveURL(/\/$/);
+    await waitForNavIdle(page);
+    expect(await shellHeading(page)).not.toBe("Introduction");
 
-  await page.goBack();
-  await expect(page).toHaveURL(/\/docs\/introduction#/);
-  await waitForNavIdle(page);
-  await expect.poll(() => shellHeading(page)).toBe("Introduction");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/docs\/introduction#/);
+    await waitForNavIdle(page);
+    await expect.poll(() => shellHeading(page)).toBe("Introduction");
 
-  // And Back again stays on the same page: the anchor was a place inside it.
-  await page.goBack();
-  await expect(page).toHaveURL(/\/docs\/introduction$/);
-  await waitForNavIdle(page);
-  await expect.poll(() => shellHeading(page)).toBe("Introduction");
-});
+    // And Back again stays on the same page: the anchor was a place inside it.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/docs\/introduction$/);
+    await waitForNavIdle(page);
+    await expect.poll(() => shellHeading(page)).toBe("Introduction");
+  }
+);

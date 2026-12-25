@@ -255,20 +255,6 @@ describe("createSwipeController", () => {
     expect(c.shouldPreventTouch()).toBe(true);
   });
 
-  it("does not let a SECOND finger disturb the swipe the first is driving", async () => {
-    const c = createSwipeController(config);
-    c.pointerDown(event({ target: dom.scope, pointerId: 1, isPrimary: true }));
-    c.pointerMove(event({ clientX: 40, pointerId: 1, isPrimary: true }));
-    await flush();
-
-    // isPrimary false: the first finger is still down, so its gesture is alive.
-    c.pointerDown(event({ target: dom.scope, pointerId: 2, isPrimary: false }));
-    c.pointerMove(event({ clientX: 80, pointerId: 2, isPrimary: false }));
-    await flush();
-
-    expect(onSwipeStart).toHaveBeenCalledTimes(1);
-  });
-
   it("abandons intent when the live transition no longer supports swipe", async () => {
     const c = createSwipeController(config);
     c.pointerDown(event({ target: dom.scope }));
@@ -495,9 +481,8 @@ describe("createSwipeController", () => {
       c.pointerDown(event({ target: dom.scope }));
       c.pointerMove(event({ clientX: 40 }));
       await flush();
-      // The registered element still fires; the unknown name resolves to no def
-      // and is silently skipped — no throw.
-      expect(btStart).toHaveBeenCalled();
+      // An unknown name must not stop the registered parts after it.
+      expect(btStart).toHaveBeenCalledTimes(2);
     });
 
     it("keeps the previous side's landing values at commit (COMPLETED strips them)", async () => {

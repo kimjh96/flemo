@@ -32,6 +32,8 @@ describe("computeFrameStats", () => {
   it("handles the empty case", () => {
     const stats = computeFrameStats([], []);
     expect(stats.count).toBe(0);
+    expect(stats.medianGapMs).toBe(0);
+    expect(stats.maxGapMs).toBe(0);
     expect(stats.longGaps).toEqual([]);
     expect(stats.held.count).toBe(0);
     expect(stats.released.count).toBe(0);

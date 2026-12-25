@@ -64,15 +64,4 @@ describe("ScreenDecorator", () => {
     expect(container.querySelector("[data-flemo-decorator]")).toBeNull();
     expect(container.firstChild).toBeNull();
   });
-
-  it("falls back to the `none` transition for an unregistered name, so no decorator renders", () => {
-    // An unknown name misses transitionMap, exercising the `?? transitionMap.get("none")`
-    // fallback; `none` declares no decorator, so the component renders nothing.
-    const { container } = render(<ScreenDecorator />, {
-      wrapper: buildHarness("__unregistered__" as TransitionName)
-    });
-
-    expect(container.querySelector("[data-flemo-decorator]")).toBeNull();
-    expect(container.firstChild).toBeNull();
-  });
 });

@@ -123,8 +123,13 @@ describe("a gesture and the browser's own drag", () => {
     return controller;
   };
 
-  it("leaves selection alone until a gesture actually holds the pointer", () => {
-    createSwipeController(config);
+  it("leaves selection alone until a gesture actually holds the pointer", async () => {
+    const controller = createSwipeController(config);
+    live.push(controller);
+    controller.pointerDown(event({ target: dom.scope }));
+    // Inside the touch slop: a press that may still become a text selection.
+    controller.pointerMove(event({ clientX: 5 }));
+    await flush();
 
     expect(nativeSelectionStarts()).toBe(true);
     expect(nativeImageDragStarts()).toBe(true);

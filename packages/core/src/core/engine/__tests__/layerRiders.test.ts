@@ -75,13 +75,11 @@ describe("collectLayerRiders", () => {
     ]);
   });
 
-  it("collects nothing when the container holds no scope", () => {
-    expect(collectLayerRiders(container([el({ [BAR_ATTR]: "nav" })]))).toEqual([]);
-  });
-
   it("collects nothing when the scope carries no id to be named by", () => {
     // A scope rendered by an older binding: the attribute is present with an
-    // empty value, the way it was before slots needed to name their owner.
+    // empty value, the way it was before slots needed to name their owner. A
+    // slot with an empty owner is someone else's, not a match.
+    container([el({ [LAYER_SLOT_ATTR]: "", [LAYER_OWNER_ATTR]: "" })]);
     expect(collectLayerRiders(container([el({ [SCREEN_ATTR]: "" })]))).toEqual([]);
   });
 

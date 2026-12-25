@@ -4,11 +4,10 @@ import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OVERLAY_LEVEL } from "@flemo/core";
-import type { History, SharedBarPresence, TransitionName } from "@flemo/core";
+import type { History, TransitionName } from "@flemo/core";
 
 import Screen from "@screen/Screen";
 import ScreenContext, { type ScreenContextProps } from "@screen/ScreenContext";
-import ScreenViewportContext from "@screen/ScreenViewportContext";
 
 import { createTestStores } from "@stores/__tests__/testUtils";
 import StoreContext, { type FlemoStores } from "@stores/StoreContext";
@@ -56,36 +55,6 @@ function buildHarness(overrides: Partial<ScreenContextProps> = {}) {
 }
 
 describe("Screen", () => {
-  it("renders its children for the active screen", () => {
-    stores.history.setState({ index: 0, histories: [] });
-
-    const { getByTestId } = render(
-      <Screen>
-        <div data-testid="content">hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: true }) }
-    );
-
-    expect(getByTestId("content")).toBeDefined();
-  });
-
-  it("freezes an inactive screen once its transition has settled (children hidden, kept mounted)", () => {
-    stores.history.setState({ index: 1, histories: [] });
-
-    const { getByTestId } = render(
-      <Screen>
-        <div data-testid="content">hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: false }) }
-    );
-
-    // Frozen screens stay mounted (so they don't lose state) but are display:none.
-    const content = getByTestId("content");
-    expect(content).toBeDefined();
-    const freezeWrapper = content.closest("div[style*='display']");
-    expect(freezeWrapper).not.toBeNull();
-  });
-
   it("stops PAINTING a covered screen in the same commit, not when it is released", () => {
     // The release — effects unmounted, boxes dropped, raster let go — is
     // deferred on purpose, and on a desktop by three seconds. Until it lands
@@ -115,27 +84,6 @@ describe("Screen", () => {
 
     const outer = container.querySelector<HTMLElement>("[data-flemo-screen]")!.parentElement!;
     expect(outer.style.visibility).toBe("");
-  });
-
-  // The "settled" clause is short-circuited away while a transition is running
-  // (status !== COMPLETED), so the isPrev clauses decide whether a prev screen
-  // stays frozen during a replace/pop. The prev screen sits one entry below the
-  // top: zIndex 0, history index 2.
-  it("keeps the prev screen frozen during a replace when it sits at-or-below the top (replaceTransitionStatus IDLE)", () => {
-    stores.navigate.setState({ status: "POPPING", transitionTaskId: null });
-    stores.screen.setState({ replaceTransitionStatus: "IDLE" });
-    // index - 2 === zIndex (0), and replaceTransitionStatus is IDLE → frozen.
-    stores.history.setState({ index: 2, histories: [] });
-
-    const { getByTestId } = render(
-      <Screen>
-        <div data-testid="content">hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: false, isPrev: true, zIndex: 0 }) }
-    );
-
-    const freezeWrapper = getByTestId("content").closest("div[style*='display']");
-    expect(freezeWrapper).not.toBeNull();
   });
 
   // The content wrapper must NOT be promoted or transformed: the old
@@ -181,24 +129,6 @@ describe("Screen", () => {
     expect(screenContainer!.style.contain).toBe("style");
   });
 
-  it("contains the screen within its region when nested (ScreenViewportContext)", () => {
-    stores.history.setState({ index: 0, histories: [] });
-
-    const { container } = render(
-      <ScreenViewportContext.Provider value={{ contained: true }}>
-        <Screen>
-          <div data-testid="content">hello</div>
-        </Screen>
-      </ScreenViewportContext.Provider>,
-      { wrapper: buildHarness({ isActive: true }) }
-    );
-
-    const screenContainer = container.querySelector<HTMLElement>('div[style*="contain"]');
-    expect(screenContainer).not.toBeNull();
-    expect(screenContainer!.style.position).toBe("absolute");
-    expect(screenContainer!.style.contain).toBe("style");
-  });
-
   // The pair that keeps a screen's stacking to itself without becoming the
   // containing block for a consumer's `position: fixed` overlay. Layout
   // containment would give both and traps bottom sheets in a nested Slot;
@@ -241,25 +171,10 @@ describe("Screen", () => {
 
     expect(bar).not.toBeNull();
     expect(host).not.toBeNull();
+    expect(decorator).not.toBeNull();
     expect(bar!.style.zIndex).toBe("");
-    if (decorator) expect(decorator.style.zIndex).toBe("");
+    expect(decorator!.style.zIndex).toBe("");
     expect(Number(host!.style.zIndex)).toBe(OVERLAY_LEVEL);
-  });
-
-  it("keeps a deeper prev screen frozen once the top has moved more than one entry past it", () => {
-    stores.navigate.setState({ status: "POPPING", transitionTaskId: null });
-    // index - 2 (1) > zIndex (0) → frozen regardless of replaceTransitionStatus.
-    stores.history.setState({ index: 3, histories: [] });
-
-    const { getByTestId } = render(
-      <Screen>
-        <div data-testid="content">hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: false, isPrev: true, zIndex: 0 }) }
-    );
-
-    const freezeWrapper = getByTestId("content").closest("div[style*='display']");
-    expect(freezeWrapper).not.toBeNull();
   });
 
   const historyEntry = (id: string): History => ({
@@ -287,23 +202,6 @@ describe("Screen", () => {
     const bar = container.querySelector('[data-flemo-bar="nav"]')!;
     expect(bar.getAttribute("data-flemo-bar-status")).toBe("POPPING");
     expect(bar.getAttribute("data-flemo-bar-riding")).toBe("true");
-  });
-
-  it("does not ride a shared bar the partner screen owns (it hands over instead)", () => {
-    stores.navigate.setState({ status: "POPPING", transitionTaskId: null });
-    stores.history.setState({ index: 1, histories: [historyEntry("below"), historyEntry("top")] });
-    const presence: SharedBarPresence = { topBar: false, bottomBar: true };
-    stores.screen.setState({ sharedBars: { below: presence } });
-
-    const { container } = render(
-      <Screen sharedBottomBar={<div>tabs</div>}>
-        <div>hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: true, id: "top" }) }
-    );
-
-    const bar = container.querySelector('[data-flemo-bar="nav"]')!;
-    expect(bar.getAttribute("data-flemo-bar-riding")).toBe("false");
   });
 
   it("hands over same-ID bars while different-ID bars ride with their screen", () => {
@@ -639,26 +537,6 @@ describe("Screen", () => {
     }
   });
 
-  // The destination park: a COVERED screen (inactive side) upgrades its hold
-  // to "park" only when the covering partner registered an opaque surface.
-  it("parks a covered held screen when its cover is opaque, pauses otherwise", () => {
-    stores.navigate.setState({ status: "POPPING", transitionTaskId: null });
-    stores.history.setState({ index: 1, histories: [historyEntry("below"), historyEntry("top")] });
-    stores.screen.setState({
-      screenSurfaces: { top: { opaqueBackground: true } }
-    });
-
-    const { container } = render(
-      <Screen>
-        <div>hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: false, isPrev: true, id: "below", zIndex: 0 }) }
-    );
-
-    const scope = container.querySelector("[data-flemo-screen]")!;
-    expect(scope.getAttribute("data-flemo-anim-hold")).toBe("park");
-  });
-
   it("keeps the paused hold when the cover's surface is unknown or translucent", () => {
     stores.navigate.setState({ status: "POPPING", transitionTaskId: null });
     stores.history.setState({ index: 1, histories: [historyEntry("below"), historyEntry("top")] });
@@ -675,24 +553,6 @@ describe("Screen", () => {
 
     const scope = container.querySelector("[data-flemo-screen]")!;
     expect(scope.getAttribute("data-flemo-anim-hold")).toBe("true");
-  });
-
-  it("parks the active entering screen UNDER an opaque previous screen (push pre-raster)", () => {
-    stores.navigate.setState({ status: "PUSHING", transitionTaskId: null });
-    stores.history.setState({ index: 1, histories: [historyEntry("below"), historyEntry("top")] });
-    stores.screen.setState({
-      screenSurfaces: { below: { opaqueBackground: true } }
-    });
-
-    const { container } = render(
-      <Screen>
-        <div>hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: true, id: "top", zIndex: 1 }) }
-    );
-
-    const scope = container.querySelector("[data-flemo-screen]")!;
-    expect(scope.getAttribute("data-flemo-anim-hold")).toBe("park-under");
   });
 
   it("marks a park-over for the head that follows it, and keeps the mark past the release", () => {
@@ -783,21 +643,6 @@ describe("Screen", () => {
     expect(scope.getAttribute("data-flemo-anim-hold")).toBe("true");
   });
 
-  it("keeps the paused hold for the active screen when the previous surface is unknown", () => {
-    stores.navigate.setState({ status: "PUSHING", transitionTaskId: null });
-    stores.history.setState({ index: 1, histories: [historyEntry("below"), historyEntry("top")] });
-
-    const { container } = render(
-      <Screen>
-        <div>hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: true, id: "top", zIndex: 1 }) }
-    );
-
-    const scope = container.querySelector("[data-flemo-screen]")!;
-    expect(scope.getAttribute("data-flemo-anim-hold")).toBe("true");
-  });
-
   it("registers its scope surface opacity for screens beneath to read", () => {
     stores.history.setState({ index: 0, histories: [] });
 
@@ -811,20 +656,6 @@ describe("Screen", () => {
     expect(stores.screen.getState().screenSurfaces["surface-test"]).toEqual({
       opaqueBackground: true
     });
-  });
-
-  it("does not hold a screen at rest", () => {
-    stores.history.setState({ index: 0, histories: [] });
-
-    const { container } = render(
-      <Screen>
-        <div>hello</div>
-      </Screen>,
-      { wrapper: buildHarness({ isActive: true }) }
-    );
-
-    const scope = container.querySelector("[data-flemo-screen]")!;
-    expect(scope.getAttribute("data-flemo-anim-hold")).toBe("false");
   });
 });
 

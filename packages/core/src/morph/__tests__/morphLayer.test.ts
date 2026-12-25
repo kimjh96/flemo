@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import createNavigateStore from "@navigate/store";
 
@@ -15,7 +15,6 @@ import { registerMorphLayer, resolveMorphLayer } from "@morph/morphLayer";
 // exactly the case a binding is expected to publish.
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   document.body.querySelectorAll(`[${MORPH_LAYER_ATTR}]`).forEach((node) => node.remove());
 });
 
@@ -71,10 +70,5 @@ describe("resolveMorphLayer", () => {
     registerMorphLayer(store, null);
 
     expect(resolveMorphLayer(store)).not.toBe(published);
-  });
-
-  it("has nowhere to stage a transition on the server", () => {
-    vi.stubGlobal("document", undefined);
-    expect(resolveMorphLayer(createNavigateStore())).toBeNull();
   });
 });

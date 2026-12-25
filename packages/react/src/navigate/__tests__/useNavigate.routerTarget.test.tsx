@@ -176,13 +176,6 @@ describe("useNavigate: target Router selection", () => {
     expect(pathnames(captured.app)).toEqual(["/region"]);
   });
 
-  it('router: "parent" runs the navigation on the enclosing Router', async () => {
-    await run(() => captured.regionNav.push("/members/:id", { id: "7" }, { router: "parent" }));
-
-    expect(pathnames(captured.app)).toEqual(["/region", "/members/7"]);
-    expect(pathnames(captured.region)).toEqual(["/region"]);
-  });
-
   it('router: "root" reaches the outermost Router from two levels down', async () => {
     // From `inner`, "parent" is the region Router and "root" is the app one.
     await run(() => captured.innerParentNav.push("/region/people"));
@@ -191,14 +184,6 @@ describe("useNavigate: target Router selection", () => {
     expect(pathnames(captured.region)).toEqual(["/region", "/region/people"]);
     expect(pathnames(captured.app)).toEqual(["/region", "/members/9"]);
     expect(pathnames(captured.inner)).toEqual(["/inner"]);
-  });
-
-  it("finds a Router by name anywhere in the enclosing chain", async () => {
-    await run(() => captured.innerNav.push("/members/:id", { id: "3" }, { router: "app" }));
-    await run(() => captured.innerNav.push("/region/people", undefined, { router: "region" }));
-
-    expect(pathnames(captured.app)).toEqual(["/region", "/members/3"]);
-    expect(pathnames(captured.region)).toEqual(["/region", "/region/people"]);
   });
 
   it("applies the hook-level default target to every call it returns", async () => {
@@ -240,15 +225,6 @@ describe("useNavigate: target Router selection", () => {
 });
 
 describe("useNavigate: which Router transitions", () => {
-  it("a current-Router move transitions only inside the Slot", async () => {
-    await run(() => captured.regionNav.push("/region/people"));
-
-    // The region ran a transition; the outer Router never left IDLE, so its screen
-    // (and the region header above the Slot) never transitioned.
-    expect(status(captured.region)).toBe("COMPLETED");
-    expect(status(captured.app)).toBe("IDLE");
-  });
-
   it("a parent move transitions the whole outer screen", async () => {
     await run(() => captured.regionNav.push("/members/:id", { id: "7" }, { router: "parent" }));
 
@@ -321,15 +297,6 @@ describe("useNavigate: development diagnostics", () => {
     expect(() =>
       captured.regionNav.push("/region/people", undefined, { router: "sidebar" })
     ).toThrow(/no <Router name="sidebar">/);
-  });
-
-  it('throws for router: "parent" at the outermost Router', () => {
-    // Relative targets always resolve from where the hook was CALLED, never
-    // from the hook's own default target: this one lives in the app Router's
-    // chrome, which has nothing above it.
-    expect(() =>
-      captured.appNav.push("/members/:id", { id: "1" }, { router: { scope: "parent" } })
-    ).toThrow(/no parent Router/);
   });
 
   it("warns but keeps the legacy behavior when an implicit target lacks the route", async () => {

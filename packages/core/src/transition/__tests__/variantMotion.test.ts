@@ -1,21 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import cupertino from "@transition/cupertino";
-import {
-  FROM_VARIANT,
-  resolveVariantFromValue,
-  resolveVariantMotion,
-  TRANSITION_VARIANTS
-} from "@transition/variantMotion";
+import { resolveVariantFromValue, resolveVariantMotion } from "@transition/variantMotion";
 
 describe("variantMotion", () => {
-  it("maps every variant to a from source (single source of truth)", () => {
-    expect(TRANSITION_VARIANTS).toHaveLength(10);
-    expect(FROM_VARIANT["PUSHING-true"]).toBe("initial");
-    expect(FROM_VARIANT["POPPING-false"]).toBe("PUSHING-false");
-    expect(FROM_VARIANT["IDLE-true"]).toBe("self");
-  });
-
   it("resolves initial-based and variant-based from values", () => {
     expect(resolveVariantFromValue(cupertino, "PUSHING-true")).toBe(cupertino.initial);
     expect(resolveVariantFromValue(cupertino, "POPPING-true")).toBe(

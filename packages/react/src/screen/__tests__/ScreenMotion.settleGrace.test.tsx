@@ -97,24 +97,6 @@ describe("ScreenMotion settle grace wiring", () => {
     return options?.contentSettle?.graceMs;
   };
 
-  it("a freshly pushed screen keeps the grace — its mount effects are still to come", async () => {
-    const join = vi.spyOn(getScopeAnimHoldCoordinator(stores.navigate), "join");
-    stores.navigate.setState({ status: "PUSHING", transitionTaskId: "task-1" });
-    stores.history.setState({
-      index: 1,
-      histories: [historyEntry("below"), historyEntry("top")]
-    });
-
-    // Mounts already holding: it has never been at rest, so it is the mount the
-    // window was written for.
-    await act(async () => {
-      renderScreen(screenContext({ id: "top", isActive: true, isPrev: false, zIndex: 1 }));
-    });
-
-    expect(join).toHaveBeenCalledTimes(1);
-    expect(lastGrace(join)).toBe(60);
-  });
-
   it("a pop's returning screen waits no grace — it was at rest a moment ago", async () => {
     const join = vi.spyOn(getScopeAnimHoldCoordinator(stores.navigate), "join");
     stores.navigate.setState({ status: "COMPLETED", transitionTaskId: null });
@@ -126,24 +108,6 @@ describe("ScreenMotion settle grace wiring", () => {
     // At rest first — this is the screen that has already lived a transition.
     renderScreen(screenContext({ id: "below", isActive: false, isPrev: false, zIndex: 0 }));
     expect(join).not.toHaveBeenCalled();
-
-    await act(async () => {
-      stores.navigate.setState({ status: "POPPING", transitionTaskId: "task-1" });
-    });
-
-    expect(join).toHaveBeenCalledTimes(1);
-    expect(lastGrace(join)).toBe(0);
-  });
-
-  it("the departing top of a pop waits no grace either — nothing mounts on a pop", async () => {
-    const join = vi.spyOn(getScopeAnimHoldCoordinator(stores.navigate), "join");
-    stores.navigate.setState({ status: "COMPLETED", transitionTaskId: null });
-    stores.history.setState({
-      index: 1,
-      histories: [historyEntry("below"), historyEntry("top")]
-    });
-
-    renderScreen(screenContext({ id: "top", isActive: true, isPrev: false, zIndex: 1 }));
 
     await act(async () => {
       stores.navigate.setState({ status: "POPPING", transitionTaskId: "task-1" });

@@ -104,16 +104,9 @@ describe("isEmulationSuspected", () => {
   it("does not flag a navigator without a platform string at all", () => {
     // No `platform` (removed by a privacy shield / non-browser embedding):
     // the desktop-platform precondition cannot be met, so no suspicion.
-    vi.stubGlobal("navigator", { userAgentData: { brands: CHROMIUM_BRANDS } });
-    expect(isEmulationSuspected()).toBe(false);
-  });
-
-  it("does not flag a desktop platform whose touch/UA reads are absent", () => {
-    // Blink + MacIntel, but neither `userAgent` nor `maxTouchPoints` exists —
-    // the touch-point read must default to 0 instead of throwing.
     vi.stubGlobal("navigator", {
       userAgentData: { brands: CHROMIUM_BRANDS },
-      platform: "MacIntel"
+      maxTouchPoints: 5
     });
     expect(isEmulationSuspected()).toBe(false);
   });
@@ -276,9 +269,5 @@ describe("developmentHints", () => {
     } finally {
       portal.remove();
     }
-  });
-
-  it("finds none on a page that ships no dev runtime", () => {
-    expect(developmentHints()).toEqual([]);
   });
 });

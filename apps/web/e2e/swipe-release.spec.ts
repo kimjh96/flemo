@@ -1,6 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import {
+  LIST_DIM,
+  openBench,
+  PUSHED_SCREEN,
+  pushDetail,
+  type ScreenBox,
+  waitForDetailGone,
+  waitForPoseAtRest
+} from "./helpers/playground";
 
 // WHERE THE SCREEN IS, NOT WHERE THE FINGER WENT.
 //
@@ -26,89 +34,45 @@ import { waitForNavIdle } from "./helpers/flemo";
 // elements' computed styles at one instant of a real gesture, so the net is
 // here, driving a real pointer against the real compiled CSS.
 
-const STAGE = "a, button, [role=tab]";
-
-/** Open the cupertino bench and push its detail screen. */
-const enterCupertinoDetail = async (page: import("@playwright/test").Page) => {
-  await page.goto("/en/playground");
-  await waitForNavIdle(page);
-  await page.evaluate((selector) => {
-    const control = [...document.querySelectorAll(selector)].find(
-      (element) => (element.textContent ?? "").trim() === "cupertino"
-    );
-    (control as HTMLElement | undefined)?.click();
-  }, STAGE);
-  await page.waitForTimeout(500);
-  await page.evaluate((selector) => {
-    const card = [...document.querySelectorAll(selector)].find((element) =>
-      /Aria Wave/.test(element.textContent ?? "")
-    );
-    (card as HTMLElement | undefined)?.click();
-  }, STAGE);
-  await waitForNavIdle(page);
-
-  // The bench is a stage inside a page, not the viewport: the gesture has to
-  // land inside the screen it is dragging.
-  return page.evaluate(() => {
-    const screens = [...document.querySelectorAll("[data-flemo-screen][data-flemo-router]")];
-    const active = screens.find(
-      (element) =>
-        element.getAttribute("data-flemo-active") === "true" &&
-        element.getAttribute("data-flemo-screen") !== "root"
-    );
-    if (!active) return null;
-    const rect = active.getBoundingClientRect();
-    return {
-      x: rect.x,
-      y: rect.y,
-      width: rect.width,
-      height: rect.height,
-      id: active.getAttribute("data-flemo-screen") ?? ""
-    };
-  });
-};
-
 /** Sample the dragged screen and the dim it is revealing, once per frame. */
-const startSampling = (page: import("@playwright/test").Page, id: string) =>
-  page.evaluate((screenId) => {
-    const store = window as unknown as { __flemoSwipeSamples?: unknown[] };
-    store.__flemoSwipeSamples = [];
-    const samples = store.__flemoSwipeSamples as {
-      x: number | null;
-      dim: number | null;
-      transition: string;
-    }[];
-    const tick = () => {
-      const screen = document.querySelector<HTMLElement>(`[data-flemo-screen="${screenId}"]`);
-      // The dim being revealed belongs to the covered screen of the same
-      // Router, which on this bench is its initial "root" screen.
-      const dim = [...document.querySelectorAll<HTMLElement>("[data-flemo-decorator]")].find(
-        (element) => element.getAttribute("data-flemo-decorator-owner") === "root"
-      );
-      samples.push({
-        x: screen ? new DOMMatrixReadOnly(getComputedStyle(screen).transform).m41 : null,
-        dim: dim ? Number(getComputedStyle(dim).opacity) : null,
-        transition: screen?.style.transition ?? ""
-      });
-      (window as unknown as { __flemoSwipeRaf?: number }).__flemoSwipeRaf =
-        requestAnimationFrame(tick);
-    };
-    tick();
-  }, id);
+const startSampling = (page: Page, id: string) =>
+  page.evaluate(
+    ({ screenId, dimSelector }) => {
+      const store = window as unknown as { __flemoSwipeSamples?: unknown[] };
+      store.__flemoSwipeSamples = [];
+      const samples = store.__flemoSwipeSamples as {
+        x: number | null;
+        dim: number | null;
+      }[];
+      const tick = () => {
+        const screen = document.querySelector<HTMLElement>(`[data-flemo-screen="${screenId}"]`);
+        // The dim being revealed belongs to the covered screen of the same
+        // Router, which on this bench is its initial "root" screen.
+        const dim = document.querySelector<HTMLElement>(dimSelector);
+        samples.push({
+          x: screen ? new DOMMatrixReadOnly(getComputedStyle(screen).transform).m41 : null,
+          dim: dim ? Number(getComputedStyle(dim).opacity) : null
+        });
+        (window as unknown as { __flemoSwipeRaf?: number }).__flemoSwipeRaf =
+          requestAnimationFrame(tick);
+      };
+      tick();
+    },
+    { screenId: id, dimSelector: LIST_DIM }
+  );
 
-const readSamples = (page: import("@playwright/test").Page) =>
+const readSamples = (page: Page) =>
   page.evaluate(() => {
     const raf = (window as unknown as { __flemoSwipeRaf?: number }).__flemoSwipeRaf;
     if (raf !== undefined) cancelAnimationFrame(raf);
     const samples = (window as unknown as { __flemoSwipeSamples: unknown[] })
-      .__flemoSwipeSamples as { x: number | null; dim: number | null; transition: string }[];
+      .__flemoSwipeSamples as { x: number | null; dim: number | null }[];
     // Only frames where the screen was actually THERE on both samples: an
     // unmount reads as a jump to zero and is not motion. This measurement
     // artifact reported a 320px teleport on a perfectly smooth landing.
     const live = samples.filter((sample) => sample.x !== null) as {
       x: number;
       dim: number | null;
-      transition: string;
     }[];
     let peakStep = 0;
     let movingFrames = 0;
@@ -117,40 +81,39 @@ const readSamples = (page: import("@playwright/test").Page) =>
       if (step > peakStep) peakStep = step;
       if (step > 0.5) movingFrames += 1;
     }
-    const seconds = [
-      ...new Set(
-        samples
-          .map((sample) => /([\d.]+)s/.exec(sample.transition)?.[1])
-          .filter((value): value is string => value !== undefined)
-      )
-    ].map(Number);
     const travelled = live.length > 0 ? Math.abs(live[live.length - 1].x - live[0].x) : 0;
-    return { peakStep, movingFrames, seconds, travelled, frames: live.length };
+    return { peakStep, movingFrames, travelled };
   });
+
+// One event a frame, which is how a finger's moves arrive.
+const FRAME_MS = 16;
+
+const dragTo = async (page: Page, box: ScreenBox, dx: number) => {
+  await page.mouse.move(Math.max(1, box.x + dx), box.y + box.height / 2);
+  await page.waitForTimeout(FRAME_MS);
+};
+
+/**
+ * Start well inside the screen, carry it out, and bring the finger back past
+ * where the drag began.
+ *
+ * Every handler clamps at rest, so the screen is home, and everything the
+ * gesture drives has to agree with it.
+ */
+const dragOutAndBack = async (page: Page, box: ScreenBox) => {
+  await dragTo(page, box, box.width * 0.78);
+  await page.mouse.down();
+  for (let dx = box.width * 0.8; dx <= box.width * 0.94; dx += 10) await dragTo(page, box, dx);
+  for (let dx = box.width * 0.94; dx >= 10; dx -= 20) await dragTo(page, box, dx);
+};
 
 test.describe("a swipe release continues the gesture", () => {
   test("the dim reads the screen, not the finger, when the drag comes back", async ({ page }) => {
-    const stage = await enterCupertinoDetail(page);
-    test.skip(stage === null, "no pushed screen on this bench");
-    const box = stage!;
+    await openBench(page, "cupertino");
+    const box = await pushDetail(page);
     await startSampling(page, box.id);
 
-    const y = box.y + box.height / 2;
-    const at = (dx: number) => page.mouse.move(Math.max(1, box.x + dx), y);
-
-    // Start well inside the screen, carry it out, and bring the finger back
-    // past where the drag began. Every handler clamps at rest, so the screen
-    // is home — and everything the gesture drives has to agree with it.
-    await at(box.width * 0.78);
-    await page.mouse.down();
-    for (let dx = box.width * 0.8; dx <= box.width * 0.94; dx += 10) {
-      await at(dx);
-      await page.waitForTimeout(16);
-    }
-    for (let dx = box.width * 0.94; dx >= 10; dx -= 20) {
-      await at(dx);
-      await page.waitForTimeout(16);
-    }
+    await dragOutAndBack(page, box);
 
     const atRest = await page.evaluate(() => {
       const samples = (
@@ -163,36 +126,19 @@ test.describe("a swipe release continues the gesture", () => {
     // ...so the dim over the screen underneath is still full. Before the fix
     // it read 0.28: the gesture had told it 72% of the pop was done.
     expect(atRest.dim ?? 0).toBeGreaterThan(0.9);
-
-    await page.mouse.up();
-    await page.waitForTimeout(1200);
   });
 
   test("a release from rest crosses the whole screen as motion", async ({ page }) => {
-    const stage = await enterCupertinoDetail(page);
-    test.skip(stage === null, "no pushed screen on this bench");
-    const box = stage!;
+    await openBench(page, "cupertino");
+    const box = await pushDetail(page);
     await startSampling(page, box.id);
 
-    const y = box.y + box.height / 2;
-    const at = (dx: number) => page.mouse.move(Math.max(1, box.x + dx), y);
-
-    await at(box.width * 0.78);
-    await page.mouse.down();
-    for (let dx = box.width * 0.8; dx <= box.width * 0.94; dx += 10) {
-      await at(dx);
-      await page.waitForTimeout(16);
-    }
-    for (let dx = box.width * 0.94; dx >= 10; dx -= 20) {
-      await at(dx);
-      await page.waitForTimeout(16);
-    }
+    await dragOutAndBack(page, box);
     // A forward flick as it lets go, which is what commits the pop from here.
-    await at(30);
-    await page.waitForTimeout(16);
-    await at(60);
+    await dragTo(page, box, 30);
+    await page.mouse.move(box.x + 60, box.y + box.height / 2);
     await page.mouse.up();
-    await page.waitForTimeout(1400);
+    await waitForDetailGone(page, box);
 
     const result = await readSamples(page);
     // The screen starts the landing at rest and finishes it off screen, and
@@ -210,9 +156,8 @@ test.describe("a swipe release continues the gesture", () => {
   });
 
   test("a fast flick lands as motion rather than as a cut", async ({ page }) => {
-    const stage = await enterCupertinoDetail(page);
-    test.skip(stage === null, "no pushed screen on this bench");
-    const box = stage!;
+    await openBench(page, "cupertino");
+    const box = await pushDetail(page);
     await startSampling(page, box.id);
 
     const y = box.y + box.height / 2;
@@ -223,7 +168,7 @@ test.describe("a swipe release continues the gesture", () => {
     await page.mouse.move(box.x + box.width * 0.2, y);
     await page.mouse.move(box.x + box.width * 0.4, y);
     await page.mouse.up();
-    await page.waitForTimeout(1400);
+    await waitForDetailGone(page, box);
 
     const result = await readSamples(page);
     expect(result.movingFrames).toBeGreaterThan(4);
@@ -259,12 +204,9 @@ test.describe("a swipe release continues the gesture", () => {
   // in a context with no touch points at all: the events went nowhere, the
   // screen never moved, and "at rest with a full dim" was true for the wrong
   // reason. A probe that cannot fail is worse than no probe.
-  test("the dim reads the screen under a real finger too", async ({ page, browserName }, info) => {
-    test.skip(browserName !== "chromium", "touch dispatch goes through CDP");
-    test.skip(info.project.use.hasTouch !== true, "needs a context with touch points");
-    const stage = await enterCupertinoDetail(page);
-    test.skip(stage === null, "no pushed screen on this bench");
-    const box = stage!;
+  test("the dim reads the screen under a real finger too", { tag: "@phone" }, async ({ page }) => {
+    await openBench(page, "cupertino");
+    const box = await pushDetail(page);
     await startSampling(page, box.id);
 
     const cdp = await page.context().newCDPSession(page);
@@ -286,7 +228,7 @@ test.describe("a swipe release continues the gesture", () => {
     await finger("touchStart", box.width * 0.2);
     for (let dx = box.width * 0.25; dx <= box.width * 0.7; dx += 12) {
       await finger("touchMove", dx);
-      await page.waitForTimeout(16);
+      await page.waitForTimeout(FRAME_MS);
     }
 
     // The finger is carrying the screen: without this the rest of the case can
@@ -295,7 +237,7 @@ test.describe("a swipe release continues the gesture", () => {
 
     for (let dx = box.width * 0.7; dx >= 10; dx -= 20) {
       await finger("touchMove", dx);
-      await page.waitForTimeout(16);
+      await page.waitForTimeout(FRAME_MS);
     }
 
     const atRest = await page.evaluate(() => {
@@ -311,7 +253,7 @@ test.describe("a swipe release continues the gesture", () => {
     expect(atRest.dim ?? 0).toBeGreaterThan(0.9);
 
     await finger("touchEnd", 10);
-    await page.waitForTimeout(1200);
+    await waitForPoseAtRest(page.locator(PUSHED_SCREEN));
 
     const result = await readSamples(page);
     expect(result.movingFrames).toBeGreaterThan(3);

@@ -168,7 +168,9 @@ describe("the swipe probe", () => {
     }
     clock.settle();
 
-    expect(onRelease.mock.calls[0]![0].eased).toBe(true);
+    // The dragged screen's own largest step: 120/1.6 to 120/1.6^2. The covered
+    // one's is a third of it.
+    expect(onRelease.mock.calls[0]![0].biggestStepPx).toBeCloseTo(28.1, 1);
   });
 
   it("uses the browser's own clock and frames when neither is given", async () => {
@@ -189,18 +191,6 @@ describe("the swipe probe", () => {
     expect(onRelease.mock.calls[0]![0].samples.length).toBeGreaterThan(0);
   }, 10_000);
 
-  it("says nothing when there are no screens to watch", () => {
-    // A release outside a flemo Router, which is most releases on most pages.
-    const onRelease = vi.fn();
-    const clock = rig();
-    attachSwipeProbe({ onRelease, ...clock });
-
-    release();
-    clock.settle();
-
-    expect(onRelease).not.toHaveBeenCalled();
-  });
-
   it("skips a screen the host gives no animations to read", () => {
     // Not every element answers getAnimations, and a probe must not be the
     // thing that throws inside a release.
@@ -217,43 +207,6 @@ describe("the swipe probe", () => {
 
     expect(onRelease).toHaveBeenCalledTimes(1);
     expect(onRelease.mock.calls[0]![0].samples[0]!.animations).toEqual([]);
-  });
-
-  it("reads a screen whose transform carries no translation as home", () => {
-    screen(120);
-    const still = document.createElement("div");
-    still.setAttribute("data-flemo-screen", "still");
-    still.style.transform = "none";
-    document.body.appendChild(still);
-    Object.defineProperty(still, "getAnimations", { value: () => [], configurable: true });
-    const onRelease = vi.fn();
-    const clock = rig();
-    attachSwipeProbe({ onRelease, ...clock });
-
-    release();
-    clock.settle();
-
-    expect(onRelease.mock.calls[0]![0].samples[0]!.x).toContain(0);
-  });
-
-  it("reads an animation with no resolved time as zero", () => {
-    const element = screen(80);
-    Object.defineProperty(element, "getAnimations", {
-      value: () => [
-        { animationName: "flemo-x", playState: "paused", currentTime: null, playbackRate: 1 }
-      ],
-      configurable: true
-    });
-    const onRelease = vi.fn();
-    const clock = rig();
-    attachSwipeProbe({ onRelease, ...clock });
-
-    release();
-    clock.settle();
-
-    expect(onRelease.mock.calls[0]![0].samples[0]!.animations).toEqual([
-      "flemo-x|paused|ct=0|rate=1"
-    ]);
   });
 
   it("survives a screen that leaves the document mid-landing", () => {

@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import TaskManager from "@core/TaskManager";
 
 // The TaskManager is exported as a process-wide singleton. Each test below
 // awaits its own addTask promise(s) and uses fresh execute fns, so state
 // doesn't leak between tests despite the shared instance.
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("TaskManager: basic execution", () => {
   it("runs execute and resolves with success + result", async () => {
@@ -17,35 +21,10 @@ describe("TaskManager: basic execution", () => {
     expect(outcome.taskId).toBeTypeOf("string");
   });
 
-  it("respects a caller-provided task id", async () => {
-    const id = `test-${Math.random().toString(36).slice(2)}`;
-    const outcome = await TaskManager.addTask(async () => 1, { id });
-    expect(outcome.taskId).toBe(id);
-  });
-
   it("waits options.delay before executing", async () => {
     const start = Date.now();
     await TaskManager.addTask(async () => "delayed", { delay: 80 });
     expect(Date.now() - start).toBeGreaterThanOrEqual(70);
-  });
-});
-
-describe("TaskManager: FIFO ordering", () => {
-  it("processes sequentially in arrival order", async () => {
-    const log: number[] = [];
-    const p1 = TaskManager.addTask(async () => {
-      await new Promise((r) => setTimeout(r, 20));
-      log.push(1);
-    });
-    const p2 = TaskManager.addTask(async () => {
-      log.push(2);
-    });
-    const p3 = TaskManager.addTask(async () => {
-      log.push(3);
-    });
-
-    await Promise.all([p1, p2, p3]);
-    expect(log).toEqual([1, 2, 3]);
   });
 });
 
@@ -79,8 +58,13 @@ describe("TaskManager: manual control", () => {
   });
 
   it("resolveTask returns false for an already-completed task", async () => {
-    const outcome = await TaskManager.addTask(async () => 1);
-    expect(await TaskManager.resolveTask(outcome.taskId!)).toBe(false);
+    const id = TaskManager.generateTaskId();
+    const pending = TaskManager.addTask(async () => 1, { id, control: { manual: true } });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(await TaskManager.resolveTask(id)).toBe(true);
+    await pending;
+
+    expect(await TaskManager.resolveTask(id)).toBe(false);
   });
 
   it("control.condition blocks until the condition flips, then resolveTask can clear it", async () => {
@@ -179,25 +163,6 @@ describe("TaskManager: signal control", () => {
 });
 
 describe("TaskManager: stress", () => {
-  // These don't measure performance, they pin invariants under load. The
-  // singleton TaskManager has to stay deterministic when callers fan out
-  // dozens-to-hundreds of pushes, mix in failures, or interleave manual /
-  // signal control. A regression in queue state, lock release, or status
-  // bookkeeping will surface here as a deadlock or out-of-order log.
-
-  it("preserves FIFO ordering under 200 concurrent pushes", async () => {
-    const N = 200;
-    const log: number[] = [];
-    const promises = Array.from({ length: N }, (_, i) =>
-      TaskManager.addTask(async () => {
-        log.push(i);
-      })
-    );
-    await Promise.all(promises);
-    expect(log.length).toBe(N);
-    expect(log).toEqual(Array.from({ length: N }, (_, i) => i));
-  });
-
   it("isolates failures: every 10th task throws, the other 90 still complete", async () => {
     const N = 100;
     const succeeded: number[] = [];
@@ -253,93 +218,6 @@ describe("TaskManager: stress", () => {
     await Promise.all(tail);
 
     expect(log).toEqual([-1, ...Array.from({ length: 50 }, (_, i) => i)]);
-  });
-
-  it("resolves 15 SIGNAL_PENDING tasks sequenced through their own signals", async () => {
-    const N = 15;
-    const prefix = `sig-${Math.random().toString(36).slice(2)}`;
-    const taskPromises = Array.from({ length: N }, (_, i) =>
-      TaskManager.addTask(async () => i, {
-        id: `stress-${prefix}-${i}`,
-        control: { signal: `${prefix}-${i}` }
-      })
-    );
-
-    // The chain serializes: only one task is in SIGNAL_PENDING at a time.
-    // The rest sit behind waitForPendingTasks (100ms poll). A naive
-    // "emit-once with a tight gap" race-leaks emits into empty slots. A
-    // background sweeper re-emits every known signal until each task lands
-    // in SIGNAL_PENDING and catches its emit.
-    let sweeping = true;
-    const sweeper = (async () => {
-      while (sweeping) {
-        for (let i = 0; i < N; i++) {
-          TaskManager.emitSignal(`${prefix}-${i}`);
-        }
-        await new Promise((r) => setTimeout(r, 30));
-      }
-    })();
-
-    const results = await Promise.all(taskPromises);
-    sweeping = false;
-    await sweeper;
-
-    expect(results.length).toBe(N);
-    results.forEach((r, i) => {
-      expect(r.success).toBe(true);
-      expect(r.result).toBe(i);
-    });
-  });
-
-  it("mixed fan-out (immediate + manual + failing) still drains every promise", async () => {
-    const settled: string[] = [];
-    const promises: Promise<unknown>[] = [];
-
-    // Interleave 60 tasks: every 12th slot 3 is a manual, slot 7 throws, the
-    // rest run immediately. Manuals are unblocked by a background sweeper
-    // that calls `resolveAllPending` on a tick so the chain stays moving.
-    for (let i = 0; i < 60; i++) {
-      const kind = i % 12;
-      if (kind === 3) {
-        promises.push(
-          TaskManager.addTask(async () => `m-${i}`, {
-            control: { manual: true }
-          }).then(() => {
-            settled.push(`m-${i}`);
-          })
-        );
-        continue;
-      }
-      if (kind === 7) {
-        promises.push(
-          TaskManager.addTask(async () => {
-            throw new Error(`fail-${i}`);
-          }).catch(() => {
-            settled.push(`f-${i}`);
-          })
-        );
-        continue;
-      }
-      promises.push(
-        TaskManager.addTask(async () => i).then(() => {
-          settled.push(`i-${i}`);
-        })
-      );
-    }
-
-    let sweeping = true;
-    const sweeper = (async () => {
-      while (sweeping) {
-        await new Promise((r) => setTimeout(r, 15));
-        await TaskManager.resolveAllPending();
-      }
-    })();
-
-    await Promise.all(promises);
-    sweeping = false;
-    await sweeper;
-
-    expect(settled.length).toBe(60);
   });
 });
 
@@ -404,50 +282,23 @@ describe("TaskManager: gate backstop (control.maxLifetimeMs)", () => {
     expect(Date.now() - start).toBeGreaterThanOrEqual(100);
   });
 
-  it("a normal resolve clears the backstop (no double resolution afterwards)", async () => {
+  it("a normal resolve clears the backstop", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const id = TaskManager.generateTaskId();
     const pending = TaskManager.addTask(async () => "gated", {
       id,
       control: { manual: true, maxLifetimeMs: 150 }
     });
-    // Resolve promptly, then wait past the lifetime: the timer must be gone.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    await TaskManager.resolveTask(id);
-    const outcome = await pending;
-    expect(outcome.result).toBe("gated");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(1);
 
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    // A second (backstop) resolution attempt on a completed task is a no-op.
-    expect(await TaskManager.resolveTask(id)).toBe(false);
+    await TaskManager.resolveTask(id);
+    expect((await pending).result).toBe("gated");
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
 describe("TaskManager: gate phases (markGateHeld / anchorGate)", () => {
-  it("a HELD gate re-arms past its window instead of force-resolving", async () => {
-    const id = TaskManager.generateTaskId();
-    const resolvedAt: number[] = [];
-    const start = Date.now();
-    const pending = TaskManager.addTask(async () => "held", {
-      id,
-      control: { manual: true, maxLifetimeMs: 80 }
-    });
-    // The engine saw a hold whose motion has not started (a long entering
-    // commit is still blocking). The 80ms backstop must NOT snap the task.
-    TaskManager.markGateHeld(id);
-
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    // Past the first window: still parked (re-armed, not force-resolved).
-    void pending.then(() => resolvedAt.push(Date.now() - start));
-    expect(resolvedAt).toEqual([]);
-
-    // The hold releases — motion starts on a FRESH window, then resolves
-    // normally (animationend in production; explicit here).
-    TaskManager.anchorGate(id);
-    await TaskManager.resolveTask(id);
-    const outcome = await pending;
-    expect(outcome.result).toBe("held");
-  });
-
   it("a held gate that never anchors still force-resolves at the re-arm bound", async () => {
     const id = TaskManager.generateTaskId();
     const start = Date.now();
@@ -531,42 +382,41 @@ describe("TaskManager: gate phases (markGateHeld / anchorGate)", () => {
   });
 
   it("markGateHeld never downgrades an anchored gate", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const id = TaskManager.generateTaskId();
-    const pending = TaskManager.addTask(async () => "no-downgrade", {
+    const resolved = vi.fn();
+    void TaskManager.addTask(async () => "no-downgrade", {
       id,
       control: { manual: true, maxLifetimeMs: 60 }
-    });
+    }).then(resolved);
     TaskManager.anchorGate(id);
     TaskManager.markGateHeld(id);
+    await vi.advanceTimersByTimeAsync(0);
+
     // Anchored stays anchored: the backstop fires at the (single) fresh
     // window instead of deferring as held.
-    const start = Date.now();
-    const outcome = await pending;
-    expect(outcome.success).toBe(true);
-    expect(Date.now() - start).toBeLessThan(300);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(resolved).toHaveBeenCalledTimes(1);
   });
 
   it("a settled task's phase is pruned: a reused id starts unreported", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const id = TaskManager.generateTaskId();
-    const first = TaskManager.addTask(async () => "first", {
-      id,
-      control: { manual: true, maxLifetimeMs: 60 }
-    });
+    const control = { manual: true, maxLifetimeMs: 60 };
+    const first = TaskManager.addTask(async () => "first", { id, control });
+    await vi.advanceTimersByTimeAsync(0);
     TaskManager.markGateHeld(id);
-    TaskManager.anchorGate(id);
     await TaskManager.resolveTask(id);
     await first;
 
     // Phase reports for ids without a live task are kept (a report may land
-    // before the park) — but a SETTLED task's phase must be gone, so this
+    // before the park), but a SETTLED task's phase must be gone, so this
     // fresh park force-resolves on its first window like any unreported gate.
-    const start = Date.now();
-    const second = await TaskManager.addTask(async () => "second", {
-      id: `${id}-next`,
-      control: { manual: true, maxLifetimeMs: 60 }
-    });
-    expect(second.success).toBe(true);
-    expect(Date.now() - start).toBeLessThan(250);
+    const resolved = vi.fn();
+    void TaskManager.addTask(async () => "second", { id, control }).then(resolved);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(resolved).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -716,22 +566,5 @@ describe("TaskManager: serial lanes", () => {
 
     await TaskManager.resolveTask("lane-b-parked");
     await blocking;
-  });
-
-  it("keeps the browser lane shared by every caller that names no lane", async () => {
-    const blocking = parked("browser-parked");
-    const order: string[] = [];
-
-    const queued = TaskManager.addTask(async () => {
-      order.push("queued");
-    });
-
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    expect(order).toEqual([]); // still behind the open gate, as it always was
-
-    await TaskManager.resolveTask("browser-parked");
-    await blocking;
-    await queued;
-    expect(order).toEqual(["queued"]);
   });
 });

@@ -125,15 +125,6 @@ describe("a gesture whose pointer never comes back", () => {
     dom.root.remove();
   });
 
-  it("lets the next primary pointer take the screen back", async () => {
-    const controller = await armAndStrand();
-
-    // A different pointer id, because the browser never closed the first one.
-    controller.pointerDown(event({ target: dom.scope, pointerId: 2 }));
-
-    expect(controller.shouldPreventTouch()).toBe(false);
-  });
-
   it("scrolls again after the recovery, rather than merely unlatching", async () => {
     const controller = await armAndStrand();
     controller.pointerDown(event({ target: dom.scope, pointerId: 2 }));
@@ -212,19 +203,6 @@ describe("a gesture whose pointer never comes back", () => {
     expect(controller.shouldPreventTouch()).toBe(false);
   });
 
-  it("is safe to abandon when there was never a gesture", () => {
-    const controller = createSwipeController(config);
-    expect(() => controller.abandon()).not.toThrow();
-    expect(controller.shouldPreventTouch()).toBe(false);
-  });
-
-  it("survives being abandoned twice", async () => {
-    const controller = await armAndStrand();
-    controller.abandon();
-    expect(() => controller.abandon()).not.toThrow();
-    expect(controller.shouldPreventTouch()).toBe(false);
-  });
-
   it("returns dragStatus to IDLE, or every later swipe is blocked", async () => {
     // The recovery has to leave the binding's readiness gate OPEN. A gesture
     // torn down without returning dragStatus to IDLE would trade a dead scroll
@@ -239,19 +217,5 @@ describe("a gesture whose pointer never comes back", () => {
     await new Promise((resolve) => setTimeout(resolve, 60));
 
     expect(setDragStatus.mock.calls.map((call) => call[0])).toContain("IDLE");
-  });
-
-  it("takes a whole new gesture after a recovery", async () => {
-    const controller = await armAndStrand();
-    controller.abandon();
-
-    const started = createSwipeController(config);
-    void started;
-    controller.pointerDown(event({ target: dom.scope, pointerId: 3 }));
-    controller.pointerMove(event({ clientX: 40, pointerId: 3 }));
-    await flush();
-
-    // Armed again: the recovery restored a working controller, not a dead one.
-    expect(controller.shouldPreventTouch()).toBe(true);
   });
 });

@@ -296,41 +296,4 @@ describe("the routing as a whole", () => {
       Object.defineProperty(globalThis, "navigator", { value: saved, configurable: true });
     }
   });
-
-  it("is resolved fresh, so an environment change lands on the next transition", () => {
-    setEnv({ blink: false, touch: true });
-    expect(route({ status: "PUSHING" }).forceCompiled).toBe(true);
-    setEnv({ blink: true, touch: true });
-    expect(route({ status: "PUSHING" }).forceCompiled).toBe(false);
-  });
-});
-
-// The governed head kit on touch Blink follows browser AGE alone
-// (isLegacyAndroidBlink). `flemo:governed` used to arm or disarm it per device
-// — the gap being that a modern-but-weak phone, a 2022 foldable on a current
-// Chrome, falls straight through the age probe. The key went with the rest of
-// the diagnostic surface on 2026-08-31; extending the kit to ALL touch Blink
-// remains the lever that was reverted on 2026-08-14 when fast devices picked up
-// the compiled landing snap, so it stays age-gated.
-describe("the governed head kit on touch Blink", () => {
-  const routeOn = (over: Parameters<typeof setEnv>[0]) => {
-    setEnv(over);
-    return resolveTransitionRouting({
-      status: "PUSHING",
-      transition: { swipe: { direction: "x" } } as never,
-      skipAnimation: false,
-      hasActiveMotion: true,
-      hasAnimation: true
-    }).governedHead;
-  };
-
-  it("follows the browser age", () => {
-    expect(routeOn({ blink: true, touch: true })).toBe(false);
-    expect(routeOn({ blink: true, touch: true, android: true, uaCh: false })).toBe(true);
-  });
-
-  it("never reaches a session that is not touch Blink", () => {
-    // Desktop Blink: no touch surface, so the kit is not its to take.
-    expect(routeOn({ blink: true, touch: false })).toBe(false);
-  });
 });

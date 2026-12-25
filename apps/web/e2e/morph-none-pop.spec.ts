@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import { openBench, tapAct, tapBack } from "./helpers/playground";
 
 // A TRANSITION WITH NO CLOCK STILL CARRIES ITS SHARED ELEMENT.
 //
@@ -13,62 +13,37 @@ import { waitForNavIdle } from "./helpers/flemo";
 //
 // Watched as travel rather than as attributes: the defect left the transition
 // staged, named and animated, and every one of those read correct.
-const STAGE = "a, button, [role=tab]";
 
-/** The moving element's box, sampled for the length of a transition. */
-const travel = async (page: import("@playwright/test").Page, act: () => Promise<void>) => {
+/** The moving element's width on every frame of a transition. */
+const travel = async (page: Page, act: () => Promise<void>) => {
   await page.evaluate(() => {
-    const sizes: number[] = [];
-    (window as unknown as { __t: number[] }).__t = sizes;
+    const widths: number[] = [];
+    const store = window as unknown as { __widths: number[]; __landed: boolean };
+    store.__widths = widths;
+    store.__landed = false;
     const read = () => {
       const moving = document.querySelector('[data-flemo-morph="enter"]');
-      if (moving) sizes.push(Math.round(moving.getBoundingClientRect().width));
-      if (sizes.length < 40) requestAnimationFrame(read);
+      if (moving) widths.push(Math.round(moving.getBoundingClientRect().width));
+      if (moving || widths.length === 0) requestAnimationFrame(read);
+      else store.__landed = true;
     };
     requestAnimationFrame(read);
   });
   await act();
-  await page.waitForTimeout(900);
-  return page.evaluate(() => (window as unknown as { __t: number[] }).__t);
+  await page.waitForFunction(() => (window as unknown as { __landed: boolean }).__landed);
+  return page.evaluate(() => (window as unknown as { __widths: number[] }).__widths);
 };
 
-test.describe("a morph under the none transition", () => {
-  test("moves in both directions, not just on the way in", async ({ page }) => {
-    await page.goto("/en/playground");
-    await waitForNavIdle(page);
-    await page.evaluate((selector) => {
-      const control = [...document.querySelectorAll(selector)].find(
-        (element) => (element.textContent ?? "").trim() === "none"
-      );
-      (control as HTMLElement | undefined)?.click();
-    }, STAGE);
-    await page.waitForTimeout(500);
+// It grew or shrank, and it did so over frames rather than in one step. A held
+// transition reports one size for every frame it is stuck at.
+const expectTravel = (widths: number[]) => {
+  expect(Math.max(...widths)).toBeGreaterThan(Math.min(...widths) * 2);
+  expect(new Set(widths).size).toBeGreaterThan(4);
+};
 
-    const pushed = await travel(page, async () => {
-      await page.evaluate((selector) => {
-        const card = [...document.querySelectorAll(selector)].find((element) =>
-          /Aria Wave/.test(element.textContent ?? "")
-        );
-        (card as HTMLElement | undefined)?.click();
-      }, STAGE);
-    });
-    // It grew, and it did so over frames rather than in one step.
-    expect(pushed.length).toBeGreaterThan(4);
-    expect(Math.max(...pushed)).toBeGreaterThan(Math.min(...pushed) * 2);
-    expect(new Set(pushed).size).toBeGreaterThan(4);
+test("a morph under the none transition moves in both directions", async ({ page }) => {
+  await openBench(page, "none");
 
-    const popped = await travel(page, async () => {
-      await page.evaluate(() => {
-        const back = [...document.querySelectorAll("button")].find((node) =>
-          /back|뒤로/i.test(node.getAttribute("aria-label") ?? "")
-        );
-        (back as HTMLElement | undefined)?.click();
-      });
-    });
-    expect(popped.length).toBeGreaterThan(4);
-    // The same journey, the other way. A held transition reports one size for
-    // every frame it is stuck at, which is what this counts.
-    expect(Math.max(...popped)).toBeGreaterThan(Math.min(...popped) * 2);
-    expect(new Set(popped).size).toBeGreaterThan(4);
-  });
+  expectTravel(await travel(page, () => tapAct(page)));
+  expectTravel(await travel(page, () => tapBack(page)));
 });

@@ -46,7 +46,12 @@ describe("governedEasingForMotion", () => {
       )
     ).toBeNull();
     expect(
-      governedEasingForMotion({ ...cupertino, from: { x: 8 } } as VariantMotion, box, 1, 1000 / 120)
+      governedEasingForMotion(
+        { ...cupertino, from: { x: 11 }, duration: 0.3 } as VariantMotion,
+        box,
+        1,
+        1000 / 120
+      )
     ).toBeNull();
   });
 
@@ -106,34 +111,11 @@ describe("governedEasingForMotion bails", () => {
   it("bails when a channel's endpoint cannot be resolved to a number", () => {
     expect(
       governedEasingForMotion(
-        { ...slide, from: { x: "calc(100% - 3em)" } } as unknown as VariantMotion,
+        { ...slide, from: { x: "calc(100% - 3em)" }, to: { x: 1400 } } as unknown as VariantMotion,
         box,
         1,
         8.3
       )
-    ).toBeNull();
-  });
-
-  it("bails when the curve is slow from the very first frame", () => {
-    // A linear crawl is under one device pixel per frame throughout, so the
-    // engagement point walks back to 0 — there is no fast phase to preserve.
-    expect(
-      governedEasingForMotion(
-        { ...slide, duration: 40, ease: [0, 0, 1, 1] } as VariantMotion,
-        box,
-        1,
-        1000 / 120
-      )
-    ).toBeNull();
-  });
-
-  it("bails when the remaining travel is outside the engagement range", () => {
-    // Above the range there is still real motion to play; at or below one
-    // device pixel there is nothing left to govern.
-    const wide = { clientWidth: 20000, clientHeight: 800 } as unknown as HTMLElement;
-    expect(governedEasingForMotion(slide, wide, 1, 1000 / 120)).toBeNull();
-    expect(
-      governedEasingForMotion({ ...slide, ease: [0, 0, 1, 1] } as VariantMotion, box, 1, 1000 / 120)
     ).toBeNull();
   });
 

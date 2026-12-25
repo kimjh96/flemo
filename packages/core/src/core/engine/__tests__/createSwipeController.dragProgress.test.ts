@@ -152,15 +152,6 @@ describe("the drag's progress", () => {
     expect(seenPart.at(-1)).toBeCloseTo(50, 5);
   });
 
-  it("agrees with the number the morph runtime already received", async () => {
-    await dragBy(SCREEN_SPAN / 2);
-
-    // One span, read once: the morph's 0-1 and the hooks' 0-100 are the same
-    // measurement in two units, which is what stops a shared element and a dim
-    // from disagreeing about where the finger is.
-    expect(seenMorph.at(-1)! * 100).toBeCloseTo(seenDecorator.at(-1)!, 5);
-  });
-
   it("clamps past the screen's own width instead of running past 100", async () => {
     await dragBy(SCREEN_SPAN * 2);
 

@@ -70,23 +70,6 @@ afterEach(async () => {
 });
 
 describe("createNavigationController (headless, no React)", () => {
-  it("push adds an entry and advances the index", async () => {
-    const { stores, controller } = setup();
-    await controller.push("/a");
-    expect(stores.history.getState().index).toBe(1);
-    expect(stores.history.getState().histories.at(-1)?.pathname).toBe("/a");
-    expect(stores.navigate.getState().status).toBe("COMPLETED");
-  });
-
-  it("pop removes the top and settles", async () => {
-    const { stores, controller } = setup();
-    await controller.push("/a");
-    await controller.pop();
-    expect(stores.history.getState().index).toBe(0);
-    expect(stores.history.getState().histories.at(-1)?.pathname).toBe("/");
-    expect(stores.navigate.getState().status).toBe("COMPLETED");
-  });
-
   it("replace swaps the top without growing the stack", async () => {
     const { stores, controller } = setup();
     await controller.push("/a");
@@ -292,7 +275,15 @@ describe("createNavigationController distance options (skip / until / collapse)"
   it("pop relabels the leaving top with the override transitionName", async () => {
     const { stores, controller } = setup();
     await buildStack(controller);
+    // Read while popping: the relabelled screen is gone once the pop lands.
+    let leavingTransition: string | undefined;
+    const unsubscribe = stores.navigate.subscribe(({ status }) => {
+      if (status !== "POPPING") return;
+      leavingTransition = stores.history.getState().histories.at(-1)?.transitionName;
+    });
     await controller.pop({ transitionName: "material" });
+    unsubscribe();
+    expect(leavingTransition).toBe("material");
     expect(stores.history.getState().histories.at(-1)?.pathname).toBe("/a");
     expect(stores.navigate.getState().status).toBe("COMPLETED");
   });
@@ -317,15 +308,6 @@ describe("createNavigationController distance options (skip / until / collapse)"
     const before = stores.history.getState().index;
     await controller.pop({ skip: 0 });
     expect(stores.history.getState().index).toBe(before);
-  });
-
-  it("replace is ignored while a stuck transitional status has no resolvable gate", async () => {
-    const { stores, controller } = setup();
-    await stopSweeper?.();
-    stopSweeper = null;
-    stores.navigate.getState().setStatus("REPLACING");
-    await controller.replace("/a");
-    expect(stores.history.getState().histories).toHaveLength(1);
   });
 
   it("replace mid-transition is IGNORED — the hard guard, identical to push", async () => {

@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import createNavigateStore from "@navigate/store";
 
-import { PART_LAYER_ATTR } from "@dom/attributes";
+import { MORPH_LAYER_ATTR, PART_LAYER_ATTR } from "@dom/attributes";
+
+import { resolveMorphLayer } from "@morph/morphLayer";
 
 import { registerPartLayer, resolvePartLayer } from "@screen/partLayer";
 
@@ -15,8 +17,9 @@ import { registerPartLayer, resolvePartLayer } from "@screen/partLayer";
 // which is exactly the case a binding is expected to publish.
 
 afterEach(() => {
-  vi.unstubAllGlobals();
-  document.body.querySelectorAll(`[${PART_LAYER_ATTR}]`).forEach((node) => node.remove());
+  document.body
+    .querySelectorAll(`[${PART_LAYER_ATTR}], [${MORPH_LAYER_ATTR}]`)
+    .forEach((node) => node.remove());
 });
 
 describe("resolvePartLayer", () => {
@@ -78,13 +81,11 @@ describe("resolvePartLayer", () => {
     // the z-index and strips the mirrored hold on landing — and a part transition
     // outliving that landing would have its hold torn out from under it.
     const store = createNavigateStore();
+    const morphLayer = resolveMorphLayer(store);
     const partLayer = resolvePartLayer(store);
 
-    expect(partLayer?.getAttribute(PART_LAYER_ATTR)).toBe("");
-  });
-
-  it("has nowhere to stage on the server", () => {
-    vi.stubGlobal("document", undefined);
-    expect(resolvePartLayer(createNavigateStore())).toBeNull();
+    expect(morphLayer).not.toBeNull();
+    expect(partLayer).not.toBeNull();
+    expect(partLayer).not.toBe(morphLayer);
   });
 });

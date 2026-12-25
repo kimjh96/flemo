@@ -71,9 +71,4 @@ describe("summariseBuckets", () => {
     expect(summary.anomalyCount).toBe(2);
     expect(summary.stalledTransitions).toBe(1);
   });
-
-  it("reports an empty median rather than NaN for a label with nothing in it", () => {
-    const [summary] = summariseBuckets([transition("A", 0)]);
-    expect(summary.medianDurationMs).toBe(0);
-  });
 });

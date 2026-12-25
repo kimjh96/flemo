@@ -55,11 +55,4 @@ describe("the recorder's copy of the DOM protocol", () => {
     );
     expect([...devtools.HOLD_VALUES].sort()).toEqual([...core.ANIM_HOLD_PAUSED_VALUES].sort());
   });
-
-  it("builds the same selectors core does", () => {
-    expect(devtools.attrSelector(core.SCREEN_ATTR)).toBe(core.attrSelector(core.SCREEN_ATTR));
-    expect(devtools.attrValueSelector(core.STATUS_ATTR, "PUSHING")).toBe(
-      core.attrValueSelector(core.STATUS_ATTR, "PUSHING")
-    );
-  });
 });

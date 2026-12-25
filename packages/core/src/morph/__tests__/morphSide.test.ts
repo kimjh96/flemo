@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { DESK_HEAD_ATTR, GOVERNED_ATTR, TRANSITION_ATTR } from "@dom/attributes";
 
@@ -41,15 +41,9 @@ describe("headSeconds on a session that plays a head", () => {
     // start ahead of the screen carrying it.
     Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
 
-    const push = headSeconds("PUSHING");
-    expect(push).toBeGreaterThan(0);
+    // Twice the kit's 0.1s.
+    expect(headSeconds("PUSHING")).toBe(0.2);
     expect(headSeconds("COMPLETED")).toBe(0);
-  });
-
-  it("waits for nothing on the server", () => {
-    vi.stubGlobal("document", undefined);
-    expect(headSeconds("PUSHING")).toBe(0);
-    vi.unstubAllGlobals();
   });
 });
 

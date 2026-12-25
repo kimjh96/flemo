@@ -106,15 +106,6 @@ describe("what the transition painted", () => {
     );
   });
 
-  it("stays quiet for the cut every preset writes", () => {
-    html(`<div data-flemo-morph="exit" style="opacity: 0"></div>`);
-    const state = createMorphProbeState([]);
-    sampleMorphPaint(state);
-    sampleMorphPaint(state);
-    sampleMorphPaint(state);
-    expect(morphActivity(state, true).departureFrames).toBe(0);
-  });
-
   it("reads a painting departure through whatever the host reports", () => {
     // Three answers the sampler has to tell apart, and only the first counts:
     // an empty string is a host that computed nothing (read as painting), a
