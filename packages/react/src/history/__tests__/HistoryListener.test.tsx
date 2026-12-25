@@ -79,7 +79,7 @@ describe("HistoryListener", () => {
   });
 
   it("leaves a scope's stack alone once its listener has unmounted", async () => {
-    const gone = stores;
+    const unmountedStores = stores;
     gone.history.setState(twoEntries());
     render(<HistoryListener />, { wrapper }).unmount();
 
