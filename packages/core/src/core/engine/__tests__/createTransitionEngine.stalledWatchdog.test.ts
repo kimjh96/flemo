@@ -54,6 +54,9 @@ const animation = (playState: AnimationPlayState, localTime: number | null, name
     effect: { getComputedTiming: () => ({ localTime, endTime: 150 }) }
   }) as unknown as Animation;
 
+// A Web Animation is not a CSSAnimation, so it carries no `animationName`.
+const nameless = (source: Animation) => ({ ...source, animationName: undefined }) as Animation;
+
 describe("createTransitionEngine watchdog after a renderer stall", () => {
   let deps: TransitionEngineDeps;
   let resolveSpy: ReturnType<typeof vi.spyOn>;
@@ -164,6 +167,20 @@ describe("createTransitionEngine watchdog after a renderer stall", () => {
     dispose();
   });
 
+  it("reads a move still called running at its end as finished", () => {
+    const scope = newScope(() => [animation("running", 150)]);
+    const removeSpy = vi.spyOn(scope.style, "removeProperty");
+    const dispose = drive(scope);
+
+    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(100);
+    expect(resolveSpy).toHaveBeenCalledWith("task-1");
+    expect(removeSpy).not.toHaveBeenCalledWith("animation");
+
+    removeSpy.mockRestore();
+    dispose();
+  });
+
   it("resolves a move past its end while rAF is suspended, on the timer fallback", () => {
     const scope = newScope(() => [animation("finished", 150)]);
     const removeSpy = vi.spyOn(scope.style, "removeProperty");
@@ -204,7 +221,9 @@ describe("createTransitionEngine watchdog after a renderer stall", () => {
     ["absent", () => [] as Animation[]],
     ["idle", () => [animation("idle", null)]],
     ["paused", () => [animation("paused", 60)]],
-    ["another transition's", () => [animation("running", 60, "flemo-screen-other-REPLACING-true")]]
+    ["another transition's", () => [animation("running", 60, "flemo-screen-other-REPLACING-true")]],
+    ["a nameless Web Animation", () => [nameless(animation("running", 60))]],
+    ["running with no time to read", () => [animation("running", null)]]
   ])("still replays from `from` when the move is %s: its signal was lost", (_, animations) => {
     const scope = newScope(animations);
     const removeSpy = vi.spyOn(scope.style, "removeProperty");
