@@ -1,7 +1,6 @@
 import type { AnimationOptions, TransitionTarget } from "@transition/cssTypes";
 import type { BaseTransition, SwipeAnimate, TransitionVariant } from "@transition/typing";
 
-// eslint-disable-next-line
 export interface RegisterDecorator {}
 
 export type DecoratorName = RegisterDecorator[keyof RegisterDecorator] | "overlay";

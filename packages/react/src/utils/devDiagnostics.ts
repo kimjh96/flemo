@@ -21,7 +21,6 @@ export function devWarn(message: string): void {
   if (!isDevEnvironment() || typeof console === "undefined") return;
   // The console IS the destination: this only ever fires on a consumer
   // misconfiguration flemo cannot fix for them, and only in development.
-  // eslint-disable-next-line no-console
   console.error(`[flemo] ${message}`);
 }
 

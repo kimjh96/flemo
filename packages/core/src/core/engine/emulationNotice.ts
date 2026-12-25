@@ -39,7 +39,6 @@ export const noticeDeviceEmulationOnce = () => {
   if (noticed) return;
   if (!detectBlinkEngine() || !isLikelyDeviceEmulation()) return;
   noticed = true;
-  // eslint-disable-next-line no-console
   console.warn(
     "[flemo] DevTools device emulation detected. The emulated view is " +
       "composited through an extra scaling pass, so transitions can show " +

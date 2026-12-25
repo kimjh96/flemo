@@ -4,7 +4,6 @@ import type { AnimationOptions, InitialTarget, TransitionTarget } from "@transit
 
 import type { DecoratorName } from "@transition/decorator/typing";
 
-// eslint-disable-next-line
 export interface RegisterTransition {}
 
 export type TransitionName =
