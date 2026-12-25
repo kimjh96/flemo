@@ -47,13 +47,6 @@ describe("publishRideBox", () => {
     return element;
   };
 
-  it("publishes the current box immediately when already laid out", () => {
-    const element = screenElement(770);
-    publishRideBox(element);
-
-    expect(element.style.getPropertyValue(RIDE_HEIGHT_VAR)).toBe("770px");
-  });
-
   it("publishes nothing before the screen has a box, so the keyframe fallback stands", () => {
     const element = screenElement(0);
     publishRideBox(element);

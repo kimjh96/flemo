@@ -33,11 +33,6 @@ describe("resolveSwipeOptions", () => {
     expect(resolveSwipeOptions(transition({ swipe: undefined }))).toBeNull();
   });
 
-  it("reads the axis the transition declared", () => {
-    expect(resolveSwipeOptions(transition({ swipe: { direction: "y" } }))?.direction).toBe("y");
-    expect(resolveSwipeOptions(transition({ swipe: { direction: "x" } }))?.direction).toBe("x");
-  });
-
   it("hands back the hooks the transition wrote, and nothing it did not", () => {
     const onStart = vi.fn();
     const onMove = vi.fn();

@@ -12,57 +12,72 @@ import { navButton } from "./helpers/flemo";
 // jumped back and slid in again over the screen under it, which read as the
 // page flashing back.
 
+// The stretch of the demo's push the tap lands in: well into the motion, with
+// enough of it left to watch what the shell's transition does to its clock.
+const TAP_FROM_MS = 120;
+const TAP_BEFORE_MS = 300;
+
+interface DemoFrame {
+  animationName: string;
+  time: number;
+  shellMoving: boolean;
+}
+
 test("a demo's running push keeps its clock when the shell navigates away", async ({ page }) => {
   await page.goto("/docs/introduction");
 
-  // Partway through one of the demo's own pushes.
-  await page.waitForFunction(
-    () => {
-      const screen = [...document.querySelectorAll("figure [data-flemo-screen]")].find(
-        (candidate) =>
-          candidate.getAttribute("data-flemo-active") === "true" &&
-          candidate.getAttribute("data-flemo-status") === "PUSHING"
-      );
-      const animation = screen?.getAnimations().find((running) => running.playState === "running");
-      const time = Number(animation?.currentTime ?? 0);
-      return time > 120 && time < 300;
-    },
-    null,
-    { timeout: 20_000, polling: "raf" }
+  // The tap is made in the page, on the frame that finds the demo partway: a
+  // tap sent from outside can arrive after a slow runner's demo has landed.
+  const frames = await navButton(page, "Home").evaluate(
+    (home, { from, before }) =>
+      new Promise<DemoFrame[]>((resolve) => {
+        const pushingDemo = () =>
+          document.querySelector(
+            'figure [data-flemo-screen][data-flemo-active="true"][data-flemo-status="PUSHING"]'
+          );
+        const runningAnimation = (screen: Element) =>
+          screen.getAnimations().find((animation) => animation.playState === "running") as
+            CSSAnimation | undefined;
+        const shellMoving = () =>
+          [...document.querySelectorAll('[data-flemo-screen][data-flemo-status="PUSHING"]')].some(
+            (screen) => !screen.parentElement?.closest("[data-flemo-screen]")
+          );
+
+        const watch = (screen: Element, frames: DemoFrame[]) => {
+          if (screen.getAttribute("data-flemo-status") !== "PUSHING") {
+            resolve(frames);
+            return;
+          }
+          const animation = runningAnimation(screen);
+          if (animation) {
+            frames.push({
+              animationName: animation.animationName,
+              time: Number(animation.currentTime),
+              shellMoving: shellMoving()
+            });
+          }
+          requestAnimationFrame(() => watch(screen, frames));
+        };
+
+        const waitForDemo = () => {
+          const screen = pushingDemo();
+          const time = Number((screen && runningAnimation(screen)?.currentTime) ?? 0);
+          if (screen && time > from && time < before) {
+            (home as HTMLElement).click();
+            watch(screen, []);
+          } else {
+            requestAnimationFrame(waitForDemo);
+          }
+        };
+        waitForDemo();
+      }),
+    { from: TAP_FROM_MS, before: TAP_BEFORE_MS }
   );
 
-  await page.evaluate(() => {
-    const screen = [...document.querySelectorAll("figure [data-flemo-screen]")].find(
-      (candidate) =>
-        candidate.getAttribute("data-flemo-active") === "true" &&
-        candidate.getAttribute("data-flemo-status") === "PUSHING"
-    )!;
-    const samples: { name: string; time: number }[] = [];
-    (window as unknown as { __demoClock: typeof samples }).__demoClock = samples;
-    const started = performance.now();
-    const sample = () => {
-      if (screen.getAttribute("data-flemo-status") !== "PUSHING") return;
-      const animation = screen
-        .getAnimations()
-        .find((running) => running.playState === "running") as CSSAnimation | undefined;
-      if (animation) {
-        samples.push({ name: animation.animationName, time: Number(animation.currentTime) });
-      }
-      if (performance.now() - started < 400) requestAnimationFrame(sample);
-    };
-    sample();
-  });
-
-  await navButton(page, "Home").click();
-  await page.waitForTimeout(500);
-
-  const samples = await page.evaluate(
-    () => (window as unknown as { __demoClock: { name: string; time: number }[] }).__demoClock
-  );
-  expect(samples.length).toBeGreaterThan(1);
+  // Both moved at once, or there was no overlap to check.
+  expect(frames.some((frame) => frame.shellMoving)).toBe(true);
   // One animation throughout, and its clock only moves forward.
-  expect(new Set(samples.map((sample) => sample.name)).size).toBe(1);
-  for (let i = 1; i < samples.length; i += 1) {
-    expect(samples[i].time).toBeGreaterThanOrEqual(samples[i - 1].time);
-  }
+  expect(new Set(frames.map((frame) => frame.animationName)).size).toBe(1);
+  const times = frames.map((frame) => frame.time);
+  expect(times).toEqual([...times].sort((a, b) => a - b));
 });

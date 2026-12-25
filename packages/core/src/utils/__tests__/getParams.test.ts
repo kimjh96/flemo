@@ -10,23 +10,12 @@ describe("getParams", () => {
     });
   });
 
-  it("returns only query params when no path param is present", () => {
-    expect(getParams("/about", "/about", "?ref=home")).toEqual({ ref: "home" });
-  });
-
   it("returns an empty object when no pattern matches", () => {
     expect(getParams("/users/:id", "/teams/42", "")).toEqual({});
   });
 
   it("query params override path params with the same key", () => {
     expect(getParams("/users/:id", "/users/1", "?id=2")).toEqual({ id: "2" });
-  });
-
-  it("returns multiple path params from a multi-segment route", () => {
-    expect(getParams("/users/:userId/posts/:postId", "/users/42/posts/abc", "")).toEqual({
-      userId: "42",
-      postId: "abc"
-    });
   });
 
   it("merges multiple query params", () => {

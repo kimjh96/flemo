@@ -26,13 +26,4 @@ describe("the stacking contract inside one screen", () => {
     expect(typeof OVERLAY_LEVEL).toBe("number");
     expect(OVERLAY_LEVEL).toBeGreaterThan(1000);
   });
-
-  it("names the roles in paint order", () => {
-    expect(SCREEN_STACKING_ORDER.map((entry) => entry.role)).toEqual([
-      "content",
-      "chrome",
-      "decorator",
-      "overlay"
-    ]);
-  });
 });

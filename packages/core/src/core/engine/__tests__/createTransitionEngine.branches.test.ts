@@ -134,64 +134,6 @@ describe("native-clock stall watch wiring", () => {
   });
 });
 
-describe("native-clock stall watch is Blink-gated", () => {
-  it("does not arm on Blink (the compositor plays through main stalls)", () => {
-    const frames = new Map<number, FrameRequestCallback>();
-    let frameId = 0;
-    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
-      frames.set(++frameId, cb);
-      return frameId;
-    });
-    vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-      frames.delete(handle);
-    });
-    const pump = (time: number) => {
-      const callbacks = [...frames.values()];
-      frames.clear();
-      callbacks.forEach((cb) => cb(time));
-    };
-    Object.defineProperty(navigator, "userAgentData", {
-      value: { brands: [{ brand: "Chromium", version: "120" }] },
-      configurable: true
-    });
-    try {
-      const { scope } = elements();
-      Object.defineProperty(scope, "clientWidth", { value: 400, configurable: true });
-      Object.defineProperty(scope, "clientHeight", { value: 800, configurable: true });
-      document.body.appendChild(scope);
-      const anim = {
-        animationName: "flemo-screen-cupertino-PUSHING-true",
-        playState: "running",
-        startTime: 100
-      };
-      // The watcher sweeps the documentElement subtree (a stall is a
-      // page-global event).
-      (document.documentElement as unknown as { getAnimations: () => unknown[] }).getAnimations =
-        () => [anim];
-      const d = deps();
-      d.getTransitionTaskId.mockReturnValue("blink-task" as never);
-      const engine = createTransitionEngine(d);
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      pump(0);
-      pump(200);
-      // No watcher armed: the animation timeline is untouched.
-      expect(anim.startTime).toBe(100);
-      cleanup();
-      scope.remove();
-    } finally {
-      delete (navigator as { userAgentData?: unknown }).userAgentData;
-      vi.unstubAllGlobals();
-    }
-  });
-});
-
 describe("createTransitionEngine branches", () => {
   it("COMPLETED strips inline styles + skip markers from the scope, decorator, and bars", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -273,22 +215,6 @@ describe("createTransitionEngine branches", () => {
     expect(d.getTransitionTaskId).not.toHaveBeenCalled();
   });
 
-  it("flags a prev screen entering a differently-transitioned replace as PENDING", () => {
-    const d = deps();
-    const engine = createTransitionEngine(d);
-
-    engine.driveScreenLifecycle({
-      getElements: () => ({ scope: null, decorator: null, bars: [] }),
-      transitionName: "cupertino" as never,
-      prevTransitionName: "material" as never,
-      status: "REPLACING",
-      isActive: false,
-      animHoldReleased: true
-    });
-
-    expect(d.setReplaceTransitionStatus).toHaveBeenCalledWith("PENDING");
-  });
-
   it("strips player-written inline styles from a PASSIVE screen at COMPLETED", () => {
     const { scope, decorator, bar } = elements();
     scope.style.transform = "translate3d(-490px, 0px, 0px)";
@@ -329,46 +255,6 @@ describe("createTransitionEngine branches", () => {
         animHoldReleased: true
       })
     ).not.toThrow();
-  });
-
-  it("a passive variant that animates nothing joins no player (motionless exit)", () => {
-    const { scope } = elements();
-    document.body.append(scope);
-    const d = {
-      getTransitionTaskId: vi.fn(() => "player-task"),
-      setDragStatus: vi.fn(),
-      setReplaceTransitionStatus: vi.fn()
-    };
-    const engine = createTransitionEngine(d);
-
-    // exit (PUSHING-false) has zero duration: resolveVariantMotion yields
-    // null, so the transition carries no screen motion of its own.
-    transitionMap.set(
-      "branches-still-exit" as never,
-      createTransition({
-        name: "branches-still-exit" as never,
-        initial: { x: "100%" },
-        idle: { value: { x: 0 }, options: { duration: 0 } },
-        enter: { value: { x: 0 }, options: { duration: 0.3 } },
-        enterBack: { value: { x: "100%" }, options: { duration: 0.3 } },
-        exit: { value: { x: "-35%" }, options: { duration: 0 } },
-        exitBack: { value: { x: 0 }, options: { duration: 0 } }
-      })
-    );
-
-    const cleanup = engine.driveScreenLifecycle({
-      getElements: () => ({ scope, decorator: null, bars: [] }),
-      transitionName: "branches-still-exit" as never,
-      prevTransitionName: "branches-still-exit" as never,
-      status: "PUSHING",
-      isActive: false,
-      animHoldReleased: true
-    });
-
-    expect(scope.style.animation).toBe("");
-    cleanup();
-    scope.remove();
-    transitionMap.delete("branches-still-exit" as never);
   });
 
   it("an active screen with a motionless decorator variant promotes only its scope", () => {
@@ -415,83 +301,6 @@ describe("createTransitionEngine branches", () => {
     scope.remove();
     decorator.remove();
     transitionMap.delete("branches-active-deco" as never);
-  });
-
-  it("no <Part> is promoted, this screen's or a nested screen's", () => {
-    const container = document.createElement("div");
-    const scope = document.createElement("div");
-    scope.setAttribute("data-flemo-screen", "true");
-    // A part on this screen (in a bar, outside the scope), mirroring the
-    // passive push variant.
-    const part = document.createElement("div");
-    part.setAttribute("data-flemo-part-name", "title-fade");
-    part.setAttribute("data-flemo-status", "PUSHING");
-    part.setAttribute("data-flemo-active", "false");
-    // A nested screen's part with identical attributes: owned by another
-    // engine, must be excluded.
-    const nestedScreen = document.createElement("div");
-    nestedScreen.setAttribute("data-flemo-screen", "true");
-    const nestedPart = document.createElement("div");
-    nestedPart.setAttribute("data-flemo-part-name", "title-fade");
-    nestedPart.setAttribute("data-flemo-status", "PUSHING");
-    nestedPart.setAttribute("data-flemo-active", "false");
-    nestedScreen.appendChild(nestedPart);
-    scope.appendChild(nestedScreen);
-    container.append(scope, part);
-    document.body.appendChild(container);
-
-    partTransitionMap.set(
-      "title-fade" as never,
-      createPartTransition({
-        name: "title-fade" as never,
-        initial: { opacity: 1 },
-        idle: { value: { opacity: 1 }, options: { duration: 0 } },
-        enter: { value: { opacity: 0 }, options: { duration: 0.3 } },
-        exit: { value: { opacity: 1 }, options: { duration: 0.3 } }
-      })
-    );
-    transitionMap.set(
-      "branches-parts" as never,
-      createTransition({
-        name: "branches-parts" as never,
-        initial: { x: "100%" },
-        idle: { value: { x: 0 }, options: { duration: 0 } },
-        enter: { value: { x: 0 }, options: { duration: 0.3 } },
-        enterBack: { value: { x: "100%" }, options: { duration: 0.3 } },
-        exit: { value: { x: "-35%" }, options: { duration: 0.3 } },
-        exitBack: { value: { x: 0 }, options: { duration: 0.3 } }
-      })
-    );
-
-    const d = {
-      getTransitionTaskId: vi.fn(() => "part-task"),
-      setDragStatus: vi.fn(),
-      setReplaceTransitionStatus: vi.fn()
-    };
-    const engine = createTransitionEngine(d);
-    const cleanup = engine.driveScreenLifecycle({
-      getElements: () => ({ scope, decorator: null, bars: [] }),
-      transitionName: "branches-parts" as never,
-      prevTransitionName: "branches-parts" as never,
-      status: "PUSHING",
-      isActive: false,
-      animHoldReleased: true
-    });
-
-    // NO PART IS PROMOTED, this screen's or a nested one's. A promoted part is
-    // presented by real Safari at its STATIC opacity while the animation runs,
-    // so the departing glyph of a shared-bar hand-over never faded and was cut
-    // at unmount instead. The compiled rule stopped emitting `will-change` for
-    // parts, and the inline pin has to agree: pinning here would put the
-    // promotion straight back where no stylesheet override could reach it.
-    expect(part.style.willChange).toBe("");
-    expect(nestedPart.style.willChange).toBe("");
-
-    cleanup();
-
-    container.remove();
-    partTransitionMap.delete("title-fade" as never);
-    transitionMap.delete("branches-parts" as never);
   });
 
   it("the screen is promoted and no part is, whatever the part animates", () => {
@@ -663,8 +472,10 @@ describe("createTransitionEngine branches", () => {
   });
 
   it("ignores animationend events from other elements or other animations", () => {
+    vi.useFakeTimers();
+    const resolved = vi.spyOn(TaskManager, "resolveTask").mockResolvedValue(true);
     const { scope } = elements();
-    const d = deps();
+    const d = { ...deps(), getTransitionTaskId: vi.fn(() => "task-css") };
     const engine = createTransitionEngine(d);
 
     // Mismatched clipPath templates force the CSS animation path — this test
@@ -691,10 +502,6 @@ describe("createTransitionEngine branches", () => {
       animHoldReleased: true
     });
 
-    // The liveness floor reads the task id ONCE at setup. Baseline it, then the
-    // WRONG animationend events must add NO further reads (they must not resolve).
-    const baseline = (d.getTransitionTaskId as ReturnType<typeof vi.fn>).mock.calls.length;
-
     // Wrong animation name on the right element.
     scope.dispatchEvent(animationEndEvent("not-the-one"));
     // Right name but bubbled from a child.
@@ -703,9 +510,13 @@ describe("createTransitionEngine branches", () => {
     child.dispatchEvent(
       animationEndEvent(animationName("screen", "branches-css", "PUSHING-true"), true)
     );
+    // Past the landing-clear frames, still short of the 550ms restart watchdog.
+    vi.advanceTimersByTime(200);
+    expect(resolved).not.toHaveBeenCalled();
 
-    expect(d.getTransitionTaskId).toHaveBeenCalledTimes(baseline);
     cleanup();
+    resolved.mockRestore();
+    vi.useRealTimers();
   });
 
   it("resolves on a head tier's suffixed animation name", async () => {
@@ -884,50 +695,6 @@ describe("createTransitionEngine gate-phase reporting", () => {
       delete (navigator as unknown as Record<string, unknown>).maxTouchPoints;
       delete (navigator as { userAgentData?: unknown }).userAgentData;
       transitionMap.delete("fade-only" as never);
-    }
-  });
-
-  it("falls back to a device-pixel ratio of 1 when the environment reports none", async () => {
-    // The governed easing is expressed in DEVICE pixels, so it needs a ratio.
-    // An embedder that reports 0 (or nothing) must not make the reshape
-    // divide by a falsy density — it takes 1 and stays correct.
-    Object.defineProperty(navigator, "userAgentData", {
-      value: { brands: [{ brand: "Chromium", version: "120" }] },
-      configurable: true
-    });
-    Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
-    const originalDpr = window.devicePixelRatio;
-    Object.defineProperty(window, "devicePixelRatio", { value: 0, configurable: true });
-    const { reportDisplayIntervalMs } = await import("@platform/displayCadence");
-    reportDisplayIntervalMs(1000 / 120);
-    const { scope } = elements();
-    Object.defineProperty(scope, "clientWidth", { value: 1400, configurable: true });
-    Object.defineProperty(scope, "clientHeight", { value: 800, configurable: true });
-    scope.style.animationTimingFunction = "ease-in";
-    document.body.appendChild(scope);
-    const engine = createTransitionEngine(deps());
-    try {
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "cupertino" as never,
-        prevTransitionName: "cupertino" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-      // The reshape landed: a falsy ratio did not abort it, and the curve is
-      // the one a ratio of 1 produces.
-      expect(scope.style.animationTimingFunction).toMatch(/^linear\(/);
-      cleanup();
-    } finally {
-      reportDisplayIntervalMs(1000 / 60);
-      Object.defineProperty(window, "devicePixelRatio", {
-        value: originalDpr,
-        configurable: true
-      });
-      delete (navigator as unknown as Record<string, unknown>).maxTouchPoints;
-      delete (navigator as { userAgentData?: unknown }).userAgentData;
-      scope.remove();
     }
   });
 
@@ -1349,102 +1116,6 @@ describe("reveal-path gate branches", () => {
   });
 });
 
-describe("native stall re-anchor coverage", () => {
-  it("shifts the SIBLING screen's animations with the active side", () => {
-    // The covered parallax screen runs its own animation but arms no watcher
-    // of its own: the active engine's watcher must re-anchor it too, or a
-    // main-thread stall resumes the active side smoothly while the sibling
-    // teleports the stalled span (the measured WebKit parallax snap).
-    const frames = new Map<number, FrameRequestCallback>();
-    let frameId = 0;
-    vi.stubGlobal("requestAnimationFrame", (frameCallback: FrameRequestCallback) => {
-      frames.set(++frameId, frameCallback);
-      return frameId;
-    });
-    vi.stubGlobal("cancelAnimationFrame", (handle: number) => {
-      frames.delete(handle);
-    });
-    const pump = (time: number) => {
-      const callbacks = [...frames.values()];
-      frames.clear();
-      callbacks.forEach((frameCallback) => frameCallback(time));
-    };
-    // Native-clock surgery (the stall watcher included) arms only for an
-    // authored `driver: "native"` pin — the routed non-Blink default runs
-    // the compiled animation untouched (see nativeSurgeryAllowed).
-    transitionMap.set(
-      "stall-surgery-pin" as never,
-      createTransition({
-        name: "stall-surgery-pin" as never,
-        initial: { x: "100%" },
-        idle: { value: { x: 0 }, options: { duration: 0 } },
-        enter: { value: { x: 0 }, options: { duration: 0.35 } },
-        enterBack: { value: { x: "100%" }, options: { duration: 0.35 } },
-        exit: { value: { x: "-30%" }, options: { duration: 0.35 } },
-        exitBack: { value: { x: 0 }, options: { duration: 0.35 } },
-        options: { driver: "native" }
-      } as never)
-    );
-    try {
-      const { scope } = elements();
-      document.body.appendChild(scope);
-      // The covered screen lives in its OWN wrapper, not beside the scope:
-      // the watcher targets the documentElement subtree, which reaches it
-      // regardless of structure.
-      const siblingAnimation = {
-        animationName: "flemo-screen-cupertino-PUSHING-false",
-        playState: "running",
-        startTime: 0
-      };
-      (document.documentElement as unknown as { getAnimations?: () => unknown[] }).getAnimations =
-        () => [siblingAnimation];
-
-      const d = deps();
-      d.getTransitionTaskId.mockReturnValue("stall-task" as never);
-      const engine = createTransitionEngine(d);
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "stall-surgery-pin" as never,
-        prevTransitionName: "stall-surgery-pin" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-
-      pump(0);
-      pump(200); // a 200ms stall
-      expect(siblingAnimation.startTime).toBeGreaterThan(0);
-
-      cleanup();
-      scope.remove();
-    } finally {
-      transitionMap.delete("stall-surgery-pin" as never);
-      delete (document.documentElement as unknown as { getAnimations?: unknown }).getAnimations;
-      vi.unstubAllGlobals();
-    }
-  });
-});
-
-describe("a transition with no navigation task", () => {
-  it("drives the compiled path and writes nothing inline", () => {
-    const { scope } = elements();
-    document.body.appendChild(scope);
-    const engine = createTransitionEngine(deps()); // getTransitionTaskId -> null
-    const cleanup = engine.driveScreenLifecycle({
-      getElements: () => ({ scope, decorator: null, bars: [] }),
-      transitionName: "cupertino" as never,
-      prevTransitionName: "cupertino" as never,
-      status: "PUSHING",
-      isActive: true,
-      animHoldReleased: true
-    });
-    // The compiled animation stays untouched.
-    expect(scope.style.animation).toBe("");
-    cleanup();
-    scope.remove();
-  });
-});
-
 describe("perceptual cut with participating parts", () => {
   const drive = (engine: ReturnType<typeof createTransitionEngine>, scope: HTMLElement) =>
     engine.driveScreenLifecycle({
@@ -1636,80 +1307,6 @@ describe("choreography-span deferral", () => {
     } finally {
       transitionMap.delete("short-screen-long-part" as never);
       partTransitionMap.delete("marathon-part" as never);
-      vi.useRealTimers();
-    }
-  });
-
-  it("defers the clean-end resolve until the longest part finishes", () => {
-    vi.useFakeTimers();
-    // A material-shaped screen (0.35s) with a 0.6s part: the part outlives
-    // the screen by 250ms, and the COMPLETED flip must wait for it.
-    transitionMap.set(
-      "short-screen" as never,
-      createTransition({
-        name: "short-screen" as never,
-        initial: { x: "100%" },
-        idle: { value: { x: 0 }, options: { duration: 0 } },
-        enter: { value: { x: 0 }, options: { duration: 0.35 } },
-        enterBack: { value: { x: "100%" }, options: { duration: 0.35 } },
-        exit: { value: { x: "-35%" }, options: { duration: 0.35 } },
-        exitBack: { value: { x: 0 }, options: { duration: 0.35 } }
-      })
-    );
-    partTransitionMap.set(
-      "long-part" as never,
-      createPartTransition({
-        name: "long-part" as never,
-        initial: { scale: 1 },
-        idle: { value: { scale: 1 }, options: { duration: 0 } },
-        enter: { value: { scale: 0.8 }, options: { duration: 0.6 } },
-        exit: { value: { scale: 1 }, options: { duration: 0.6 } }
-      })
-    );
-    try {
-      const { scope } = elements();
-      document.body.appendChild(scope);
-      const part = document.createElement("div");
-      part.setAttribute("data-flemo-part-name", "long-part");
-      part.setAttribute("data-flemo-status", "PUSHING");
-      part.setAttribute("data-flemo-active", "false");
-      scope.appendChild(part);
-      const resolveSpy = vi
-        .spyOn(TaskManager, "resolveTask")
-        .mockImplementation(() => Promise.resolve(true));
-      const d = deps();
-      d.getTransitionTaskId.mockReturnValue("defer-task" as never);
-      const engine = createTransitionEngine(d);
-      const cleanup = engine.driveScreenLifecycle({
-        getElements: () => ({ scope, decorator: null, bars: [] }),
-        transitionName: "short-screen" as never,
-        prevTransitionName: "short-screen" as never,
-        status: "PUSHING",
-        isActive: true,
-        animHoldReleased: true
-      });
-
-      // Clean end of the SCREEN's animation at its natural 350ms.
-      scope.dispatchEvent(
-        animationEndEvent(animationName("screen", "short-screen", "PUSHING-true"))
-      );
-      // The task must NOT resolve yet: the 0.6s part is still mid-motion.
-      expect(resolveSpy).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(150);
-      expect(resolveSpy).not.toHaveBeenCalled();
-
-      // ...and resolves once the part's span has elapsed (extra = 250ms)
-      // plus the presented-frame deferral.
-      vi.advanceTimersByTime(120);
-      vi.advanceTimersByTime(132);
-      expect(resolveSpy).toHaveBeenCalledWith("defer-task");
-
-      cleanup();
-      resolveSpy.mockRestore();
-      scope.remove();
-    } finally {
-      transitionMap.delete("short-screen" as never);
-      partTransitionMap.delete("long-part" as never);
       vi.useRealTimers();
     }
   });

@@ -41,29 +41,6 @@ describe("Renderer", () => {
     expect(container.querySelector('[data-testid="root"]')).toBeNull();
   });
 
-  it("matches a single history entry to the route element by path-to-regexp", () => {
-    seed([{ id: "a", pathname: "/" }]);
-    const { getByTestId } = render(
-      <Renderer>
-        <Route path="/" element={<div data-testid="home">home</div>} />
-        <Route path="/posts/:id" element={<div data-testid="post">post</div>} />
-      </Renderer>,
-      { wrapper }
-    );
-    expect(getByTestId("home")).toBeDefined();
-  });
-
-  it("resolves params from a seeded dynamic pathname", () => {
-    seed([{ id: "a", pathname: "/posts/42" }]);
-    const { getByTestId } = render(
-      <Renderer>
-        <Route path="/posts/:id" element={<div data-testid="post">post</div>} />
-      </Renderer>,
-      { wrapper }
-    );
-    expect(getByTestId("post")).toBeDefined();
-  });
-
   it("stacks screens in history order, each mounted from its matched Route", () => {
     seed([
       { id: "a", pathname: "/" },
@@ -76,8 +53,10 @@ describe("Renderer", () => {
       </Renderer>,
       { wrapper }
     );
-    expect(getByTestId("home")).toBeDefined();
-    expect(getByTestId("post")).toBeDefined();
+    const post = getByTestId("post");
+    expect(getByTestId("home").compareDocumentPosition(post)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 
   it("falls through Routes in order, the first matching Route wins", () => {

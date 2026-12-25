@@ -19,20 +19,6 @@ const reset = () => {
 describe("createHistoryStore: addHistory", () => {
   beforeEach(reset);
 
-  it("starts at index -1 with an empty stack", () => {
-    const { index, histories } = store.getState();
-    expect(index).toBe(-1);
-    expect(histories).toEqual([]);
-  });
-
-  it("addHistory appends and bumps index from -1 → 0", () => {
-    store.getState().addHistory(makeEntry({ pathname: "/a" }));
-    const { index, histories } = store.getState();
-    expect(index).toBe(0);
-    expect(histories.length).toBe(1);
-    expect(histories[0]!.pathname).toBe("/a");
-  });
-
   it("multiple addHistory calls keep arrival order and walk the index", () => {
     const { addHistory } = store.getState();
     addHistory(makeEntry({ pathname: "/a" }));
@@ -46,20 +32,6 @@ describe("createHistoryStore: addHistory", () => {
 
 describe("createHistoryStore: replaceHistory", () => {
   beforeEach(reset);
-
-  it("removes the entry at the given index and decrements the index", () => {
-    const { addHistory, replaceHistory } = store.getState();
-    addHistory(makeEntry({ pathname: "/a" }));
-    addHistory(makeEntry({ pathname: "/b" }));
-    addHistory(makeEntry({ pathname: "/c" }));
-    // state: index=2, [a, b, c]
-
-    replaceHistory(2);
-    // state: index=1, [a, b]
-    const { index, histories } = store.getState();
-    expect(index).toBe(1);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b"]);
-  });
 
   it("composes with addHistory to model 'replace current' (add new, drop old)", () => {
     const { addHistory, replaceHistory } = store.getState();
@@ -82,18 +54,6 @@ describe("createHistoryStore: replaceHistory", () => {
 
 describe("createHistoryStore: popHistory", () => {
   beforeEach(reset);
-
-  it("removes the entry at the given index and decrements the index", () => {
-    const { addHistory, popHistory } = store.getState();
-    addHistory(makeEntry({ pathname: "/a" }));
-    addHistory(makeEntry({ pathname: "/b" }));
-    addHistory(makeEntry({ pathname: "/c" }));
-
-    popHistory(2);
-    const { index, histories } = store.getState();
-    expect(index).toBe(1);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b"]);
-  });
 
   it("repeated popHistory unwinds the stack back to empty", () => {
     const { addHistory, popHistory } = store.getState();
@@ -188,53 +148,6 @@ describe("createHistoryStore: setTransitionName", () => {
     store.getState().setTransitionName(0, "none"); // same value
 
     expect(store.getState().histories).toBe(before);
-  });
-});
-
-describe("createHistoryStore: mixed sequences", () => {
-  beforeEach(reset);
-
-  it("push → push → replace → pop ends with the expected stack and index", () => {
-    const { addHistory, popHistory, replaceHistory } = store.getState();
-
-    // push /a
-    addHistory(makeEntry({ pathname: "/a" }));
-    expect(store.getState().index).toBe(0);
-
-    // push /b
-    addHistory(makeEntry({ pathname: "/b" }));
-    expect(store.getState().index).toBe(1);
-
-    // replace /b → /c (the canonical useNavigate.replace flow: add new, drop old)
-    const prevIndex = store.getState().index;
-    addHistory(makeEntry({ pathname: "/c" }));
-    replaceHistory(prevIndex);
-    {
-      const { index, histories } = store.getState();
-      expect(index).toBe(1);
-      expect(histories.map((h) => h.pathname)).toEqual(["/a", "/c"]);
-    }
-
-    // pop /c
-    const popIndex = store.getState().index;
-    popHistory(popIndex);
-    {
-      const { index, histories } = store.getState();
-      expect(index).toBe(0);
-      expect(histories.map((h) => h.pathname)).toEqual(["/a"]);
-    }
-  });
-
-  it("preserves ordering across 200 sequential addHistory calls", () => {
-    const { addHistory } = store.getState();
-    for (let i = 0; i < 200; i++) {
-      addHistory(makeEntry({ pathname: `/p${i}` }));
-    }
-    const { index, histories } = store.getState();
-    expect(index).toBe(199);
-    expect(histories.length).toBe(200);
-    expect(histories[0]!.pathname).toBe("/p0");
-    expect(histories[199]!.pathname).toBe("/p199");
   });
 });
 

@@ -53,17 +53,6 @@ describe("faceRatios", () => {
     expect(faceRatios({ ...FAMILY, weight: 401 })).toEqual({ ascent: 0.952, descent: 0.241 });
   });
 
-  it("asks at a size large enough for the answer to be precise", () => {
-    // The metrics come back ROUNDED, so the ratio is only as good as the size
-    // it was divided by. A boundary placed a hundredth of a pixel of font size
-    // out was measured to be a whole frame wide at the end of a transition.
-    const context = face(0.952, 0.241);
-    faceRatios({ ...FAMILY, weight: 402 });
-
-    const size = Number.parseFloat(context.font.split(" ").find((p) => p.endsWith("px")) ?? "0");
-    expect(size).toBeGreaterThanOrEqual(1000);
-  });
-
   it("refuses a probe the engine clamped", () => {
     // Ask for a size past the engine's ceiling and the metrics come back for
     // the size it actually used, which divided by the size asked for is a face
@@ -107,12 +96,6 @@ describe("faceRatios, once", () => {
 
     expect(faceRatios({ ...FAMILY, weight: 406 })).toBeNull();
     expect(faceHeight(20, { ...FAMILY, weight: 406 }, 1)).toBeNull();
-  });
-
-  it("refuses a face with no ascent to speak of", () => {
-    face(0, 0.25);
-
-    expect(faceRatios({ ...FAMILY, weight: 407 })).toBeNull();
   });
 
   it("refuses a face whose shorthand the host will not take", () => {

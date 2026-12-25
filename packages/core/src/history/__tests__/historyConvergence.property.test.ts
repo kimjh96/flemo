@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import TaskManager from "@core/TaskManager";
 
@@ -123,12 +123,11 @@ const mountRouter = (model: ReturnType<typeof createBrowserModel>) => {
 
 // One drain window must exceed TaskManager's 100ms pending-poll, or a task
 // merely WAITING its poll tick reads as "stable" and the settle loop breaks
-// early (a flake under slow instrumentation like coverage). Reserved for the
-// places that JUDGE stability (the final settle loop and the liveness probe);
-// paying it on every walk step made this file the whole suite's runtime.
+// early. Reserved for the places that JUDGE stability (the final settle loop and
+// the liveness probe).
 const drain = async () => {
   for (let i = 0; i < 12; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.advanceTimersByTimeAsync(10);
     await TaskManager.resolveAllPending();
   }
 };
@@ -138,7 +137,7 @@ const drain = async () => {
 // keeps the queue moving regardless — so a short window is enough there.
 const shortDrain = async () => {
   for (let i = 0; i < 3; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.advanceTimersByTimeAsync(10);
     await TaskManager.resolveAllPending();
   }
 };
@@ -151,32 +150,36 @@ const lcg = (seed: number) => {
   };
 };
 
+// How often the stand-in for `animationend` opens every parked gate.
+const SWEEP_INTERVAL_MS = 5;
+
 describe("history convergence property", () => {
   let stopSweeper: (() => Promise<void>) | null = null;
   beforeEach(() => {
+    vi.useFakeTimers();
     let sweeping = true;
     const loop = (async () => {
       while (sweeping) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        await new Promise((resolve) => setTimeout(resolve, SWEEP_INTERVAL_MS));
         await TaskManager.resolveAllPending();
       }
     })();
     stopSweeper = async () => {
       sweeping = false;
+      await vi.advanceTimersByTimeAsync(SWEEP_INTERVAL_MS);
       await loop;
     };
   });
   afterEach(async () => {
     await stopSweeper?.();
     stopSweeper = null;
+    vi.useRealTimers();
   });
 
-  // 5 seeds x 60 steps keeps the walk depth (every verb + remount reseeding
-  // shows up many times per seed) while holding the file's wall time under
-  // ~10s; the earlier 20-seed round at full-length drains cost 102s and was
-  // the entire core suite's runtime.
+  // 5 seeds x 60 steps: every verb and the remount reseeding show up many times
+  // per seed. The clock is virtual, so the walk costs its work, not its waits.
   for (let seed = 1; seed <= 5; seed++) {
-    it(`random walk converges (seed ${seed})`, { timeout: 30000 }, async () => {
+    it(`random walk converges (seed ${seed})`, async () => {
       const rnd = lcg(seed);
       const model = createBrowserModel();
       let router = mountRouter(model);
@@ -207,7 +210,7 @@ describe("history convergence property", () => {
         }
         // Sometimes act rapid-fire, sometimes let things settle.
         if (rnd() < 0.5) {
-          await new Promise((resolve) => setTimeout(resolve, 3));
+          await vi.advanceTimersByTimeAsync(3);
         } else {
           await shortDrain();
         }
@@ -241,19 +244,19 @@ describe("history convergence property", () => {
       // entry's frame keeps its original id); classification stays sound
       // because unknown ids adopt or re-push by identity on the next event.
       const currentFrame = model.current().state as { id?: string } | null;
-      if (currentFrame?.id) {
-        expect(histories[index]!.pathname, `pathname mismatch — ${failureContext}`).toBe(
-          model.current().pathname
-        );
-      }
+      expect(currentFrame?.id, `entry without a frame — ${failureContext}`).toBeTruthy();
+      expect(histories[index]!.pathname, `pathname mismatch — ${failureContext}`).toBe(
+        model.current().pathname
+      );
 
       // Invariant 4: the queue is alive — one more push lands.
       pushCount += 1;
-      await router.controller.push(`/p${pushCount}`);
+      const lastPush = router.controller.push(`/p${pushCount}`);
       for (let attempt = 0; attempt < 10; attempt++) {
         await drain();
         if (router.stores.history.getState().histories.at(-1)!.pathname === `/p${pushCount}`) break;
       }
+      await lastPush;
       expect(
         router.stores.history.getState().histories.at(-1)!.pathname,
         `queue dead — ${failureContext}`

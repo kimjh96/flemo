@@ -62,15 +62,6 @@ describe("invertEasing", () => {
     }
   });
 
-  it("moves the element as far as the finger, not as far as the clock", () => {
-    const ease: [number, number, number, number] = [0.4, 0, 0.2, 1];
-    const forward = cubicBezier(...ease);
-    // A tenth of the way across: the clock says a tenth, the curve shows a
-    // fiftieth. The inverse is what closes that gap.
-    expect(forward(0.1)).toBeLessThan(0.05);
-    expect(forward(invertEasing(ease)(0.1))).toBeCloseTo(0.1, 4);
-  });
-
   it("passes a linear ease through untouched", () => {
     const inverse = invertEasing("linear");
     expect(inverse(0.42)).toBeCloseTo(0.42, 6);

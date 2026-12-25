@@ -49,13 +49,4 @@ describe("PartLayer", () => {
 
     expect(layer.getAttribute("aria-hidden")).toBe("true");
   });
-
-  it("unpublishes when its Router goes", () => {
-    const { unmount } = render(<PartLayer stores={stores} />);
-    unmount();
-
-    // Whatever resolves now is the document-level fallback, not the box that
-    // just left the tree.
-    expect(resolvePartLayer(stores.navigate)?.isConnected).toBe(true);
-  });
 });

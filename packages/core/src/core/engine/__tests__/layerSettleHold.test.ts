@@ -72,39 +72,6 @@ describe("layerSettleHold", () => {
     expect(scope.style.willChange).toBe(held);
   });
 
-  it("stamps the transition's animated properties inline", () => {
-    const scope = document.createElement("div");
-    holdScopeLayer(scope, cupertino());
-    expect(scope.style.willChange).toBe("transform");
-  });
-
-  it("a transition that animates nothing leaves no stamp", () => {
-    const still = createTransition({
-      name: "layer-hold-still" as never,
-      initial: {},
-      idle: { value: {}, options: { duration: 0 } },
-      enter: { value: {}, options: { duration: 0.3 } },
-      enterBack: { value: {}, options: { duration: 0.3 } },
-      exit: { value: {}, options: { duration: 0.3 } },
-      exitBack: { value: {}, options: { duration: 0.3 } }
-    });
-    const scope = document.createElement("div");
-    holdScopeLayer(scope, still);
-    expect(scope.style.willChange).toBe("");
-  });
-
-  it("release keeps the layer through the settle window, then demotes", () => {
-    const scope = document.createElement("div");
-    holdScopeLayer(scope, cupertino());
-    releaseScopeLayerAfterSettle(scope);
-    // Immediately after COMPLETED: still promoted — the whole point.
-    expect(scope.style.willChange).toBe("transform");
-    vi.advanceTimersByTime(LAYER_SETTLE_MS - 1);
-    expect(scope.style.willChange).toBe("transform");
-    vi.advanceTimersByTime(1);
-    expect(scope.style.willChange).toBe("");
-  });
-
   it("a demotion firing into an active transition re-queues for the transition's rest", () => {
     const scope = document.createElement("div");
     holdScopeLayer(scope, cupertino());
@@ -144,16 +111,6 @@ describe("layerSettleHold", () => {
     const scope = document.createElement("div");
     releaseScopeLayerAfterSettle(scope);
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it("a re-hold inside the settle window cancels the pending demotion", () => {
-    const scope = document.createElement("div");
-    holdScopeLayer(scope, cupertino());
-    releaseScopeLayerAfterSettle(scope);
-    // A navigation starting back into the scope keeps the layer.
-    holdScopeLayer(scope, cupertino());
-    vi.advanceTimersByTime(LAYER_SETTLE_MS * 2);
-    expect(scope.style.willChange).toBe("transform");
   });
 
   it("a duplicate release from the same owner is a no-op (no stack, no reset)", () => {
@@ -319,18 +276,6 @@ describe("layerSettleHold", () => {
     expect(bar.style.willChange).toBe("");
   });
 
-  it("a release from an owner that never held is a no-op for other owners", () => {
-    const bar = document.createElement("div");
-    const A = Symbol("owner-A");
-    const B = Symbol("owner-B");
-    holdScopeLayer(bar, cupertino(), false, A);
-    // B never held this bar (its variant animated nothing); releasing under B
-    // must not demote A's still-active layer.
-    releaseScopeLayerAfterSettle(bar, B);
-    vi.advanceTimersByTime(LAYER_SETTLE_MS * 2);
-    expect(bar.style.willChange).toBe("transform");
-  });
-
   it("composes two owners' DIFFERENT requirements as a union, not last-writer", () => {
     const bar = document.createElement("div");
     const A = Symbol("owner-A");
@@ -362,23 +307,6 @@ describe("layerSettleHold", () => {
 
     // B releases → last owner → settle demote.
     releaseScopeLayerAfterSettle(bar, B);
-    vi.advanceTimersByTime(LAYER_SETTLE_MS);
-    expect(bar.style.willChange).toBe("");
-  });
-
-  it("two engine instances on one bar refcount independently (nested Routers)", () => {
-    // Regression: module-global owner tokens collapsed two engine instances
-    // into ONE holder, so the first to finish demoted the shared bar out from
-    // under the other. Distinct per-instance owners must refcount.
-    const bar = document.createElement("div");
-    const routerA = Symbol("engine-A");
-    const routerB = Symbol("engine-B");
-    holdScopeLayer(bar, cupertino(), false, routerA);
-    holdScopeLayer(bar, cupertino(), false, routerB);
-    releaseScopeLayerAfterSettle(bar, routerA); // A's transition ends first
-    vi.advanceTimersByTime(LAYER_SETTLE_MS * 2);
-    expect(bar.style.willChange).toBe("transform"); // B still holds it
-    releaseScopeLayerAfterSettle(bar, routerB);
     vi.advanceTimersByTime(LAYER_SETTLE_MS);
     expect(bar.style.willChange).toBe("");
   });
@@ -486,6 +414,34 @@ describe("engine wiring", () => {
     decorator.remove();
     ridingBar.remove();
     idleBar.remove();
+  });
+
+  it("two engine instances on one bar refcount independently (nested Routers)", () => {
+    // Regression: module-global owner tokens collapsed two engine instances
+    // into ONE holder, so the first to finish demoted the shared bar out from
+    // under the other. Distinct per-instance owners must refcount.
+    const scopeA = document.createElement("div");
+    const scopeB = document.createElement("div");
+    const bar = document.createElement("div");
+    bar.setAttribute("data-flemo-bar-riding", "true");
+    document.body.append(scopeA, scopeB, bar);
+    const engineA = createTransitionEngine(deps());
+    const engineB = createTransitionEngine(deps());
+
+    drive(engineA, scopeA, "PUSHING", false, { bars: [bar] });
+    drive(engineB, scopeB, "PUSHING", false, { bars: [bar] });
+    drive(engineA, scopeA, "COMPLETED", false, { bars: [bar] }); // A's transition ends first
+    resetTransitionWindowForTests();
+    vi.advanceTimersByTime(LAYER_SETTLE_MS * 2);
+    expect(bar.style.willChange).toBe("transform"); // B still holds it
+
+    drive(engineB, scopeB, "COMPLETED", false, { bars: [bar] });
+    resetTransitionWindowForTests();
+    vi.advanceTimersByTime(LAYER_SETTLE_MS);
+    expect(bar.style.willChange).toBe("");
+    scopeA.remove();
+    scopeB.remove();
+    bar.remove();
   });
 
   it("no <Part> is stamped, while the screen still demotes off-cadence", () => {

@@ -210,16 +210,6 @@ describe("anchorNativeTransitionStart", () => {
     return { rafCbs, raf };
   };
 
-  it("the first tick holds every fresh clock in the future (from-pose through the release block)", () => {
-    const fresh = makeAnimation(2);
-    const { rafCbs, raf } = queuedRaf();
-    const detach = anchorNativeTransitionStart(() => [host([fresh])]);
-    rafCbs.shift()!(0); // HOLD: the block's own present now shows the from pose
-    expect(fresh.startTime).toBe(1000 + GUARD);
-    detach();
-    raf.mockRestore();
-  });
-
   it("the restore tick lands the clock on base+allowance and reports the block", () => {
     const fresh = makeAnimation(2);
     const { rafCbs, raf } = queuedRaf();
@@ -384,8 +374,10 @@ describe("anchorNativeTransitionStart", () => {
     rafCbs.shift()!(0); // hold
     const heldStart = fresh.startTime;
     expect(heldStart).toBe(1000 + GUARD);
+    const scheduled = rafCbs.length;
     const detachSecond = anchorNativeTransitionStart(() => [host([fresh])]);
-    expect(fresh.startTime).toBe(heldStart); // startAnchored remembers the object
+    expect(rafCbs).toHaveLength(scheduled); // startAnchored remembers the object
+    expect(fresh.startTime).toBe(heldStart);
     detach();
     detachSecond();
     raf.mockRestore();

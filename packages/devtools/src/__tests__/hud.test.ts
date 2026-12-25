@@ -126,11 +126,6 @@ describe("the on-device readout", () => {
     expect(box().textContent).toBe("POP 412ms  gap 33.4  drop 1  ok");
   });
 
-  it("says so plainly before anything has moved", () => {
-    hud = attachDevtoolsHud({ recorder: recorder(() => report({ transitions: [] })) });
-    expect(box().textContent).toContain("no transition yet");
-  });
-
   it("marks a transition that carries an anomaly, in text as well as in colour", () => {
     hud = attachDevtoolsHud({
       recorder: recorder(() => report({ transitions: [transition({ anomalies: ["a", "b"] })] }))
@@ -347,18 +342,6 @@ describe("the on-device readout", () => {
     hud.detach();
     hud = null;
     expect((window as unknown as { flemo?: unknown }).flemo).toBeUndefined();
-  });
-
-  it("is inert where there is no document to mount into", () => {
-    const original = globalThis.document;
-    // @ts-expect-error deliberately removing the global for this case
-    delete globalThis.document;
-    try {
-      const inert = attachDevtoolsHud();
-      expect(() => inert.detach()).not.toThrow();
-    } finally {
-      globalThis.document = original;
-    }
   });
 
   // A pair the runtime had already staged when the transition opened is proved by

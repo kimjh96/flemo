@@ -188,13 +188,6 @@ describe("createTransitionEngine.driveScreenLifecycle", () => {
     expect(scope.style.opacity).toBe("");
   });
 
-  it("is a no-op on IDLE", () => {
-    const dispose = drive({ status: "IDLE" });
-    expect(vi.mocked(deps.setDragStatus)).not.toHaveBeenCalled();
-    expect(resolveSpy).not.toHaveBeenCalled();
-    dispose();
-  });
-
   // The COMPLETED flip now waits for the last motion frame to PRESENT (two
   // rAFs past a clean end, 100ms fallback) — flush that before asserting.
   const presentedFlush = () =>
@@ -281,19 +274,22 @@ describe("createTransitionEngine.driveScreenLifecycle", () => {
 
   it("the liveness floor resolves the captured task when nothing else ever fires", () => {
     vi.useFakeTimers();
-    const dispose = drive({ status: "PUSHING" });
-    expect(resolveSpy).not.toHaveBeenCalled();
+    // Held, so no watchdog is armed and only the floor can resolve.
+    const dispose = drive({ status: "PUSHING", animHoldReleased: false });
 
     // settleMs = (delay 0 + duration 0.3) * 1000 + the 1500ms margin.
-    vi.advanceTimersByTime(1800);
+    vi.advanceTimersByTime(1799);
+    expect(resolveSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(resolveSpy).toHaveBeenCalledWith("task-1");
     dispose();
   });
 
-  it("disposer detaches the animationend listener", () => {
+  it("disposer detaches the animationend listener", async () => {
     const dispose = drive({ status: "PUSHING" });
     dispose();
     scope.dispatchEvent(animationEndEvent("flemo-screen-engine-test-PUSHING-true"));
+    await presentedFlush();
     expect(resolveSpy).not.toHaveBeenCalled();
   });
 

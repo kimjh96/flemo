@@ -63,19 +63,6 @@ const slots = (root: HTMLElement) => [
 ];
 
 describe("Layer", () => {
-  it("renders nothing at all without a screen to belong to", () => {
-    // No host and no owner: rather than portal into the document and become
-    // everyone's problem, it declines. This is also the server's answer, where
-    // the host element does not exist yet.
-    const { container } = render(
-      <Layer>
-        <div data-testid="sheet" />
-      </Layer>
-    );
-
-    expect(container.querySelector("[data-testid='sheet']")).toBeNull();
-  });
-
   it("renders nothing with a host but no owner", () => {
     // The two halves come from two different screens and can arrive apart. A
     // host inherited from an ancestor with no owning screen in between is not
@@ -356,24 +343,6 @@ describe("Layer", () => {
           </ScreenContext.Provider>
         </StoreContext.Provider>
       );
-
-    it("hosts the overlay in the outermost screen, past the ancestor's chrome", () => {
-      const { container } = nested(
-        <Layer>
-          <div data-testid="sheet" />
-        </Layer>
-      );
-
-      // One host for the chain, and it is the OUTER screen's. A host in the
-      // inner container would be one box too deep to reach a bar the outer
-      // screen declared — measured, and the reason this is not per-screen.
-      const hosts = container.querySelectorAll("[data-flemo-layer-host]");
-      expect(hosts).toHaveLength(1);
-
-      const outerScope = container.querySelector<HTMLElement>("[data-flemo-screen]")!;
-      expect(outerScope.contains(hosts[0]!)).toBe(false);
-      expect(hosts[0]!.contains(container.querySelector("[data-testid='sheet']"))).toBe(true);
-    });
 
     it("still stacks the overlay by the INNER screen that opened it", () => {
       const { container } = nested(

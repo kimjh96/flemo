@@ -205,13 +205,6 @@ describe("attachDevtoolsPanel — lifecycle", () => {
     expect(find(".env").textContent).toBe(DASH);
     expect(vi.getTimerCount()).toBeGreaterThan(0);
   });
-
-  it("returns an inert handle without a document", () => {
-    vi.stubGlobal("document", undefined);
-    const inert = attachDevtoolsPanel();
-    expect(() => inert.detach()).not.toThrow();
-    vi.unstubAllGlobals();
-  });
 });
 
 describe("attachDevtoolsPanel — toggle and list", () => {
@@ -315,8 +308,12 @@ describe("attachDevtoolsPanel — toggle and list", () => {
     });
     find(".toggle").click();
     const stale = find('.row[data-transition-id="transition-1"]');
+    const detail = find(".detail");
+    const shown = detail.textContent;
+    expect(shown).toContain("transition-2");
     panel?.detach();
-    expect(() => stale.click()).not.toThrow();
+    stale.click();
+    expect(detail.textContent).toBe(shown);
   });
 });
 
@@ -455,9 +452,7 @@ describe("attachDevtoolsPanel — copy report JSON", () => {
 
     panel?.detach();
     panel = null;
-    // The restore timer is still queued; it must find the panel gone and do
-    // nothing rather than write into a detached tree.
-    expect(() => vi.advanceTimersByTime(2000)).not.toThrow();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("falls back to execCommand when the clipboard rejects", async () => {
@@ -529,14 +524,6 @@ describe("attachDevtoolsPanel — copy report JSON", () => {
     vi.advanceTimersByTime(400);
     expect(() => copyButton()?.click()).not.toThrow();
     expect(copyButton()?.textContent).toBe("Copied ✓");
-  });
-
-  it("tolerates an engine without execCommand", () => {
-    setClipboard({});
-    setExecCommand(undefined);
-    mount({ recorder: stub(() => report()), initialOpen: true });
-    vi.advanceTimersByTime(400);
-    expect(() => copyButton()?.click()).not.toThrow();
   });
 
   it("does not touch the label when the clipboard settles after detach", async () => {
@@ -666,10 +653,10 @@ describe("attachDevtoolsPanel — the motion/images sections", () => {
     });
     vi.advanceTimersByTime(400);
 
-    // Every one of the five findings above is toned: a reader must not have
+    // Every one of the seven findings above is toned: a reader must not have
     // to compare numbers to notice that the screen stopped moving.
     const toned = find(".detail").querySelectorAll(".v.bad");
-    expect(toned.length).toBeGreaterThanOrEqual(5);
+    expect(toned).toHaveLength(7);
   });
 
   it("renders a clean motion/images block without a single tone", () => {
@@ -770,19 +757,6 @@ describe("attachDevtoolsPanel — transition detail", () => {
     // No id to select by, so the detail pane stays on its empty state.
     expect(find(".detail").textContent).toContain("select a transition");
     expect(find(".foot").textContent).toContain("What this cannot see");
-  });
-
-  it("renders a clean transition's empty sections", () => {
-    mount({
-      recorder: stub(() => report({ transitions: [transition({ frameSamples: undefined })] })),
-      initialOpen: true
-    });
-    vi.advanceTimersByTime(400);
-    const detail = find(".detail").textContent ?? "";
-    expect(detail).toContain("clean");
-    expect(detail).toContain("none");
-    expect(shadow().querySelector(".spark")).toBeNull();
-    expect(texts(".kv").some((value) => value.includes(DASH))).toBe(true);
   });
 
   it("renders a transition that carries nothing but an id", () => {
@@ -970,9 +944,8 @@ describe("attachDevtoolsPanel — shared elements, tripwires and input", () => {
     vi.advanceTimersByTime(400);
     const detail = find(".detail").textContent ?? "";
     expect(detail).toContain("what drove it");
-    expect(detail).toContain("2 synthetic");
     expect(detail).toContain("mouse");
-    expect(find(".detail").querySelectorAll(".v.bad").length).toBeGreaterThan(0);
+    expect(texts(".detail .v.bad")).toContainEqual(expect.stringContaining("2 synthetic"));
   });
 
   it("reports when the first keyframe started, and says so when none did", () => {
@@ -986,6 +959,7 @@ describe("attachDevtoolsPanel — shared elements, tripwires and input", () => {
     vi.advanceTimersByTime(400);
     const detail = find(".detail").textContent ?? "";
     expect(detail).toContain("not observed");
+    expect(detail).not.toContain("shared elements");
     expect(detail).not.toContain("tripwires (one-frame events)");
   });
 

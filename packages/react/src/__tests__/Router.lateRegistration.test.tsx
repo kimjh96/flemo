@@ -30,6 +30,15 @@ const fade = (name: string) =>
     exitBack: { value: { opacity: 1 }, options: { duration: 0.2 } }
   });
 
+// jsdom parses the whole compiled sheet again at every registration, which took
+// nearly all of this file's time and came close to the timeout on a busy
+// machine. Nothing here reads a style, so the sheet's tag exists up front with a
+// type jsdom leaves as text; the engine writes into it all the same.
+const sheet = document.createElement("style");
+sheet.type = "text/plain";
+sheet.setAttribute("data-flemo", "");
+document.head.appendChild(sheet);
+
 let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});

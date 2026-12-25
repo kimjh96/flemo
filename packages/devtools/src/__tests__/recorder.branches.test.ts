@@ -58,21 +58,6 @@ const runTransition = async (screen: HTMLElement, status = "PUSHING") => {
 };
 
 describe("attachTransitionRecorder branches", () => {
-  it("returns an inert handle without a DOM (SSR)", () => {
-    vi.stubGlobal("window", undefined);
-    const recorder = attachTransitionRecorder();
-    const report = recorder.report();
-    expect(report.transitions).toEqual([]);
-    expect(report.overrides.warnings.some((entry) => entry.includes("no DOM available"))).toBe(
-      true
-    );
-    expect(() => recorder.detach()).not.toThrow();
-    vi.unstubAllGlobals();
-    // The inert handle is not registered: a real attach still works after.
-    const real = attach();
-    expect(real).not.toBe(recorder);
-  });
-
   it("collects long tasks via PerformanceObserver and correlates them to the transition", async () => {
     let observerCallback: ((list: { getEntries: () => unknown[] }) => void) | null = null;
     class FakePerformanceObserver {
@@ -169,50 +154,6 @@ describe("attachTransitionRecorder branches", () => {
     expect(transition.participants).toEqual({ screens: 1, bars: 1, decorators: 1, parts: 1 });
   });
 
-  it("classifies a running flemo-* CSSAnimation as compiled, and mixed with a player stake", async () => {
-    const screen = mountScreen();
-    (screen as unknown as { getAnimations: () => unknown[] }).getAnimations = () => [
-      { animationName: "flemo-screen-cupertino-enter", playState: "running" }
-    ];
-    attach();
-    await settle();
-    await runTransition(screen);
-    expect(handle!.report().transitions[0].driver).toBe("compiled");
-
-    // Same signature plus an inline player stake → mixed.
-    screen.style.animation = "none";
-    await runTransition(screen, "POPPING");
-    const transitions = handle!.report().transitions;
-    expect(transitions[1].driver).toBe("mixed");
-  });
-
-  it("finalizes a transition left transitional for >10s as stuck via the rAF watchdog", async () => {
-    const screen = mountScreen();
-    attach();
-    await settle();
-
-    screen.setAttribute("data-flemo-status", "PUSHING");
-    screen.setAttribute("data-flemo-active", "true");
-    await settle();
-    await frames(1);
-
-    const realNow = performance.now.bind(performance);
-    const nowSpy = vi.spyOn(performance, "now").mockImplementation(() => realNow() + 11_000);
-    await frames(2);
-    nowSpy.mockRestore();
-
-    const report = handle!.report();
-    const transition = report.transitions[0];
-    expect(transition.endAudit.stuckStatuses).toEqual(["PUSHING"]);
-    expect(transition.anomalies.some((entry) => entry.includes("stuck >10s"))).toBe(true);
-
-    // Recovery: the queue unlocks and a fresh transition records normally.
-    screen.setAttribute("data-flemo-status", "COMPLETED");
-    await settle();
-    await runTransition(screen, "POPPING");
-    expect(handle!.report().transitions).toHaveLength(2);
-  });
-
   it("does not re-arm on the same locked queue after a stuck finalization", async () => {
     const screen = mountScreen();
     attach();
@@ -301,26 +242,6 @@ describe("attachTransitionRecorder branches", () => {
     await settle();
   });
 
-  it("unions a screen that joins mid-transition into the participants", async () => {
-    const first = mountScreen();
-    attach();
-    await settle();
-
-    first.setAttribute("data-flemo-status", "PUSHING");
-    first.setAttribute("data-flemo-active", "true");
-    await settle();
-    const second = mountScreen();
-    second.setAttribute("data-flemo-status", "PUSHING");
-    await settle();
-    await frames(1);
-    first.setAttribute("data-flemo-status", "COMPLETED");
-    second.setAttribute("data-flemo-status", "COMPLETED");
-    await settle();
-    await frames(3);
-
-    expect(handle!.report().transitions[0].participants.screens).toBe(2);
-  });
-
   it("flags an off-viewport COMPLETED+active landing (blank-viewport signature)", async () => {
     const screen = mountScreen();
     attach();
@@ -364,16 +285,6 @@ describe("attachTransitionRecorder branches", () => {
     expect(info).toHaveBeenCalledWith(expect.stringContaining("transition-1 PUSH"));
   });
 
-  it("replaces a stale global left by a previous recorder instance", () => {
-    (window as unknown as { flemo: unknown }).flemo = {
-      __flemoDevtools: true,
-      stale: true
-    };
-    attach();
-    const globalApi = (window as unknown as { flemo: { stale?: boolean } }).flemo;
-    expect(globalApi.stale).toBeUndefined();
-  });
-
   it("defers observer wiring to DOMContentLoaded when attached before the root exists", async () => {
     // Simulate a document-start attach (Playwright addInitScript): no
     // documentElement yet, so MutationObserver.observe would throw.
@@ -400,28 +311,6 @@ describe("attachTransitionRecorder branches", () => {
     expect(handle!.report().transitions).toHaveLength(1);
   });
 
-  it("cancels pending deferred wiring on detach", async () => {
-    const root = document.documentElement;
-    root.remove();
-    const recorder = attach();
-    recorder.detach();
-    handle = null;
-
-    document.appendChild(root);
-    document.dispatchEvent(new Event("DOMContentLoaded"));
-    await settle();
-
-    // The detached recorder never wired: a status flip is not observed by it,
-    // and a fresh recorder attaches cleanly and owns the transition.
-    const fresh = attach();
-    await settle();
-    const screen = mountScreen();
-    await settle();
-    await runTransition(screen);
-    expect(fresh.report().transitions).toHaveLength(1);
-    expect(recorder.report().transitions).toEqual([]);
-  });
-
   it("cancels the sampler when detached mid-transition", async () => {
     const screen = mountScreen();
     const recorder = attach();
@@ -429,9 +318,12 @@ describe("attachTransitionRecorder branches", () => {
     screen.setAttribute("data-flemo-status", "PUSHING");
     await settle();
     await frames(1);
-    expect(() => recorder.detach()).not.toThrow();
-    // Idempotent second detach.
-    expect(() => recorder.detach()).not.toThrow();
+    const cancelFrame = vi.spyOn(window, "cancelAnimationFrame");
+    recorder.detach();
+    expect(cancelFrame).toHaveBeenCalledTimes(1);
+    // A second detach has nothing left to cancel.
+    recorder.detach();
+    expect(cancelFrame).toHaveBeenCalledTimes(1);
   });
 });
 

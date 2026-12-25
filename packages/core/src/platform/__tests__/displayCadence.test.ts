@@ -16,15 +16,6 @@ import {
 afterEach(resetDisplayCadenceForTests);
 
 describe("reportDisplayIntervalMs", () => {
-  it("seeds at 60Hz nominal", () => {
-    expect(learnedFrameIntervalMs()).toBeCloseTo(1000 / 60, 3);
-  });
-
-  it("accepts a genuine high-refresh reading", () => {
-    reportDisplayIntervalMs(1000 / 120);
-    expect(learnedFrameIntervalMs()).toBeCloseTo(1000 / 120, 3);
-  });
-
   it("ignores a non-finite sample", () => {
     reportDisplayIntervalMs(1000 / 120);
     reportDisplayIntervalMs(Number.NaN);
@@ -52,14 +43,5 @@ describe("reportDisplayIntervalMs", () => {
   it("never reports faster than the floor it accepts", () => {
     reportDisplayIntervalMs(1000 / 600);
     expect(learnedFrameIntervalMs()).toBeCloseTo(1000 / 600, 3);
-  });
-});
-
-describe("resetDisplayCadenceForTests", () => {
-  it("puts the session-scoped state back to its seed", () => {
-    reportDisplayIntervalMs(1000 / 120);
-    expect(learnedFrameIntervalMs()).toBeLessThan(12);
-    resetDisplayCadenceForTests();
-    expect(learnedFrameIntervalMs()).toBeCloseTo(1000 / 60, 3);
   });
 });

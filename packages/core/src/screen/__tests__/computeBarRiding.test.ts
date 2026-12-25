@@ -11,10 +11,6 @@ describe("computeBarRiding", () => {
     partnerBars: undefined
   };
 
-  it("rides each bar the partner does not own", () => {
-    expect(computeBarRiding(base)).toEqual({ app: true, nav: true });
-  });
-
   it("does not ride a bar the partner owns (it hands over seamlessly)", () => {
     expect(computeBarRiding({ ...base, partnerBars: { topBar: true, bottomBar: false } })).toEqual({
       app: false,

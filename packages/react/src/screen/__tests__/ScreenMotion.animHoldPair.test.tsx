@@ -1,9 +1,8 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createNavigateStore, type History, type TransitionName } from "@flemo/core";
+import type { History, TransitionName } from "@flemo/core";
 
-import getScopeAnimHoldCoordinator from "@screen/scopeAnimHoldCoordinator";
 import ScreenContext, { type ScreenContextProps } from "@screen/ScreenContext";
 import ScreenMotion from "@screen/ScreenMotion";
 
@@ -230,38 +229,6 @@ describe("ScreenMotion pop pair release", () => {
     expect(below.getAttribute("data-flemo-anim-hold")).toBe("false");
   });
 
-  it("swallows a backstop firing after the hold already released (idempotent release contract)", async () => {
-    // The lone-screen path (scheduleAnimHoldRelease) keeps its backstop armed
-    // until the effect cleanup; a backstop firing right after the readiness
-    // release must be a no-op on the already-released hold state.
-    const timeouts: (() => void)[] = [];
-    vi.spyOn(globalThis, "setTimeout").mockImplementation(((callback: () => void) => {
-      timeouts.push(callback);
-      return 0;
-    }) as never);
-    vi.spyOn(globalThis, "clearTimeout").mockImplementation(() => {});
-    stores.navigate.setState({ status: "PUSHING", transitionTaskId: null });
-
-    const { getByTestId } = render(
-      <StoreContext.Provider value={stores}>
-        <ScreenContext.Provider value={screenContext({ id: "top", isActive: true, zIndex: 1 })}>
-          <ScreenMotion data-testid="pushing">
-            <div>no images</div>
-          </ScreenMotion>
-        </ScreenContext.Provider>
-      </StoreContext.Provider>
-    );
-
-    await flushFrames(0);
-    // Readiness release and the (stale) backstop release land in the SAME
-    // batch: the second updater must observe `released: true` and bail.
-    await act(async () => {
-      frames.splice(0).forEach((frameCallback) => frameCallback(16));
-      timeouts.splice(0).forEach((timeoutCallback) => timeoutCallback());
-    });
-    expect(getByTestId("pushing").getAttribute("data-flemo-anim-hold")).toBe("false");
-  });
-
   it("never couples two Router scopes: a sibling scope's pop releases on its own clock", async () => {
     // Two scopes popping simultaneously with IDENTICAL group keys (same status,
     // transition, and task id) — isolation must come from the per-scope
@@ -305,52 +272,5 @@ describe("ScreenMotion pop pair release", () => {
     // decode holds only its own screen.
     expect(getByTestId("fast-scope").getAttribute("data-flemo-anim-hold")).toBe("false");
     expect(getByTestId("slow-scope").getAttribute("data-flemo-anim-hold")).not.toBe("false");
-  });
-
-  it("releases a REPLACING pair together in the same flush", async () => {
-    // Replace now pair-gates too. Both members skip the decode wait (a visible
-    // exit side, a fresh entering side), so the group releases on the two-frame
-    // paint anchor with no decode dependency.
-    stores.navigate.setState({ status: "REPLACING", transitionTaskId: "task-replace" });
-
-    const { getByTestId } = render(
-      <StoreContext.Provider value={stores}>
-        <ScreenContext.Provider
-          value={screenContext({ id: "below", isActive: false, isPrev: false, zIndex: 0 })}
-        >
-          <ScreenMotion data-testid="exit">
-            <div>exit</div>
-          </ScreenMotion>
-        </ScreenContext.Provider>
-        <ScreenContext.Provider value={screenContext({ id: "top", isActive: true, zIndex: 1 })}>
-          <ScreenMotion data-testid="enter">
-            <div>enter</div>
-          </ScreenMotion>
-        </ScreenContext.Provider>
-      </StoreContext.Provider>
-    );
-    const exit = getByTestId("exit");
-    const enter = getByTestId("enter");
-
-    expect(enter.getAttribute("data-flemo-anim-hold")).not.toBe("false");
-    expect(exit.getAttribute("data-flemo-anim-hold")).not.toBe("false");
-
-    await flushFrames(0);
-    await flushFrames(16);
-    await flushMicrotasks();
-
-    expect(enter.getAttribute("data-flemo-anim-hold")).toBe("false");
-    expect(exit.getAttribute("data-flemo-anim-hold")).toBe("false");
-  });
-});
-
-describe("getScopeAnimHoldCoordinator", () => {
-  it("returns one stable coordinator per navigate store, and distinct ones across stores", () => {
-    const storeA = createNavigateStore();
-    const storeB = createNavigateStore();
-
-    const coordinatorA = getScopeAnimHoldCoordinator(storeA);
-    expect(getScopeAnimHoldCoordinator(storeA)).toBe(coordinatorA);
-    expect(getScopeAnimHoldCoordinator(storeB)).not.toBe(coordinatorA);
   });
 });

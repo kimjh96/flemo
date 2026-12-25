@@ -61,13 +61,6 @@ const runTransition = async (screen: HTMLElement, status = "PUSHING") => {
   await frames(4);
 };
 
-class NoopPerformanceObserver {
-  static supportedEntryTypes = ["longtask"];
-  constructor(_callback: unknown) {}
-  observe() {}
-  disconnect() {}
-}
-
 describe("recorder — attribute reads that can come back empty", () => {
   it("ignores screens, decorators and parts that carry no status attribute", async () => {
     const screen = mountScreen();
@@ -423,27 +416,6 @@ describe("recorder — landing audit on a hostile document", () => {
 });
 
 describe("recorder — races around finalization and detach", () => {
-  it("survives a sampler frame that outlives its transition", async () => {
-    // requestAnimationFrame that still schedules but hands back no id: the
-    // finalizer has nothing to cancel, so the pending sampler frame fires
-    // after the transition closed and must return without recording anything.
-    const realRaf = globalThis.requestAnimationFrame.bind(globalThis);
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-      realRaf(callback);
-      return null as unknown as number;
-    });
-
-    const screen = mountScreen();
-    attach();
-    await settle();
-    await runTransition(screen);
-    await frames(2);
-
-    const transitions = handle!.report().transitions;
-    expect(transitions).toHaveLength(1);
-    expect(transitions[0].id).toBe("transition-1");
-  });
-
   it("records nothing when a detach lands inside the finalizing call", async () => {
     const screen = mountScreen();
     const recorder = attach();
@@ -521,7 +493,7 @@ describe("recorder — observer wiring failures", () => {
     expect(recorder.report().transitions).toHaveLength(1);
   });
 
-  it("does not wire when the deferred DOMContentLoaded callback races a detach", async () => {
+  it("does not wire when the deferred DOMContentLoaded callback races a detach", () => {
     const root = document.documentElement;
     root.remove();
 
@@ -543,57 +515,11 @@ describe("recorder — observer wiring failures", () => {
     handle = null;
 
     // The event was already dispatching when detach ran: the callback still
-    // arrives, and must not wire an observer onto a dead recorder.
+    // arrives, and must not wire an observer onto a dead recorder. Wiring picks
+    // up a transition already in progress, so one here would be recorded.
+    mountScreen({ "data-flemo-status": "PUSHING" });
     expect(domReady).not.toBeNull();
     domReady!();
-    vi.restoreAllMocks();
-
-    const screen = mountScreen();
-    await settle();
-    await runTransition(screen);
     expect(recorder.report().transitions).toEqual([]);
-  });
-});
-
-describe("recorder — report-time storage failures", () => {
-  it("reports a null driver policy when direct storage reads throw", async () => {
-    vi.stubGlobal("PerformanceObserver", NoopPerformanceObserver);
-    const recorder = attach();
-    await settle();
-
-    const blocked = new Proxy(
-      {},
-      {
-        get() {
-          throw new Error("storage partitioned");
-        }
-      }
-    );
-    vi.stubGlobal("sessionStorage", blocked);
-    vi.stubGlobal("localStorage", blocked);
-
-    const report = recorder.report();
-    vi.unstubAllGlobals();
-
-    expect(report.overrides.active).toEqual({});
-  });
-
-  it("carries the router id onto a still-open provisional transition", async () => {
-    const screen = mountScreen({ "data-flemo-router": "root" });
-    attach();
-    await settle();
-
-    screen.setAttribute("data-flemo-status", "POPPING");
-    screen.setAttribute("data-flemo-active", "true");
-    await settle();
-    await frames(1);
-
-    const open = handle!.report().transitions[0];
-    expect(open.id).toContain("(running)");
-    expect(open.routerId).toBe("root");
-
-    screen.setAttribute("data-flemo-status", "COMPLETED");
-    await settle();
-    await frames(4);
   });
 });

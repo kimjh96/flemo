@@ -65,6 +65,7 @@ describe("observeViewportScrollHeight", () => {
     const onChange = vi.fn();
     const dispose = observeViewportScrollHeight(onChange);
 
+    viewportHeight = 900; // taller than the 800px document
     trigger();
 
     expect(onChange).toHaveBeenCalledWith(0, 0);

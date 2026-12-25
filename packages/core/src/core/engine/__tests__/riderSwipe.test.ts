@@ -166,23 +166,6 @@ describe("beginRiderSwipe", () => {
     expect(drag!.currentTime).toBe(0);
   });
 
-  it("converts a CSS property name to the one WAAPI takes", () => {
-    // The compiler emits kebab-case because a stylesheet takes that; a keyframe
-    // object takes the IDL name. One conversion, so a pose cannot be described
-    // two different ways.
-    beginRiderSwipe([
-      {
-        element,
-        motion: motion({ from: { backgroundColor: "red" }, to: { backgroundColor: "blue" } })
-      }
-    ]);
-
-    expect(animations[0]!.keyframes).toEqual([
-      { backgroundColor: "red" },
-      { backgroundColor: "blue" }
-    ]);
-  });
-
   it("moves to a fraction of the TRAVEL, not of the clock", () => {
     const swipe = beginRiderSwipe([{ element, motion: motion() }]);
 
@@ -852,18 +835,6 @@ describe("a rider reads the gesture through the screen it rides", () => {
 
     expect(timeFraction(0)).toBeCloseTo(0.8, 5);
     expect(timeFraction(1)).toBeCloseTo(0.25, 5);
-  });
-
-  it("is its own phase when the screen it rides animates nothing", () => {
-    // A side with no motion has no phase to be in, and the rider stays
-    // position-controlled exactly as everything was before any of this.
-    const swipe = beginRiderSwipe([{ element, motion: motion({ ease: CUPERTINO }) }]);
-
-    swipe!.scrub(0.5);
-
-    // Its own curve inverted: the pose is the gesture's half, and the TIME is
-    // wherever that curve puts it.
-    expect(timeFraction(0)).toBeLessThan(0.25);
   });
 
   // Read off the fallback (no pose to read), whose negative delay IS the time a

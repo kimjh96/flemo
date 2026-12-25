@@ -2,11 +2,11 @@
 
 `resolvePlatformProfile()` in `packages/core/src/platform/profile.ts` computes the engine's per-browser decisions. The `flemo:*` overrides were removed on 2026-08-31, so the computed default is the whole behavior and there is no override to fall back on. When you change a default, update the suite that pins it.
 
-The values below are asserted in `packages/core/src/core/engine/__tests__/platformDefaults.test.ts` (not executed for this assessment). The suite simulates each environment in jsdom, so it establishes the decision, not its effect on a device.
+The values below are asserted in `packages/core/src/platform/__tests__/profile.test.ts` and `packages/core/src/core/engine/__tests__/platformDefaults.test.ts` (not executed for this assessment). The suites simulate each environment in jsdom, so they establish the decision, not its effect on a device.
 
 ## Values by environment
 
-A dash means that the suite does not assert the combination. Read `profile.ts` for those.
+A dash means that neither suite asserts the combination. Read `profile.ts` for those.
 
 | Environment | `renderSettleGate` | `atomicReleaseFlip` | `deferReleaseCommit` and `parkOver` | `imageDecodeOffload` |
 | --- | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Passing `authoredNativeDriver: true` turns `atomicReleaseFlip` on for a non-Blin
 
 ## Reasons recorded in the source
 
-These come from the suite's comments:
+These come from the comments in the suites and in `profile.ts`:
 
 - **Render-settle gate:** desktop Safari presents the compiled animation from the main thread, so a heavy entering mount consumes the opening unless the release waits for it. A Mac platform alone must not arm the gate, because Blink's compiled animation runs on the compositor and rides through main-thread stalls.
 - **Atomic release flip:** Blink is excluded because its compositor-driven animation does not age during a main-thread gap.

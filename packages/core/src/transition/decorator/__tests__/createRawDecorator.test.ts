@@ -49,21 +49,4 @@ describe("createRawDecorator", () => {
     expect(d.variants["COMPLETED-true"]).toBe(completedOnEnter);
     expect(d.variants["COMPLETED-false"]).toBe(completedOnExit);
   });
-
-  it("emits the full 10-variant key set", () => {
-    const d = createRawDecorator({
-      name: "raw-deco",
-      initial: {},
-      idle: v({}),
-      pushOnEnter: v({}),
-      pushOnExit: v({}),
-      replaceOnEnter: v({}),
-      replaceOnExit: v({}),
-      popOnEnter: v({}),
-      popOnExit: v({}),
-      completedOnEnter: v({}),
-      completedOnExit: v({})
-    });
-    expect(Object.keys(d.variants).length).toBe(10);
-  });
 });

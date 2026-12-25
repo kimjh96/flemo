@@ -279,6 +279,7 @@ describe("a swipe declared with nothing but a direction", () => {
     await drag(controller, [200, 300]);
     controller.pointerUp(event({ clientX: 300, clientY: 100, timeStamp: 9000 }));
     await flush();
+    await endRelease();
 
     // Well past the default, nowhere near this transition's own.
     expect(back).not.toHaveBeenCalled();
@@ -371,6 +372,7 @@ describe("a swipe declared with nothing but a direction", () => {
 
     controller.pointerCancel(event({ clientX: 300, clientY: 100 }));
     await flush();
+    await endRelease();
 
     expect(back).not.toHaveBeenCalled();
     // Handed back all the same, so the next transition's own keyframe outranks

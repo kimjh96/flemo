@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
-
 // DEVTOOLS MUST NOT REACH A VISITOR.
 //
 // The package resolves `@flemo/devtools/react` to a component that renders null
@@ -20,30 +18,28 @@ import { waitForNavIdle } from "./helpers/flemo";
 // The shell mounts `<FlemoDevtools />` unconditionally and outside the <Slot>,
 // which is the whole point of the component: there is no guard for a consumer
 // to get wrong, and this test is what says so.
-test.describe("devtools in a production build", () => {
-  test("the shell mounts no devtools surface, on any route", async ({ page }) => {
-    await page.goto("/en");
-    await waitForNavIdle(page);
-    // Give a lazy import every chance to land before concluding it did not.
-    await page.waitForTimeout(1500);
+// The attribute every devtools panel carries. Its name is a string in the
+// package, so it survives minifying and marks the code that draws one.
+const DEVTOOLS_PANEL_ATTR = "data-flemo-devtools-panel";
 
-    expect(await page.locator("[data-flemo-devtools-panel]").count()).toBe(0);
-
-    await page.goto("/en/playground");
-    await waitForNavIdle(page);
-    await page.waitForTimeout(1500);
-    expect(await page.locator("[data-flemo-devtools-panel]").count()).toBe(0);
+test("no route loads the devtools or mounts them", { tag: "@desktop" }, async ({ page }) => {
+  // Read from the scripts as well as the page: a chunk that carries the panel
+  // has already reached the visitor, whether or not anything mounted it.
+  const scripts: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script") scripts.push(response.text());
   });
 
-  // `?devtools=on` was the playground's opt-in and is retired: the component
-  // mounts unconditionally now, so the query is residue in a bookmark. It is
-  // still driven here because a dead flag reappearing as a live one would be a
-  // way back into a public chunk.
-  test("asking for it changes nothing, because there is nothing to ask for", async ({ page }) => {
-    await page.goto("/en/playground?devtools=on");
-    await waitForNavIdle(page);
-    await page.waitForTimeout(1500);
+  // `?devtools=on` was the playground's opt-in and is retired. It is driven here
+  // because a dead flag coming back to life would be a way into a public chunk.
+  for (const route of ["/en", "/en/playground?devtools=on"]) {
+    scripts.length = 0;
+    // Network idle, so a lazy import has landed before it is said not to exist.
+    await page.goto(route, { waitUntil: "networkidle" });
 
-    expect(await page.locator("[data-flemo-devtools-panel]").count()).toBe(0);
-  });
+    const sources = await Promise.all(scripts);
+    expect(sources.length).toBeGreaterThan(0);
+    expect(sources.filter((source) => source.includes(DEVTOOLS_PANEL_ATTR))).toEqual([]);
+    await expect(page.locator(`[${DEVTOOLS_PANEL_ATTR}]`)).toHaveCount(0);
+  }
 });

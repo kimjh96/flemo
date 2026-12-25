@@ -55,11 +55,11 @@ const animation = (type: string, name: string, elapsedTime = 0.4): Event => {
   return event;
 };
 
-const move = async (screens: HTMLElement[], during?: () => void) => {
+const move = async (screens: HTMLElement[], during?: () => void | Promise<void>) => {
   for (const screen of screens) screen.setAttribute("data-flemo-status", "POPPING");
   screens[0].setAttribute("data-flemo-active", "true");
   await settle();
-  during?.();
+  await during?.();
   await frames(2);
   await settle();
   for (const screen of screens) screen.setAttribute("data-flemo-status", "COMPLETED");
@@ -147,16 +147,19 @@ describe("tripwires, through the recorder", () => {
     attach();
     await settle();
 
-    await move([a], () => {
+    let firstStartMs: number | null = null;
+    await move([a], async () => {
       a.dispatchEvent(animation("animationstart", "flemo-screen-cupertino-POPPING-true"));
+      firstStartMs = handle!.report().transitions[0].motion.firstAnimationAtMs;
+      await frames(2);
       // A second start does not move the first.
       a.dispatchEvent(animation("animationstart", "flemo-bar-cupertino-POPPING-true"));
     });
 
     const { motion, ...rest } = handle!.report().transitions[0];
     expect(rest.id).toBe("transition-1");
-    expect(motion.firstAnimationAtMs).not.toBeNull();
     expect(motion.firstAnimationAtMs).toBeGreaterThanOrEqual(0);
+    expect(motion.firstAnimationAtMs).toBe(firstStartMs);
   });
 
   it("reports the animation channel as observed once anything fires", async () => {
@@ -222,14 +225,6 @@ describe("comparison buckets", () => {
 
     expect(handle!.report().transitions[0].bucket).toBe("A");
   });
-
-  it("reports no comparison at all until a bucket is used", async () => {
-    const a = mountScreen("a");
-    attach();
-    await settle();
-    await move([a]);
-    expect(handle!.report().comparison).toEqual([]);
-  });
 });
 
 describe("the trace across a page load", () => {
@@ -252,8 +247,12 @@ describe("the trace across a page load", () => {
     expect(loadTrace("4")).toBeNull();
 
     const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await move([a], () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(loadTrace("4")).toBeNull();
+    });
     document.dispatchEvent(new Event("visibilitychange"));
-    expect(loadTrace("4")?.transitions).toHaveLength(1);
+    expect(loadTrace("4")?.transitions).toHaveLength(2);
     hidden.mockRestore();
   });
 

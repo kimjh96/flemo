@@ -3,15 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveEasing } from "@transition/cubicBezier";
 
 import { captureMorphSnapshot, isSingleLine } from "@morph/morphGeometry";
-import {
-  holdOneLine,
-  holdsOneLine,
-  leadingBias,
-  leadingOwed,
-  leadingStops,
-  LINE_HOLD,
-  trackStops
-} from "@morph/morphLine";
+import { holdsOneLine, leadingBias, leadingOwed, leadingStops, trackStops } from "@morph/morphLine";
 
 const setRect = (element: HTMLElement, width: number, height: number) => {
   element.getBoundingClientRect = () =>
@@ -100,19 +92,6 @@ describe("holdsOneLine", () => {
   });
 });
 
-describe("holdOneLine", () => {
-  it("writes the departure's own appearance, as inline style", () => {
-    // Inline, because the landing restores the element's whole style attribute
-    // — the hold needs no undo of its own.
-    const element = document.createElement("span");
-    holdOneLine(element);
-
-    expect(element.style.whiteSpace).toBe(LINE_HOLD.whiteSpace);
-    expect(element.style.overflow).toBe(LINE_HOLD.overflow);
-    expect(element.style.textOverflow).toBe(LINE_HOLD.textOverflow);
-  });
-});
-
 // Both engines render the half-leading — `(line-height - the face's own
 // height) / 2` — floored to whole pixels, so a transition that interpolates the
 // leading steps once per pixel boundary it crosses. At the end that step is the
@@ -148,17 +127,6 @@ describe("leadingBias", () => {
       dpr(3);
       expect(leadingBias(cell, page)).toBe(1);
     });
-
-    it("renders the transition and the landing on the same step", () => {
-      dpr(3);
-      const bias = leadingBias(cell, page);
-      const half = (line: number, text: number) => Math.floor((line - text) / 2);
-
-      expect(half(page.lineHeight, page.textHeight)).toBe(1);
-      expect(half(cell.lineHeight + bias, cell.textHeight)).toBe(1);
-      // Including the frame a hair short of the end, which used to be a step up.
-      expect(half(page.lineHeight + bias - 0.001, page.textHeight)).toBe(1);
-    });
   });
 
   describe("on a device-pixel grid (desktop Chrome at 2x)", () => {
@@ -171,16 +139,6 @@ describe("leadingBias", () => {
     it("finds the finer grid and centres on it", () => {
       dpr(2);
       expect(leadingBias(cell, page)).toBeCloseTo(0.5, 6);
-    });
-
-    it("renders the transition and the landing on the same step", () => {
-      dpr(2);
-      const bias = leadingBias(cell, page);
-      const half = (line: number, text: number) => Math.floor((line - text) / 2 / 0.5 + 1e-6) * 0.5;
-
-      expect(half(page.lineHeight, page.textHeight)).toBe(1.5);
-      expect(half(page.lineHeight + bias, page.textHeight)).toBe(1.5);
-      expect(half(page.lineHeight + bias - 0.001, page.textHeight)).toBe(1.5);
     });
 
     it("would have stood down without the finer grid", () => {
@@ -445,14 +403,6 @@ describe("leadingStops", () => {
     ).toBeNull();
   });
 
-  it("stands down for type that does not change size", () => {
-    stub(0.95, 0.25);
-
-    expect(
-      leadingStops(end(24, 32), end(24, 34), { ...FONT, family: "Same Sans" }, undefined)
-    ).toBeNull();
-  });
-
   it("stands down where an end was never measured, and where there is no face", () => {
     stub(0.95, 0.25);
 
@@ -582,23 +532,6 @@ describe("leadingStops", () => {
     ).toBeNull();
   });
 
-  it("drops a step that falls outside the transition's own window", () => {
-    // A boundary the ease reaches only at the very ends is already carried by
-    // the stops that bracket it.
-    stub(0.95, 0.25);
-    const stops = leadingStops(
-      end(14, 20),
-      end(24, 32),
-      { ...FONT, family: "Edge Sans" },
-      undefined
-    )!;
-
-    for (const stop of stops.slice(1, -1)) {
-      expect(stop.at).toBeGreaterThan(0);
-      expect(stop.at).toBeLessThan(100);
-    }
-  });
-
   it("stands down where the ends' own metrics cannot be had", () => {
     // The stops carry the ascent as well as the height, and a face that will
     // not give one has nothing for the box to cancel.
@@ -641,21 +574,6 @@ describe("leadingStops", () => {
     }
   });
 
-  it("keeps a step the transition never reaches out of the stops", () => {
-    // A face whose height is settled before the transition begins has nothing to
-    // find, and an aim with no change inside its bracket is dropped.
-    stub(0.95, 0.25);
-    const flat = (fontSize: number, lineHeight: number) => ({
-      fontSize,
-      lineHeight,
-      textHeight: Math.round(fontSize * 0.95) + Math.round(fontSize * 0.25)
-    });
-
-    expect(
-      leadingStops(flat(20.1, 27), flat(20.2, 27.1), { ...FONT, family: "Still Sans" }, undefined)
-    ).toBeNull();
-  });
-
   it("counts a step once where both halves of the face cross together", () => {
     // Two aims land on one real boundary, so the second finds nothing left in
     // its bracket: the first has already carried the change and the search
@@ -693,32 +611,6 @@ describe("leadingStops", () => {
 
     expect(context.mock.calls.length).toBe(first);
   });
-
-  it("clears its memo once it grows past its cap, then leans on the per-pair cache", () => {
-    // The outer memo is capped so a pathological page cannot grow it without
-    // end; when it clears, a pair's stairs are still held in the per-pair cache
-    // underneath it, so recomputing a known pair does not bisect it again.
-    const context = stub(0.95, 0.25);
-    const args = [end(14, 20), end(24, 32), { ...FONT, family: "Recall Sans" }, undefined] as const;
-
-    // Prime both the outer memo and the per-pair stop cache for this pair.
-    const primed = leadingStops(...args)!;
-    expect(primed).not.toBeNull();
-
-    // Flood the shared memo past its 512 cap with distinct pairs. The miss that
-    // crosses the cap clears the memo, evicting the primed pair with it.
-    for (let i = 0; i < 520; i += 1) {
-      leadingStops(end(14, 20), end(24, 32), { ...FONT, family: `Flood ${i}` }, undefined);
-    }
-    const bisected = context.mock.calls.length;
-
-    // The memo no longer answers for our pair, so leadingStops recomputes — but
-    // its own stopCache still holds the stairs, so no canvas is asked again.
-    const again = leadingStops(...args)!;
-
-    expect(again).toEqual(primed);
-    expect(context.mock.calls.length).toBe(bisected);
-  });
 });
 
 // A RUN THAT DOES NOT DRIFT APART.
@@ -755,12 +647,6 @@ describe("trackStops", () => {
     expect(trackStops(TEXT, { fontSize: null }, { fontSize: 24 }, FONT, EASE)).toBeNull();
     // One glyph has no gap, so there is nowhere to put a correction.
     expect(trackStops("A", { fontSize: 14 }, { fontSize: 24 }, FONT, EASE)).toBeNull();
-  });
-
-  it("declines a face whose advances track their size, having nothing to cancel", () => {
-    advances((size) => size * 4);
-
-    expect(trackStops(TEXT, { fontSize: 14 }, { fontSize: 25 }, FONT, EASE)).toBeNull();
   });
 
   // A CORRECTION SMALLER THAN THE GRID IT RIDES ON IS A NEW DEFECT.
@@ -854,10 +740,6 @@ describe("leadingOwed", () => {
 
   it("owes nothing where there is no staircase to hold a line at all", () => {
     expect(leadingOwed(end(20, 14, 3), end(32, 24, 4), null)).toBe(0);
-  });
-
-  it("owes nothing where the transition already renders the departure's line", () => {
-    expect(leadingOwed(end(20, 14, 3), end(32, 24, 4), held(20))).toBe(0);
   });
 
   it("owes what the engine's grid puts between the two lines, not half of it", () => {

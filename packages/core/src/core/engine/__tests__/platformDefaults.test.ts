@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolvePlatformProfile, settleGateActive } from "@platform/profile";
-import { reportInTransitionCadence, resetSteadySixtyForTests } from "@platform/steadySixtyCadence";
+import { resetSteadySixtyForTests } from "@platform/steadySixtyCadence";
 
 // EVERY PER-BROWSER DECISION, ASSERTED PER ENVIRONMENT.
 //
@@ -41,12 +41,6 @@ const setEnv = (over: {
   Object.defineProperty(window, "devicePixelRatio", { value: dpr, configurable: true });
 };
 
-/** Two qualifying running medians: what the steady-60 verdict needs. */
-const verifySteadySixty = () => {
-  reportInTransitionCadence(16.7);
-  reportInTransitionCadence(16.7);
-};
-
 beforeEach(() => {
   originalDpr = window.devicePixelRatio;
   resetSteadySixtyForTests();
@@ -63,36 +57,6 @@ afterEach(() => {
 });
 
 describe("the render-settle gate", () => {
-  // Touch WebKit + touch Blink + desktop macOS WebKit + steady-60 desktop.
-  it("is ON for touch WebKit", () => {
-    setEnv({ blink: false, touch: true });
-    expect(settleGateActive()).toBe(true);
-  });
-
-  it("is ON for touch Blink", () => {
-    setEnv({ blink: true, touch: true });
-    expect(settleGateActive()).toBe(true);
-  });
-
-  it("is ON for a verified steady-60 HiDPI desktop", () => {
-    setEnv({ blink: true, touch: false, dpr: 2 });
-    verifySteadySixty();
-    expect(settleGateActive()).toBe(true);
-  });
-
-  it("is ON for desktop macOS WebKit (Safari)", () => {
-    // This session runs the wall-clocked compiled animation, which WebKit
-    // presents from the main thread — so a heavy entering mount eats the
-    // opening unless the release waits it out.
-    setEnv({ blink: false, touch: false, mac: true });
-    expect(settleGateActive()).toBe(true);
-  });
-
-  it("is OFF for desktop Blink with no verdict", () => {
-    setEnv({ blink: true, touch: false, dpr: 2 });
-    expect(settleGateActive()).toBe(false);
-  });
-
   it("is OFF for desktop Blink on a Mac with no verdict", () => {
     // The Mac platform alone must not arm it: on Blink the compiled animation
     // is compositor-driven and rides main-thread stalls.
@@ -103,42 +67,6 @@ describe("the render-settle gate", () => {
   it("is OFF for a non-Mac desktop non-Blink session", () => {
     setEnv({ blink: false, touch: false });
     expect(settleGateActive()).toBe(false);
-  });
-
-  it("is published on the profile as renderSettleGate", () => {
-    setEnv({ blink: false, touch: true });
-    expect(resolvePlatformProfile().renderSettleGate).toBe(true);
-    setEnv({ blink: true, touch: false, dpr: 2 });
-    expect(resolvePlatformProfile().renderSettleGate).toBe(false);
-  });
-});
-
-describe("the atomic release flip", () => {
-  // Desktop macOS WebKit and touch WebKit, plus any authored `driver:
-  // "native"` pin. Blink is excluded by mainThreadPresented: its compiled
-  // animation is compositor-driven and rides a main-thread gap without aging.
-  it("is ON for desktop macOS WebKit (Safari)", () => {
-    setEnv({ blink: false, touch: false, mac: true });
-    expect(resolvePlatformProfile().atomicReleaseFlip).toBe(true);
-  });
-
-  it("is ON for touch WebKit", () => {
-    setEnv({ blink: false, touch: true });
-    expect(resolvePlatformProfile().atomicReleaseFlip).toBe(true);
-  });
-
-  it("is OFF for desktop Blink and for a non-Mac desktop non-Blink session", () => {
-    setEnv({ blink: true, touch: false, mac: true, dpr: 2 });
-    expect(resolvePlatformProfile().atomicReleaseFlip).toBe(false);
-    setEnv({ blink: false, touch: false });
-    expect(resolvePlatformProfile().atomicReleaseFlip).toBe(false);
-  });
-
-  it("an authored native driver takes it on any non-Blink session", () => {
-    setEnv({ blink: false, touch: false });
-    expect(resolvePlatformProfile({ authoredNativeDriver: true }).atomicReleaseFlip).toBe(true);
-    setEnv({ blink: true, touch: false, dpr: 2 });
-    expect(resolvePlatformProfile({ authoredNativeDriver: true }).atomicReleaseFlip).toBe(false);
   });
 });
 
@@ -166,24 +94,5 @@ describe("the touch-WebKit opening set", () => {
     profile = resolvePlatformProfile();
     expect(profile.deferReleaseCommit).toBe(false);
     expect(profile.parkOver).toBe(false);
-  });
-});
-
-describe("the image decode offloader", () => {
-  // THE IMAGE DECIDES, NOT THE DEVICE: the offloader only touches a source
-  // carrying more than OVERSIZE_AREA_RATIO times its display area, so it is
-  // armed wherever there is a browser at all. The device gate was removed on
-  // 2026-08-23 after a Galaxy Z Flip 4 — a phone the browser-age probe
-  // excluded — janked without it and was smooth with it.
-  it("is ON wherever there is a navigator", () => {
-    for (const env of [
-      { blink: false, touch: true },
-      { blink: true, touch: true, android: true },
-      { blink: true, touch: false, dpr: 2 },
-      { blink: false, touch: false, mac: true }
-    ]) {
-      setEnv(env);
-      expect(resolvePlatformProfile().imageDecodeOffload).toBe(true);
-    }
   });
 });

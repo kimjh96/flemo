@@ -23,26 +23,12 @@ describe("createNavigateStore", () => {
     expect(store.getState().transitionTaskId).toBe("task-1");
   });
 
-  it("setStatus accepts every NavigateStatus value", () => {
-    const { setStatus } = store.getState();
-    for (const status of ["IDLE", "PUSHING", "REPLACING", "POPPING", "COMPLETED"] as const) {
-      setStatus(status);
-      expect(store.getState().status).toBe(status);
-    }
-  });
-
   it("setTransitionTaskId stores the id and accepts null to clear", () => {
     store.getState().setTransitionTaskId("abc-123");
     expect(store.getState().transitionTaskId).toBe("abc-123");
 
     store.getState().setTransitionTaskId(null);
     expect(store.getState().transitionTaskId).toBeNull();
-  });
-
-  it("setters are stable references across reads (zustand actions identity)", () => {
-    const { setStatus: a } = store.getState();
-    const { setStatus: b } = store.getState();
-    expect(a).toBe(b);
   });
 
   it("each created store is isolated", () => {

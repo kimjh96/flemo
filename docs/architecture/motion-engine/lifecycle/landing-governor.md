@@ -37,13 +37,13 @@ These contracts are asserted in `packages/core/src/core/engine/__tests__/partici
 
 The suite engages the governor on touch Blink at 120 Hz. The source comment says that WebKit, and Blink at 60 Hz, keep the authored easing.
 
-The suite does not assert the decorator's promotion, although a test title names it. It also does not check the styles left after release. See [layer settle hold](layer-settle-hold.md) for those contracts.
+The suite also asserts that a release clears the promotion once the settle time has passed. See [layer settle hold](layer-settle-hold.md) for the promotion of the decorator.
 
 ## Not used on desktop
 
 Desktop compiled transitions play the authored curve untouched. Comments in `packages/core/src/core/engine/__tests__/transitionWindow.test.ts` record that the desktop governor was removed on 2026-08-18: its steps of one device pixel were visible as a stutter on pop, and removing it fixed the stutter. The governor remains a touch-tier mechanism only.
 
-That suite asserts that a desktop Blink push on a 1200 px wide scope leaves the inline `animation-timing-function` empty, both at an 8.3 ms learned interval and at 60 Hz (not executed for this assessment). The title of the 8.3 ms case still says that the governor reshapes the easing. Trust the assertion, not the title.
+That suite asserts that a desktop Blink push on a 1200 px wide scope leaves the inline `animation-timing-function` empty at an 8.3 ms learned interval (not executed for this assessment).
 
 ## Related
 

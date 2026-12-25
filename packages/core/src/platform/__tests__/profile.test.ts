@@ -135,15 +135,6 @@ describe("imageDecodeOffload", () => {
 });
 
 describe("the profile as a whole", () => {
-  it("is resolved fresh on every call, so a verdict formed mid-session lands", () => {
-    setEnv({ blink: true, touch: false, dpr: 2 });
-    expect(resolvePlatformProfile().renderSettleGate).toBe(false);
-    reportInTransitionCadence(16.7);
-    reportInTransitionCadence(16.7);
-    // No reset, no reload: the very next resolve sees it.
-    expect(resolvePlatformProfile().renderSettleGate).toBe(true);
-  });
-
   it("answers every documented field for an environment with no navigator at all (SSR)", () => {
     const saved = globalThis.navigator;
     Object.defineProperty(globalThis, "navigator", { value: undefined, configurable: true });

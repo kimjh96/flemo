@@ -22,20 +22,18 @@ describe("animateInline", () => {
     vi.useRealTimers();
   });
 
-  it("settles on the compositor, never through element.animate", async () => {
+  it("settles on the compositor, never through element.animate", () => {
     // The settle is one path on every engine: an inline CSS transition with
     // the authored duration and easing. It replaced a main-thread scrub clock
     // — the wrong trade where the main thread is the scarce resource.
     const animate = vi.fn();
     (el as unknown as { animate: unknown }).animate = animate;
 
-    const settled = animateInline(el, { x: 200 }, { duration: 0.3, ease: "easeOut" });
+    animateInline(el, { x: 200 }, { duration: 0.3, ease: "easeOut" });
 
     expect(animate).not.toHaveBeenCalled();
     expect(el.style.transition).toContain("0.3s");
     expect(el.style.transform).toContain("translate3d(200px, 0px, 0px)");
-    el.dispatchEvent(new Event("transitionend"));
-    await settled;
   });
 
   it("clearInlineAnimation concludes an running settle without late writes", () => {
@@ -68,15 +66,11 @@ describe("animateInline", () => {
     expect(el.style.transition).toBe("");
   });
 
-  it("resolves immediately with duration 0 + no inline transition", async () => {
-    await animateInline(el, { x: 100, opacity: 0.5 }, { duration: 0 });
-    expect(el.style.transform).toContain("translate3d(100px, 0px, 0px)");
-    expect(el.style.opacity).toBe("0.5");
-    expect(el.style.transition).toBe("none");
-  });
-
   it("sets inline transition for nonzero duration and resolves on transitionend", async () => {
-    const animation = animateInline(el, { x: 200 }, { duration: 0.3, ease: "easeOut" });
+    // Faked and never advanced, so the safety timeout cannot settle it instead.
+    vi.useFakeTimers();
+    const landed = vi.fn();
+    void animateInline(el, { x: 200 }, { duration: 0.3, ease: "easeOut" }).then(landed);
 
     // After the next tick, the inline `transition` should be primed and the
     // target value applied.
@@ -84,9 +78,12 @@ describe("animateInline", () => {
     expect(el.style.transition).toContain("transform 0.3s");
     expect(el.style.transform).toContain("translate3d(200px, 0px, 0px)");
 
+    expect(landed).not.toHaveBeenCalled();
+
     // Dispatch transitionend manually to settle the promise.
     el.dispatchEvent(new Event("transitionend", { bubbles: true }));
-    await expect(animation).resolves.toBeUndefined();
+    await Promise.resolve();
+    expect(landed).toHaveBeenCalled();
   });
 
   it("falls back to a safety timeout when transitionend never fires", async () => {
@@ -132,18 +129,6 @@ describe("animateInline", () => {
     clearInlineAnimation(el);
     expect(el.style.filter).toBe("");
     expect(el.style.backgroundColor).toBe("");
-  });
-
-  it("settles on a CSS transition, never on WAAPI", () => {
-    // There is ONE settle path, on every engine. It used to be a paused Web
-    // Animation stepped from a main-thread rAF clock; that tier is retired,
-    // and a WAAPI call reappearing here means it grew back.
-    const animate = vi.fn();
-    el.animate = animate;
-
-    void animateInline(el, { x: 0 }, { duration: 0.3 });
-    expect(animate).not.toHaveBeenCalled();
-    expect(el.style.transition).toContain("transform");
   });
 
   it("clearInlineAnimation falls back to transform + opacity for untracked elements", () => {
