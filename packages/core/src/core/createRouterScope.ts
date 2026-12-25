@@ -41,8 +41,12 @@ export interface FlemoStores {
   // `markSelfInduced` (injected into the navigation controller) marks a
   // flemo-induced traversal, and `consume` (injected into the history sync)
   // skips it, so a sibling Router's `go(-n)` is never mis-attributed.
+  // `selfInducedPending` (also the sync's) tells it a marked traversal's
+  // popstate has not come yet; a scope built without it is never reported
+  // pending, as before the sync could ask.
   markSelfInduced: () => void;
   consume: () => boolean;
+  selfInducedPending?: () => boolean;
   // The key this Router's frames live under in `history.state`; the sync uses
   // it to replay recorded traversals the zone missed while it had no Router.
   routerKey?: string;
@@ -243,6 +247,7 @@ export default function createRouterScope(input: CreateRouterScopeInput): FlemoS
     memory,
     markSelfInduced: guard.mark,
     consume: guard.consume,
+    selfInducedPending: guard.pending,
     routerKey: input.routerKey,
     zoneEntryId: input.zoneEntryId,
     ownsPathname: (candidate) => matchesPathname(routePaths, candidate),

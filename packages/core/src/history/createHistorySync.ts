@@ -8,7 +8,7 @@ import createBrowserHistoryDriver, {
 } from "@history/historyDriver";
 import type { History, HistoryStoreApi } from "@history/store";
 
-import { consumeSelfInducedPop } from "@navigate/selfPopGuard";
+import { consumeSelfInducedPop, selfInducedPopPending } from "@navigate/selfPopGuard";
 import type { NavigateStatus, NavigateStoreApi } from "@navigate/store";
 
 import type { TransitionName } from "@transition/typing";
@@ -27,6 +27,13 @@ export interface HistorySyncDeps {
   // a keyed browser <Router> injects its OWN guard's `consume` so a sibling
   // Router's `go(-n)` isn't mis-attributed to this one.
   consume?: () => boolean;
+  // Whether a flemo-induced traversal's popstate has not come yet (the same
+  // guard's `pending`). The convergence pass waits while it is: until the
+  // browser runs flemo's late `history.back()`, the address still reads the
+  // entry flemo left, and converging onto it would push the popped screen back
+  // (flemo#579). Defaults to the global guard's with the default `consume`; a
+  // sync given its own `consume` and no `selfInducedPending` waits on nothing.
+  selfInducedPending?: () => boolean;
   // The key this Router's frames live under in `history.state`. When present,
   // a freshly-attached sync replays the recorded traversals its zone missed
   // while no sync existed for it (see the traversal recorder below).
@@ -71,6 +78,8 @@ interface PopStateFrame {
 // binding calls it from its own effect.
 export default function createHistorySync(deps: HistorySyncDeps): () => void {
   const { stores, driver = createBrowserHistoryDriver(), consume = consumeSelfInducedPop } = deps;
+  const selfInducedPending =
+    deps.selfInducedPending ?? (deps.consume ? () => false : selfInducedPopPending);
   // Every task this Router raises takes its turn in its own history's lane.
   const scope = navigationLane(driver);
 
@@ -317,11 +326,14 @@ export default function createHistorySync(deps: HistorySyncDeps): () => void {
       // Still settling: our own traversals are queued or replaying (inTransition —
       // the global queue can read empty in the gap between one transition
       // resolving and the next parking, so it alone is NOT enough), a
-      // transition is running, or a traversal just arrived. Not a stall —
+      // transition is running, a traversal just arrived, or flemo's own
+      // traversal has not reached the browser yet (its popstate is unconsumed,
+      // so the address still reads the entry flemo left). Not a stall —
       // the replay may still be working towards the live entry.
       if (
         inTransition > 0 ||
         TaskManager.pendingTaskIds.length > 0 ||
+        selfInducedPending() ||
         clock() - lastEventAt < HEAL_QUIET_MS
       ) {
         healTimer = setTimeout(heal, HEAL_DEBOUNCE_MS);
@@ -498,6 +510,7 @@ interface SyncScope {
   navigate: NavigateStoreApi;
   driver: HistoryDriver;
   consume: () => boolean;
+  selfInducedPending?: () => boolean;
   persistent?: boolean;
   routerKey?: string;
   zoneEntryId?: string;
@@ -515,6 +528,7 @@ export function ensureScopeHistorySync(scope: SyncScope): void {
       stores: scope,
       driver: scope.driver,
       consume: scope.consume,
+      selfInducedPending: scope.selfInducedPending,
       routerKey: scope.routerKey,
       zoneEntryId: scope.zoneEntryId,
       ownsPathname: scope.ownsPathname,

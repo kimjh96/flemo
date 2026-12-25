@@ -13,7 +13,7 @@ import type { TransitionVariant } from "@transition/typing";
 import { resolveVariantMotion, type VariantMotion } from "@transition/variantMotion";
 
 import { stageBarParts, type StagedBarParts } from "@core/engine/barPartStaging";
-import { wireCancelResume } from "@core/engine/cancelResume";
+import { readTransitionClock, wireCancelResume } from "@core/engine/cancelResume";
 import { holdDesktopHeadGate } from "@core/engine/headGate";
 import { stampAsyncImageDecode } from "@core/engine/imageDecodeHygiene";
 
@@ -72,7 +72,8 @@ const noop = () => {};
 // Timeout insurance for the landing-clear deferral (a clean end resolves a
 // few rAFs after the last motion frame so the COMPLETED flip's commit cannot
 // cut it — see resolvePresented): rAF suspends in background tabs, and the
-// navigation queue must never hang on an invisible deferral.
+// navigation queue must never hang on an invisible deferral. The watchdog's
+// one-frame wait for a queued end carries the same insurance.
 const LANDING_CLEAR_FALLBACK_MS = 100;
 
 // How far past the authored motion span the anchored task gate stays armed —
@@ -1083,7 +1084,19 @@ export default function createTransitionEngine(deps: TransitionEngineDeps): Tran
     // player join). Declared up here so the always-wired `animationend`
     // resolver clears the watchdog the instant the animation finishes cleanly.
     let watchdog: ReturnType<typeof setTimeout> | undefined;
+    // The rendering step the watchdog gives an animation already past its end,
+    // for the `animationend` a renderer stall left queued (see onWatchdog).
+    let watchdogEndFrame: number | undefined;
+    let watchdogEndFallback: ReturnType<typeof setTimeout> | undefined;
     const clearWatchdog = () => {
+      if (watchdogEndFrame !== undefined) {
+        cancelAnimationFrame(watchdogEndFrame);
+        watchdogEndFrame = undefined;
+      }
+      if (watchdogEndFallback !== undefined) {
+        clearTimeout(watchdogEndFallback);
+        watchdogEndFallback = undefined;
+      }
       if (watchdog === undefined) return;
       clearTimeout(watchdog);
       watchdog = undefined;
@@ -1258,7 +1271,8 @@ export default function createTransitionEngine(deps: TransitionEngineDeps): Tran
     // resorts.
     // The head delays the real motion, so every deadline derived from authored
     // time rides with it.
-    const restartWatchdogMs = motionSpanMs + governedBirthHoldMs + 250;
+    const restartWatchdogMarginMs = 250;
+    const restartWatchdogMs = motionSpanMs + governedBirthHoldMs + restartWatchdogMarginMs;
 
     // Whether this scope's recovery may still act. Requires a live task id (no
     // task → nothing to gate or resolve), THIS transition still current, the
@@ -1289,13 +1303,39 @@ export default function createTransitionEngine(deps: TransitionEngineDeps): Tran
     stopScopeRecovery = scopeResume.detach;
 
     let watchdogRestarted = false;
-    const armWatchdog = () => {
+    const armWatchdog = (deadlineMs = restartWatchdogMs) => {
       clearWatchdog();
-      watchdog = setTimeout(onWatchdog, restartWatchdogMs);
+      watchdog = setTimeout(onWatchdog, deadlineMs);
     };
     const onWatchdog = () => {
       clearWatchdog();
-      if (scopeIsLive() && !watchdogRestarted) {
+      // A missing end is not yet a lost animation. A renderer stall longer
+      // than the deadline runs this overdue task before the rendering step
+      // that dispatches `animationend`; replaying from `from` there shows the
+      // move most of the way in, then empty frames, then the move again. Ask
+      // the animation first, and restart only when its signal is truly gone.
+      const clock = scopeIsLive() ? readTransitionClock(scope, expectedName) : null;
+      if (clock?.state === "running") {
+        // Still on its clock: wait out the time left, with the same margin.
+        armWatchdog(clock.leftMs + restartWatchdogMarginMs);
+        return;
+      }
+      if (clock?.state === "finished" && typeof requestAnimationFrame === "function") {
+        // Past its end, the end queued: animation events are dispatched
+        // before frame callbacks in a rendering step, so `onEnd` clears this
+        // frame when the end arrives. A frame with no end means the move was
+        // shown whole and only its signal was dropped: resolve, never replay.
+        // The timer covers a suspended rAF. It is not kept in `watchdog`: a
+        // stall shift re-arms that one, which would drop this wait.
+        const settle = () => {
+          clearWatchdog();
+          resolve();
+        };
+        watchdogEndFrame = requestAnimationFrame(settle);
+        watchdogEndFallback = setTimeout(settle, LANDING_CLEAR_FALLBACK_MS);
+        return;
+      }
+      if (clock?.state === "lost" && !watchdogRestarted) {
         // Nothing ever ended: replay once from `from` on a fresh clock (the
         // resume's original-clock tracking is reset by fullRestart) and re-arm.
         watchdogRestarted = true;

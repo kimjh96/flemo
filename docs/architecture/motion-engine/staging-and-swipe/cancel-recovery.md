@@ -38,7 +38,13 @@ These contracts are asserted in `__tests__/createTransitionEngine.cancelResume.t
 
 ## Watchdog timing
 
-The same suite asserts that the active scope's watchdog first fires at the motion span plus 250 ms and restarts the animation. If no end arrives within a second window of the same length, it resolves the task. A cancellation resume does not extend either deadline.
+The active scope's watchdog first fires at the motion span plus 250 ms, or later by the birth hold when one applies. A cancellation resume does not move that deadline. When it fires, the watchdog reads the scope's own animation with `readTransitionClock` and acts on what it finds:
+
+- `running`: it re-arms for the time left plus 250 ms and restarts nothing.
+- `finished`: it waits one frame for a queued `animationend`, with a `LANDING_CLEAR_FALLBACK_MS` timer as the fallback, then resolves the task without a replay.
+- `lost`: it replays the animation once from `from` and re-arms for a window of the original length. If the animation is lost again at that deadline, it resolves the task.
+
+The same suite asserts the two `lost` windows and that a resume leaves the deadline alone. `__tests__/createTransitionEngine.stalledWatchdog.test.ts` asserts all three states. See [resolution](../resolution.md) for what counts as `lost`.
 
 ## Replace with a suspended mount
 

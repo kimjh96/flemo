@@ -1,6 +1,8 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { consumeSelfInducedPop } from "@flemo/core";
+
 import Route from "@Route";
 import Router from "@Router";
 
@@ -91,5 +93,25 @@ describe("RouterScopeProvider", () => {
     // Same history store instance on both sides of the Router boundary.
     expect(inside).not.toBeNull();
     expect(inside!.history).toBe(outside.get()!.history);
+  });
+
+  // flemo#579. The history sync only waits for a late step back if the hosted
+  // bundle reports it, on the same guard its `markSelfInduced` marks.
+  it("reports its own step back as pending until the popstate is consumed", () => {
+    const outside = adopts();
+    render(
+      <RouterScopeProvider>
+        <outside.Capture />
+      </RouterScopeProvider>
+    );
+    const stores = outside.get()!;
+    // The default guard is shared by the page: start from nothing marked.
+    while (consumeSelfInducedPop());
+
+    expect(stores.selfInducedPending?.()).toBe(false);
+    stores.markSelfInduced();
+    expect(stores.selfInducedPending?.()).toBe(true);
+    expect(stores.consume()).toBe(true);
+    expect(stores.selfInducedPending?.()).toBe(false);
   });
 });
