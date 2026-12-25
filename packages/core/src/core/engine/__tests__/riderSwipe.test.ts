@@ -534,6 +534,23 @@ describe("beginRiderSwipe", () => {
     expect(release.options.delay).toBe(0);
   });
 
+  it("keeps a Web Animation when the start pose names nothing to transition", () => {
+    // Released before it moved, with no pose to read, so the release runs the
+    // authored path. Its start declares nothing: a transition would have no
+    // property to write and the end pose would never be travelled to.
+    const swipe = beginRiderSwipe([
+      { element, motion: motion({ from: {}, to: { opacity: 1 }, ease: "linear" }) }
+    ]);
+    swipe!.scrub(0);
+    showPose({});
+
+    swipe!.settle(true, 0.3);
+
+    expect(animations).toHaveLength(2);
+    expect(animations[1]!.keyframes).toEqual([{}, { opacity: "1" }]);
+    expect(element.style.transition).toBe("");
+  });
+
   it("holds the drag when the curve has no travel left at the release", () => {
     // This curve reaches its arrival halfway through its clock. The screen's
     // linear phase can put the rider there before its clock has run out.
