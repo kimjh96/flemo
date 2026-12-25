@@ -80,7 +80,7 @@ describe("HistoryListener", () => {
 
   it("leaves a scope's stack alone once its listener has unmounted", async () => {
     const unmountedStores = stores;
-    gone.history.setState(twoEntries());
+    unmountedStores.history.setState(twoEntries());
     render(<HistoryListener />, { wrapper }).unmount();
 
     // A live scope handles the same Back, so its pop is the moment a listener
@@ -94,6 +94,6 @@ describe("HistoryListener", () => {
     await waitFor(() => expect(stores.history.getState().histories).toHaveLength(1));
     await stop();
 
-    expect(gone.history.getState().histories).toHaveLength(2);
+    expect(unmountedStores.history.getState().histories).toHaveLength(2);
   });
 });
