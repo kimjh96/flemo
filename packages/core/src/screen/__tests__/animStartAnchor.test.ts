@@ -784,7 +784,6 @@ describe("scheduleAnimHoldReadiness settle boundaries", () => {
     flushFrame();
     flushFrame();
 
-    // Ride the pending requests past the whole window, then land the wave.
     await vi.advanceTimersByTimeAsync(SETTLE.capMs - 1);
     const wave = document.createElement("section");
     for (let i = 0; i < 40; i++) wave.appendChild(document.createElement("p"));
