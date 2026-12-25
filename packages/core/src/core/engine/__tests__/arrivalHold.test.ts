@@ -532,4 +532,345 @@ describe("createArrivalHold", () => {
     release();
     scope.remove();
   });
+
+  // React's Suspense calls, on the element it hides (react-dom hideInstance /
+  // unhideInstance).
+  const suspenseHide = (element: HTMLElement) =>
+    element.style.setProperty("display", "none", "important");
+  const suspenseReveal = (element: HTMLElement, display = "") => {
+    element.style.display = display;
+  };
+
+  const buildBox = (style?: string) => {
+    const { scope, section } = buildScreen();
+    const box = document.createElement("div");
+    if (style) box.setAttribute("style", style);
+    section.appendChild(box);
+    return { scope, box };
+  };
+
+  it.each([
+    ["no inline style", undefined, ""],
+    ["an inline display", "display: flex;", "flex"],
+    ["another inline property", "color: red;", ""]
+  ])("ends revealed after a Suspense hide and reveal, with %s", async (_, style, display) => {
+    const { scope, box } = buildBox(style);
+    const release = createArrivalHold(scope);
+
+    suspenseHide(box);
+    await observerFlush();
+    // The hide itself is still held.
+    expect(box.getAttribute("style")).toBe(style ?? null);
+
+    suspenseReveal(box, display);
+    await observerFlush();
+    expect(box.getAttribute("style") ?? "").toBe(style ?? "");
+
+    release();
+    expect(box.getAttribute("style") ?? "").toBe(style ?? "");
+    scope.remove();
+  });
+
+  it("ends hidden when the content suspends again after a reveal", async () => {
+    const { scope, box } = buildBox();
+    const release = createArrivalHold(scope);
+
+    suspenseHide(box);
+    await observerFlush();
+    suspenseReveal(box);
+    await observerFlush();
+    suspenseHide(box);
+    await observerFlush();
+    expect(box.style.display).toBe("none");
+    await observerFlush();
+    expect(box.getAttribute("style") ?? "").toBe("");
+
+    release();
+    expect(box.style.display).toBe("none");
+    scope.remove();
+  });
+
+  it("keeps a reveal made in the same task as the release", async () => {
+    const { scope, box } = buildBox();
+    const release = createArrivalHold(scope);
+
+    suspenseHide(box);
+    await observerFlush();
+    suspenseReveal(box);
+    // A second reach in the same task must not bring the hide back.
+    box.style.color = "red";
+    release();
+
+    expect(box.getAttribute("style")).toBe("color: red;");
+    scope.remove();
+  });
+
+  it("accumulates inline property writes made across deliveries", async () => {
+    const { scope, box } = buildBox("color: red;");
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    box.style.width = "10px";
+    await observerFlush();
+    expect(box.getAttribute("style")).toBe("color: red;");
+
+    release();
+    expect(box.getAttribute("style")).toBe("color: red; opacity: 0.5; width: 10px;");
+    scope.remove();
+  });
+
+  it("holds a whole-declaration assignment and lands on it", async () => {
+    const { scope, box } = buildBox("color: red;");
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    (box as unknown as { style: string }).style = "width: 10px;";
+    await observerFlush();
+    expect(box.getAttribute("style")).toBe("color: red;");
+
+    release();
+    expect(box.getAttribute("style")).toBe("width: 10px;");
+    scope.remove();
+  });
+
+  it.each([
+    ["an HTML element", () => document.createElement("button"), "tabIndex"],
+    [
+      "an SVG element",
+      () => document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+      "viewBox"
+    ]
+  ])("drops an attribute added and removed mid-transition on %s", async (_, create, name) => {
+    const { scope, section } = buildScreen();
+    const element = create();
+    section.appendChild(element);
+    const release = createArrivalHold(scope);
+
+    element.setAttribute(name, "0");
+    await observerFlush();
+    expect(element.hasAttribute(name)).toBe(false);
+    element.removeAttribute(name);
+    await observerFlush();
+
+    release();
+    expect(element.hasAttribute(name)).toBe(false);
+    scope.remove();
+  });
+
+  it("leaves an image the image hold took over with what it shows", async () => {
+    const { scope, section } = buildScreen();
+    const img = document.createElement("img");
+    section.appendChild(img);
+    const release = createArrivalHold(scope);
+
+    img.style.opacity = "0.5";
+    await observerFlush();
+    img.setAttribute("data-flemo-img-hold", "");
+    img.style.display = "none";
+    await observerFlush();
+    expect(img.getAttribute("style")).toBe("opacity: 0.5; display: none;");
+
+    release();
+    expect(img.getAttribute("style")).toBe("opacity: 0.5; display: none;");
+    scope.remove();
+  });
+
+  it("hands the element back untouched at release", async () => {
+    const { scope, box } = buildBox();
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    expect(Object.hasOwn(box, "style")).toBe(true);
+
+    release();
+    expect(Object.hasOwn(box, "style")).toBe(false);
+    expect(Object.hasOwn(box, "removeAttribute")).toBe(false);
+    scope.remove();
+  });
+
+  const buildList = (...names: string[]) => {
+    const { scope, section } = buildScreen();
+    const list = document.createElement("ul");
+    const items = Object.fromEntries(
+      names.map((name) => {
+        const item = document.createElement("li");
+        item.textContent = name;
+        list.appendChild(item);
+        return [name, item];
+      })
+    );
+    section.appendChild(list);
+    return { scope, section, list, items };
+  };
+  const isHeld = (element: Element) => element.hasAttribute(HELD_ARRIVAL_ATTR);
+
+  it("lets a reorder through live and loses no item at release", async () => {
+    const { scope, list, items } = buildList("a", "b", "c");
+    const release = createArrivalHold(scope);
+
+    // React's commit for [a, b, c] -> [c, a, b]: it moves a and b.
+    list.appendChild(items.a);
+    list.appendChild(items.b);
+    await observerFlush();
+    expect(list.textContent).toBe("cab");
+    expect(Object.values(items).some(isHeld)).toBe(false);
+
+    release();
+    expect(list.textContent).toBe("cab");
+    scope.remove();
+  });
+
+  it("keeps a reorder made in the same task as the release", () => {
+    const { scope, list, items } = buildList("a", "b", "c");
+    const release = createArrivalHold(scope);
+
+    list.appendChild(items.a);
+    release();
+
+    expect(list.textContent).toBe("bca");
+    expect(isHeld(items.a)).toBe(false);
+    scope.remove();
+  });
+
+  it("does not take a move for the arrival that makes a removal a swap", async () => {
+    const { scope, list, items } = buildList("a", "b", "c");
+    const release = createArrivalHold(scope);
+
+    items.b.remove();
+    list.appendChild(items.a);
+    await observerFlush();
+    expect(list.textContent).toBe("ca");
+
+    release();
+    expect(list.textContent).toBe("ca");
+    scope.remove();
+  });
+
+  it("still holds the swap that shares a commit with a move", async () => {
+    const { scope, list, items } = buildList("a", "b", "c");
+    const release = createArrivalHold(scope);
+
+    // [a, b, c] -> [c, d, a]
+    const added = document.createElement("li");
+    added.textContent = "d";
+    items.b.remove();
+    list.appendChild(added);
+    list.appendChild(items.a);
+    await observerFlush();
+    expect(list.textContent).toBe("cbda");
+    expect(isHeld(added)).toBe(true);
+
+    release();
+    expect(list.textContent).toBe("cda");
+    expect(isHeld(added)).toBe(false);
+    scope.remove();
+  });
+
+  it("parks an item once when it moves and then leaves in one commit", async () => {
+    const { scope, list, items } = buildList("a", "b");
+    const release = createArrivalHold(scope);
+
+    const added = document.createElement("li");
+    added.textContent = "c";
+    list.appendChild(items.a);
+    items.a.remove();
+    list.appendChild(added);
+    await observerFlush();
+    expect(list.textContent).toBe("bac");
+
+    release();
+    expect(list.textContent).toBe("bc");
+    scope.remove();
+  });
+
+  it("keeps a moved text node", async () => {
+    const { scope, section, skeleton } = buildScreen();
+    const text = document.createTextNode("label");
+    section.insertBefore(text, skeleton);
+    const release = createArrivalHold(scope);
+
+    const content = document.createElement("article");
+    section.appendChild(content);
+    section.appendChild(text);
+    await observerFlush();
+    release();
+
+    expect(section.lastChild).toBe(text);
+    expect(content.nextSibling).toBe(text);
+    scope.remove();
+  });
+
+  it("leaves a node the app moved out of the screen where the app put it", async () => {
+    const { scope, section, skeleton } = buildScreen();
+    const outside = document.createElement("div");
+    document.body.appendChild(outside);
+    const release = createArrivalHold(scope);
+
+    outside.appendChild(skeleton);
+    section.appendChild(document.createElement("article"));
+    await observerFlush();
+    expect(skeleton.parentNode).toBe(outside);
+
+    release();
+    expect(skeleton.parentNode).toBe(outside);
+    scope.remove();
+    outside.remove();
+  });
+
+  it("gives a parked node back when the app inserts it again", async () => {
+    const { scope, section, skeleton } = buildScreen();
+    const release = createArrivalHold(scope);
+
+    section.replaceChild(document.createElement("article"), skeleton);
+    await observerFlush();
+    expect(skeleton.parentNode).toBe(section);
+
+    section.appendChild(skeleton);
+    await observerFlush();
+    expect(isHeld(skeleton)).toBe(false);
+
+    release();
+    expect(section.lastChild).toBe(skeleton);
+    scope.remove();
+  });
+
+  it("keeps a held arrival held when it moves", async () => {
+    const { scope, list, items } = buildList("a", "b");
+    const release = createArrivalHold(scope);
+
+    const added = document.createElement("li");
+    added.textContent = "c";
+    list.appendChild(added);
+    await observerFlush();
+    list.insertBefore(added, items.a);
+    await observerFlush();
+    expect(isHeld(added)).toBe(true);
+
+    release();
+    expect(isHeld(added)).toBe(false);
+    expect(list.textContent).toBe("cab");
+    scope.remove();
+  });
+
+  it("holds a node that moves out of a held arrival, since it was never visible", async () => {
+    const { scope, section } = buildScreen();
+    const release = createArrivalHold(scope);
+
+    const content = document.createElement("article");
+    const inner = document.createElement("span");
+    content.appendChild(inner);
+    section.appendChild(content);
+    await observerFlush();
+    section.appendChild(inner);
+    await observerFlush();
+    expect(isHeld(inner)).toBe(true);
+
+    release();
+    expect(isHeld(inner)).toBe(false);
+    expect(section.lastChild).toBe(inner);
+    scope.remove();
+  });
 });
