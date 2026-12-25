@@ -52,7 +52,7 @@ export default [
       "stores/useScreenStore.ts": ["screen/store"]
     },
     ceilings: {
-      "screen/ScreenMotion.tsx": { file: 768, functions: [710] }
+      "screen/ScreenMotion.tsx": { file: 800, functions: [750] }
     }
   }),
   {

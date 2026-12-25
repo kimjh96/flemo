@@ -21,6 +21,14 @@ export const MAX_FUNCTION_LINES = 200;
 const toPosix = (file) => file.split(path.sep).join("/");
 const inSource = (srcDir, file) => toPosix(path.relative(srcDir, file));
 
+// Ceilings move in steps this wide, so an ordinary fix to code already over a
+// limit fits without squeezing lines out elsewhere. 50 is the maintainers' choice.
+export const CEILING_STEP = 50;
+
+/** The ceiling for code of this size, or 0 when it is within the limit. */
+const ceilingFor = (lines, max) =>
+  lines > max ? Math.ceil(lines / CEILING_STEP) * CEILING_STEP : 0;
+
 /** How many lines between the first and last token of `node` hold code. */
 const countCodeLines = (sourceCode, node) => {
   const lines = new Set();
@@ -32,8 +40,9 @@ const countCodeLines = (sourceCode, node) => {
   return lines.size;
 };
 
-// A ceiling must EQUAL the current size. Growing fails, and so does shrinking
-// without lowering the ceiling, because the slack would let the file grow back.
+// A ceiling is the current size rounded up to the next CEILING_STEP. Passing it
+// fails. So does shrinking into a lower step without lowering the ceiling, because
+// the slack would let the file grow back.
 //
 // Functions over the limit are matched to their ceilings by size, largest
 // first. ESLint's own `max-lines-per-function` takes one number per file, which
@@ -56,9 +65,9 @@ const sizeCeiling = {
       function:
         "Function has {{actual}} lines of code; its limit is {{limit}}. Split it by responsibility.",
       staleFile:
-        "File is down to {{actual}} lines of code. Lower its ceiling from {{limit}} in eslint.config.mjs (remove it at {{max}} or fewer).",
+        "File is down to {{actual}} lines of code. In eslint.config.mjs, lower its ceiling from {{limit}} to {{fits}} (0 means remove it).",
       staleFunction:
-        "The functions over {{max}} lines are now [{{actual}}]. Lower the ceilings [{{limit}}] in eslint.config.mjs to match."
+        "The functions over {{max}} lines are now [{{actual}}]. In eslint.config.mjs, lower their ceilings from [{{limit}}] to [{{fits}}]."
     }
   },
   create(context) {
@@ -80,11 +89,11 @@ const sizeCeiling = {
         const limit = fileCeiling ?? MAX_FILE_LINES;
         if (actual > limit) {
           context.report({ node: program, messageId: "file", data: { actual, limit } });
-        } else if (fileCeiling !== undefined && actual < fileCeiling) {
+        } else if (fileCeiling > ceilingFor(actual, MAX_FILE_LINES)) {
           context.report({
             node: program,
             messageId: "staleFile",
-            data: { actual, limit, max: MAX_FILE_LINES }
+            data: { actual, limit, fits: ceilingFor(actual, MAX_FILE_LINES) }
           });
         }
 
@@ -103,16 +112,15 @@ const sizeCeiling = {
             }
           });
         }
-        if (
-          grown.length === 0 &&
-          allowed.some((ceiling, index) => (oversized[index]?.lines ?? 0) < ceiling)
-        ) {
+        const fits = oversized.map(({ lines }) => ceilingFor(lines, MAX_FUNCTION_LINES));
+        if (grown.length === 0 && allowed.some((ceiling, index) => ceiling > (fits[index] ?? 0))) {
           context.report({
             node: program,
             messageId: "staleFunction",
             data: {
               actual: oversized.map(({ lines }) => lines).join(", "),
               limit: allowed.join(", "),
+              fits: fits.join(", "),
               max: MAX_FUNCTION_LINES
             }
           });

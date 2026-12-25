@@ -54,16 +54,16 @@ export default [
       "transition/typing.ts": ["navigate/store"]
     },
     ceilings: {
-      "core/engine/arrivalHold.ts": { functions: [203] },
-      "core/engine/createSwipeController.ts": { file: 970, functions: [891] },
-      "core/engine/createTransitionEngine.ts": { file: 787, functions: [722, 677] },
-      "core/engine/imageDecodeOffloader.ts": { file: 536, functions: [427] },
-      "morph/attachMorph.ts": { file: 1079, functions: [584] },
-      "morph/morphKeyframes.ts": { file: 453, functions: [346] },
-      "morph/morphReveal.ts": { file: 555 },
-      "navigate/createNavigationController.ts": { functions: [283] },
-      "screen/animStartAnchor.ts": { functions: [220] },
-      "transition/compileTransitionStyles.ts": { file: 798, functions: [239] }
+      "core/engine/arrivalHold.ts": { functions: [250] },
+      "core/engine/createSwipeController.ts": { file: 1000, functions: [900] },
+      "core/engine/createTransitionEngine.ts": { file: 800, functions: [750, 700] },
+      "core/engine/imageDecodeOffloader.ts": { file: 550, functions: [450] },
+      "morph/attachMorph.ts": { file: 1100, functions: [600] },
+      "morph/morphKeyframes.ts": { file: 500, functions: [350] },
+      "morph/morphReveal.ts": { file: 600 },
+      "navigate/createNavigationController.ts": { functions: [300] },
+      "screen/animStartAnchor.ts": { functions: [250] },
+      "transition/compileTransitionStyles.ts": { file: 800, functions: [250] }
     }
   }),
   {

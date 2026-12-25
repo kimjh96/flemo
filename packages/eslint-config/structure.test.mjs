@@ -8,6 +8,7 @@ import { ESLint } from "eslint";
 
 import { baseConfig } from "./index.mjs";
 import {
+  CEILING_STEP,
   defaultStructureConfig,
   findMisplacedComponents,
   findUnexplainedSuppressions,
@@ -235,38 +236,64 @@ describe("the rules", () => {
     assert.deepEqual(await lint(packageDir), ["overFunction.ts structure/size-ceiling:function"]);
   });
 
-  it("hold a known file and each of its functions to their own ceilings", async () => {
-    const file = MAX_FILE_LINES + 50;
-    const [large, small] = [MAX_FUNCTION_LINES + 50, MAX_FUNCTION_LINES + 20];
-    const packageDir = plant("ceilings", {
-      "src/same.ts": fn("a", large) + fn("b", small),
-      "src/sameFile.ts": statements(file),
-      "src/grownFile.ts": statements(file + 1),
-      "src/shrunkFile.ts": statements(file - 1),
-      "src/grownSecond.ts": fn("a", large) + fn("b", small + 1),
-      "src/added.ts": fn("a", large) + fn("b", MAX_FUNCTION_LINES + 1),
-      "src/shrunk.ts": fn("a", large - 1)
-    });
-    const twoFunctions = { file: large + small, functions: [large, small] };
+  // The first multiple of the step above `limit` that leaves a lower one above it too.
+  const stepAbove = (limit) => (Math.floor(limit / CEILING_STEP) + 2) * CEILING_STEP;
+
+  it("hold a known file to its ceiling, with room inside the step", async () => {
+    const file = stepAbove(MAX_FILE_LINES);
+    const files = {
+      "atCeiling.ts": statements(file),
+      "insideStep.ts": statements(file - CEILING_STEP + 1),
+      "grown.ts": statements(file + 1),
+      "lowerStep.ts": statements(file - CEILING_STEP),
+      "withinLimit.ts": statements(MAX_FILE_LINES)
+    };
+    const packageDir = plant(
+      "file-ceilings",
+      Object.fromEntries(Object.entries(files).map(([name, code]) => [`src/${name}`, code]))
+    );
     const found = await lint(packageDir, {
-      ceilings: {
-        "same.ts": twoFunctions,
-        "sameFile.ts": { file },
-        "grownFile.ts": { file },
-        "shrunkFile.ts": { file },
-        "grownSecond.ts": { ...twoFunctions, file: large + small + 1 },
-        "added.ts": { file: large + MAX_FUNCTION_LINES + 1, functions: [large] },
-        "shrunk.ts": { functions: [large] }
-      }
+      ceilings: Object.fromEntries(Object.keys(files).map((name) => [name, { file }]))
     });
 
     assert.deepEqual(found.sort(), [
-      "added.ts structure/size-ceiling:function",
-      "grownFile.ts structure/size-ceiling:file",
-      "grownSecond.ts structure/size-ceiling:function",
-      "shrunk.ts structure/size-ceiling:staleFunction",
-      "shrunkFile.ts structure/size-ceiling:staleFile"
+      "grown.ts structure/size-ceiling:file",
+      "lowerStep.ts structure/size-ceiling:staleFile",
+      "withinLimit.ts structure/size-ceiling:staleFile"
     ]);
+  });
+
+  it("hold each function in a known file to its own ceiling", async () => {
+    const small = stepAbove(MAX_FUNCTION_LINES);
+    const large = small + 2 * CEILING_STEP;
+    const files = {
+      "atCeiling.ts": fn("a", large) + fn("b", small),
+      "insideStep.ts": fn("a", large - CEILING_STEP + 1) + fn("b", small - CEILING_STEP + 1),
+      "grownSecond.ts": fn("a", large - 1) + fn("b", small + 1),
+      "added.ts": fn("a", large - 1) + fn("b", small - 1) + fn("c", MAX_FUNCTION_LINES + 1),
+      "lowerStep.ts": fn("a", large) + fn("b", small - CEILING_STEP),
+      "oneLeft.ts": fn("a", large)
+    };
+    const packageDir = plant(
+      "function-ceilings",
+      Object.fromEntries(Object.entries(files).map(([name, code]) => [`src/${name}`, code]))
+    );
+    const found = await lint(packageDir, {
+      ceilings: Object.fromEntries(
+        Object.keys(files).map((name) => [name, { functions: [large, small] }])
+      )
+    });
+
+    assert.deepEqual(
+      // These files are over the file limit too, which is not what is tested here.
+      found.filter((line) => /[fF]unction$/.test(line)).sort(),
+      [
+        "added.ts structure/size-ceiling:function",
+        "grownSecond.ts structure/size-ceiling:function",
+        "lowerStep.ts structure/size-ceiling:staleFunction",
+        "oneLeft.ts structure/size-ceiling:staleFunction"
+      ]
+    );
   });
 
   it("refuse an exception for a file that is gone", () => {
