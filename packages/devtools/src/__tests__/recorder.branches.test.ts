@@ -78,9 +78,12 @@ describe("attachTransitionRecorder branches", () => {
     screen.setAttribute("data-flemo-status", "PUSHING");
     screen.setAttribute("data-flemo-active", "true");
     await settle();
-    // A long task landing right on the opening window.
+    // A long task landing right on the opening window. Dated from the recorded
+    // start, because the time a slow machine takes to get here can be longer
+    // than the window itself.
+    const { t0 } = handle!.report().transitions[0];
     observerCallback!({
-      getEntries: () => [{ startTime: performance.now() - 10, duration: 180 }]
+      getEntries: () => [{ startTime: t0.ms - 10, duration: 180 }]
     });
     await frames(2);
     screen.setAttribute("data-flemo-status", "COMPLETED");
