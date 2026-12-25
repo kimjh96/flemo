@@ -18,6 +18,10 @@
 //   closing overlay, a dismissed sheet) is a semantic disappearance and
 //   reflects live; resurrecting those paints ghost UI over the moving screen.
 // - ADDITIONS: always safe to hold invisible.
+//   A MOVE is neither: the DOM reports it as a removal plus an addition of the
+//   same node, and it reflects live. Holding the old order instead would put
+//   nodes where React does not expect them, and React inserts relative to the
+//   nodes it knows, so the order it asked for could not be recovered.
 // - IN-PLACE WRITES (characterData / attributes on existing nodes): reverted
 //   to their on-glass value inside the observer microtask — before paint, so
 //   the write never presents — and replayed at release. React never reads
@@ -78,6 +82,8 @@ interface FrozenValue {
   givenBack: boolean;
 }
 
+const HELD_ARRIVAL_SELECTOR = attrSelector(HELD_ARRIVAL_ATTR);
+
 // Everything flemo's own runtime owns the visibility of. Selected with
 // `closest`, so a subtree of one of them is covered too.
 const EXEMPT_SELECTOR = [
@@ -86,7 +92,7 @@ const EXEMPT_SELECTOR = [
   // The morph's placeholder is written by the runtime too: it is given the
   // element's size for the transition and handed back its own at the landing.
   attrSelector(MORPH_SLOT_ATTR),
-  attrSelector(HELD_ARRIVAL_ATTR),
+  HELD_ARRIVAL_SELECTOR,
   attrSelector(OFFLOADED_SRC_ATTR)
 ].join(", ");
 
@@ -218,6 +224,9 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
     };
     const textFirst = new Map<Node, string | null>();
     const attrFirst = new Map<Element, Map<string, string | null>>();
+    // Nodes taken from a spot where they were on glass. One that is added again
+    // in this delivery only moved.
+    const lifted = new Set<Node>();
 
     for (const record of records) {
       if (record.type === "characterData") {
@@ -249,21 +258,28 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
       }
       if (record.type !== "childList") continue;
       for (const removed of Array.from(record.removedNodes)) {
-        // Our own release removed it: not a consumer mutation.
-        if (parkedDepartures.has(removed)) continue;
+        // Someone took a parked node: it is theirs again, so it is neither
+        // parked back nor removed at release.
+        if (parkedDepartures.delete(removed)) {
+          lifted.add(removed);
+          continue;
+        }
         // A held arrival replaced again before landing: it was never visible,
         // so it simply stops being tracked — nothing changes on glass.
         if (removed instanceof Element && heldArrivals.delete(removed)) {
           removed.removeAttribute(HELD_ARRIVAL_ATTR);
           continue;
         }
+        // Inside a held arrival nothing was on glass to begin with.
+        if ((record.target as Element).closest(HELD_ARRIVAL_SELECTOR)) continue;
         if (removed instanceof Element || removed.nodeType === Node.TEXT_NODE) {
+          lifted.add(removed);
           batchOf(record.target).removed.push(removed);
         }
       }
       for (const added of Array.from(record.addedNodes)) {
         if (selfInserted.delete(added)) continue;
-        if (!(added instanceof Element)) continue;
+        if (!(added instanceof Element) || lifted.has(added)) continue;
         // A morph coming home from the transition layer is not an arrival — it is
         // the landing itself, and hiding it there IS the blink.
         if (added.closest(EXEMPT_SELECTOR)) continue;
@@ -319,6 +335,9 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
         null;
       if (batch.added.length === 0 && !heldSibling) continue;
       for (const departed of batch.removed) {
+        // Still in the document, so it moved. Parking it would pull it out of
+        // where the app put it, and the release would then delete it.
+        if (departed.isConnected) continue;
         selfInserted.add(departed);
         target.insertBefore(departed, heldSibling as Node | null);
         parkedDepartures.add(departed);
