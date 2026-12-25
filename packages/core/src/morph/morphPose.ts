@@ -221,10 +221,6 @@ export const BOX_WIDTH_PROPERTY = BOX.w;
 export const PINNED_BOX = `var(${BOX.w})`;
 export const PINNED_BOX_HEIGHT = `var(${BOX.h})`;
 
-/** One end of a pinned box, as the keyframe declarations that drive it. */
-export const pinnedBoxDecls = (width: number, height: number, indent = "    "): string =>
-  `${indent}${BOX.w}: ${round(width)}px;\n${indent}${BOX.h}: ${round(height)}px;`;
-
 // THE ENGINE'S RULER IS 1/64 OF A PIXEL, AND IT CUTS DOWN ONTO IT.
 //
 // A length that reaches layout becomes a LayoutUnit, and it is TRUNCATED onto
@@ -335,11 +331,3 @@ export const pinnedPoseDecls = (pose: MorphPose, indent = "    "): string =>
     `${indent}${PINNED.scaleY}: ${round(pose.scaleY)};`,
     `${indent}${PINNED.rotate}: ${round(pose.rotate)}deg;`
   ].join("\n");
-
-export const interpolatePose = (from: MorphPose, to: MorphPose, progress: number): MorphPose => ({
-  x: from.x + (to.x - from.x) * progress,
-  y: from.y + (to.y - from.y) * progress,
-  scaleX: from.scaleX + (to.scaleX - from.scaleX) * progress,
-  scaleY: from.scaleY + (to.scaleY - from.scaleY) * progress,
-  rotate: from.rotate + (to.rotate - from.rotate) * progress
-});
