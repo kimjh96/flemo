@@ -1,4 +1,4 @@
-import { type PropsWithChildren, useEffect, useReducer } from "react";
+import { type PropsWithChildren, useEffect, useReducer, useState } from "react";
 
 import { subscribeStepParamsRestore } from "@flemo/core";
 
@@ -13,6 +13,15 @@ function ParamsProvider({ children }: PropsWithChildren) {
   const { isActive, params } = useScreen();
   const { driver } = useStores();
   const [value, dispatch] = useReducer(ParamsReducer, params);
+
+  // An entry's params are replaced while its screen is mounted in one case: a
+  // hydrated screen takes the ones its browser entry recorded, which may hold
+  // more than the URL does. A step never lands here, it goes through `dispatch`.
+  const [entryParams, setEntryParams] = useState(params);
+  if (entryParams !== params) {
+    setEntryParams(params);
+    dispatch({ type: "SET", params });
+  }
 
   useEffect(() => {
     if (!isActive) return;
