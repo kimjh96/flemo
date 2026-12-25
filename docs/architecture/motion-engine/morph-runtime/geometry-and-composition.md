@@ -21,4 +21,4 @@ The caller computes typography channels for font size, weight, letter spacing, w
 
 An enclosing Morph delays evaluation by one microtask so child-first registration can allow the container to start first. With a live enclosing run, the child stays inside it and inherits its clock. The child can correct its initial position, typography, aspect ratio, spacing, paint, and non-text size. Size interpolation ends at the cached rest size when available, rather than the size measured inside an already staged container. With no relevant changes, the nested branch returns without creating a run.
 
-Nested runs restore their captured inline style and clear their role when they finish. They have their own geometry-end listener and backstop and appear in the scope's transition map.
+Nested runs restore their captured inline style and clear their role when they finish. They have their own geometry-end listener and backstop and appear in the scope's transition map. A nested run still in the map when its container lands is finished by that landing, just before the container moves home.

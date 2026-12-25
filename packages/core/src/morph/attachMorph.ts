@@ -42,6 +42,7 @@ import { intoLayerSpace, preserveAnimations } from "@dom/staging";
 const reads = (style: CSSStyleDeclaration | null, property: string): string =>
   style && typeof style.getPropertyValue === "function" ? style.getPropertyValue(property) : "";
 
+import { createMorphBackstop } from "@morph/morphBackstop";
 import { clipTravel, visibleInset } from "@morph/morphClip";
 import { contentsHoldAcrossBox } from "@morph/morphContents";
 import {
@@ -1190,12 +1191,12 @@ const startMorphRun = (
 
     let grown = false;
     const finishNested = () => {
-      /* v8 ignore next -- the listener is removed and the net cleared on the
-         first landing; the guard is for a second caller racing the first. */
+      // Asked twice when every run is finished at once: by its container's
+      // landing, and then in its own turn.
       if (grown) return;
       grown = true;
       entry.element.removeEventListener("animationend", onGrown);
-      clearTimeout(nestedBackstop);
+      nestedBackstop.clear();
       if (inlineNested === null) entry.element.removeAttribute("style");
       else entry.element.setAttribute("style", inlineNested);
       entry.element.setAttribute(MORPH_ATTR, "");
@@ -1214,14 +1215,8 @@ const startMorphRun = (
       }
       finishNested();
     }
-    const nestedNet = (seconds: number) =>
-      setTimeout(
-        () => {
-          finishNested();
-        },
-        seconds * 1000 + 250
-      );
-    let nestedBackstop = nestedNet(start + transitionDuration);
+    const nestedBackstop = createMorphBackstop(entry.element, growing.geometryName, finishNested);
+    nestedBackstop.arm(start + transitionDuration);
     entry.element.addEventListener("animationend", onGrown);
     scope.transitions.set(entry.layoutId, {
       finish: finishNested,
@@ -1230,11 +1225,8 @@ const startMorphRun = (
       start,
       head,
       ease,
-      suspendBackstop: () => clearTimeout(nestedBackstop),
-      armBackstop: (seconds: number) => {
-        clearTimeout(nestedBackstop);
-        nestedBackstop = nestedNet(seconds);
-      }
+      suspendBackstop: nestedBackstop.clear,
+      armBackstop: nestedBackstop.arm
     });
     return;
   }
@@ -1759,9 +1751,20 @@ const startMorphRun = (
     if (landed) return;
     landed = true;
     entry.element.removeEventListener("animationend", onEnd);
-    clearTimeout(backstop);
+    backstop.clear();
     hold.disconnect();
     layer.removeAttribute(ANIM_HOLD_ATTR);
+
+    // WHAT RODE HERE LANDS HERE, and before the move home.
+    //
+    // A nested morph is on this travel's clock, so it has nowhere left to go.
+    // Moving the element restarts every CSS animation inside it: measured on
+    // WebKit after a stall, the nested travel read `finished` at 753ms before
+    // the move and `running` at 0 after it. Its own net would take that for a
+    // travel under way and let it play a second time (flemo#589).
+    for (const run of [...scope.transitions.values()]) {
+      if (run.element !== entry.element && entry.element.contains(run.element)) run.finish();
+    }
 
     // Home again, and exactly as it was: the element carries no trace of the
     // transition, so what the consumer laid out is what remains. The parts are
@@ -1815,17 +1818,9 @@ const startMorphRun = (
     finish();
   }
   // The travel's own end is the landing. The backstop covers the transitions that
-  // never get one — a screen frozen mid-air, a tab backgrounded before the
-  // compositor reports back — because a morph that never lands leaves the
-  // element in the layer, outside the tree its consumer wrote.
-  const net = (seconds: number) =>
-    setTimeout(
-      () => {
-        finish();
-      },
-      seconds * 1000 + 250
-    );
-  let backstop = net(start + transitionDuration);
+  // never get one (see morphBackstop).
+  const backstop = createMorphBackstop(entry.element, arriving.geometryName, finish);
+  backstop.arm(start + transitionDuration);
   entry.element.addEventListener("animationend", onEnd);
 
   scope.transitions.set(entry.layoutId, {
@@ -1835,11 +1830,8 @@ const startMorphRun = (
     start,
     head,
     ease,
-    suspendBackstop: () => clearTimeout(backstop),
-    armBackstop: (seconds: number) => {
-      clearTimeout(backstop);
-      backstop = net(seconds);
-    }
+    suspendBackstop: backstop.clear,
+    armBackstop: backstop.arm
   });
 };
 
