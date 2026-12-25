@@ -2,4 +2,4 @@
 "@flemo/core": patch
 ---
 
-Stop the screen a swipe-back reveals from shimmering on high-density displays such as iPad Pro. Hold each dragged slide on whole device pixels, and start the release as a fresh animation from the pose on screen instead of waking a held one.
+Hold each dragged slide on whole device pixels during a swipe-back, and start the release from the pose on screen instead of waking a held animation. On high-density displays such as iPad Pro, text can still shimmer as the release slows to a stop.
