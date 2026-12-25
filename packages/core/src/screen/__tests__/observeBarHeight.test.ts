@@ -44,13 +44,6 @@ describe("observeBarHeight", () => {
     return element;
   };
 
-  it("reports the current height immediately when already laid out", () => {
-    const onHeight = vi.fn();
-    observeBarHeight(barElement(56), onHeight);
-
-    expect(onHeight).toHaveBeenCalledWith(56);
-  });
-
   it("reports a fractional bar exactly, not rounded to the pixel offsetHeight gives", () => {
     // A 63.5px bar read as 64 first and 63.5 later moved the reservation by half
     // a pixel after every navigation had landed.

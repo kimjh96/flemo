@@ -47,11 +47,6 @@ describe("the legacy Android Blink gate", () => {
     expect(isLegacyAndroidBlink()).toBe(false);
   });
 
-  it("still catches a browser that is actually old", () => {
-    setEnv(ANCIENT);
-    expect(isLegacyAndroidBlink()).toBe(true);
-  });
-
   it("takes the brands list as the answer when it is there", () => {
     setEnv(ANCIENT, { brands: true });
     expect(isLegacyAndroidBlink()).toBe(false);

@@ -331,7 +331,10 @@ describe("buildMorphKeyframes", () => {
       });
 
       expect(boxed.geometryAccelerated).toBe(false);
-      expect(boxed.rules.find((rule) => rule.includes("-travel"))).toContain("left:");
+      expect(boxed.transform).toBeNull();
+      const geometry = boxed.rules.find((rule) => rule.includes("-travel"));
+      expect(geometry).toContain("left:");
+      expect(geometry).toContain("transform: translate3d(");
     });
   });
 
@@ -507,12 +510,11 @@ describe("buildMorphKeyframes", () => {
       );
     });
 
-    it("refuses to lift a set with no box to cancel against", () => {
-      // A nested pair rides its container and has no box channel of its own, so
-      // there is nowhere to send the box up by the amount the transform takes
-      // off. Emitting half of a cancellation leaves the line an ascent too high
-      // — device-reported from the poster grid as a title starting twelve
-      // pixels up.
+    it("refuses to lift a set whose position channel is not registered", () => {
+      // The lift takes back what the move channel added, and without a
+      // registered channel (`travelPinned`) nothing added it. Emitting half of a
+      // cancellation leaves the line an ascent too high — device-reported from
+      // the poster grid as a title starting twelve pixels up.
       const riding = buildMorphKeyframes({
         id: "1x",
         travel: plain,
@@ -545,6 +547,7 @@ describe("buildMorphKeyframes", () => {
           { at: 0, ascent: 13 },
           { at: 100, ascent: 23 }
         ],
+        travelPinned: true,
         fade: null,
         paint: []
       });
@@ -566,11 +569,14 @@ describe("buildMorphKeyframes", () => {
           { at: 0, ascent: 13 },
           { at: 100, ascent: 23 }
         ],
+        travelPinned: true,
         fade: null,
         paint: []
       });
 
-      expect(unlifted.rules.find((rule) => rule.includes("-travel"))).toContain("top: 100px;");
+      expect(unlifted.rules.find((rule) => rule.includes("-travel"))).toContain(
+        "--flemo-move-y: -200px;"
+      );
       expect(unlifted.rules.some((rule) => rule.includes("-lift"))).toBe(false);
     });
 

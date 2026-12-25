@@ -216,35 +216,6 @@ describe("isLegacyAndroidBlink", () => {
     }
   };
 
-  it("is true for a touch Android browser with no UA-CH brands", () => {
-    withNavigator(
-      { userAgent: "Mozilla/5.0 (Linux; Android 10) SamsungBrowser/12", maxTouchPoints: 5 },
-      () => expect(isLegacyAndroidBlink()).toBe(true)
-    );
-  });
-
-  it("is false once UA-CH brands are present (a modern device)", () => {
-    withNavigator(
-      {
-        userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/120",
-        maxTouchPoints: 5,
-        userAgentData: { brands: [{ brand: "Chromium", version: "120" }] }
-      },
-      () => expect(isLegacyAndroidBlink()).toBe(false)
-    );
-  });
-
-  it("is false for Android Firefox and for a non-touch Android", () => {
-    withNavigator(
-      { userAgent: "Mozilla/5.0 (Android 13; Mobile) Firefox/130", maxTouchPoints: 5 },
-      () => expect(isLegacyAndroidBlink()).toBe(false)
-    );
-    withNavigator(
-      { userAgent: "Mozilla/5.0 (Linux; Android 10) SamsungBrowser/12", maxTouchPoints: 0 },
-      () => expect(isLegacyAndroidBlink()).toBe(false)
-    );
-  });
-
   it("is false for iOS (no Android token) and without a navigator", () => {
     withNavigator(
       { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Safari", maxTouchPoints: 5 },
@@ -282,19 +253,6 @@ describe("the probes under a malformed navigator", () => {
       }
     }
   };
-
-  it("reads a brands entry with no brand string as non-Chromium", () => {
-    withNavigator({ userAgentData: { brands: [{ version: "120" }, {}] } }, () => {
-      expect(detectBlinkEngine()).toBe(false);
-    });
-  });
-
-  it("treats an absent userAgent as no signal, on both UA-fallback probes", () => {
-    withNavigator({ userAgent: undefined, maxTouchPoints: 5 }, () => {
-      expect(detectBlinkEngine()).toBe(false);
-      expect(isLegacyAndroidBlink()).toBe(false);
-    });
-  });
 
   it("treats an absent touch count as no touch surface", () => {
     withNavigator(

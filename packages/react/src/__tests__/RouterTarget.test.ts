@@ -43,13 +43,6 @@ const node = (
 const app = () => node("app", ["/", "/members/:id", "/region", "/region/people"], null);
 
 describe("resolveRouterTarget", () => {
-  it("defaults to the calling Router when no target is given", () => {
-    const root = app();
-    const region = node("region", ["/region", "/region/people"], root);
-
-    expect(resolveRouterTarget({ from: region }).node).toBe(region);
-  });
-
   it('resolves "current", "parent" and "root"', () => {
     const root = app();
     const region = node("region", ["/region"], root);

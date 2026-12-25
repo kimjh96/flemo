@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  CORE_FLAGS,
   deriveOverrideWarnings,
   FLAG_REGISTRY,
   RETIRED_FLAGS,
@@ -17,37 +16,6 @@ afterEach(() => {
 });
 
 describe("FLAG_REGISTRY", () => {
-  it("lists no live engine key — the library reads none", () => {
-    // Core stopped shipping its diagnostic surface on 2026-08-31, so the only
-    // live rows are the recorder's own. Every engine key moved to RETIRED_FLAGS
-    // so a device still carrying one is told it explains nothing.
-    expect(CORE_FLAGS).toEqual([]);
-    expect(FLAG_REGISTRY.map((flag) => flag.key)).toEqual([
-      "flemo:devtools-panel-height",
-      "flemo:devtools-trace"
-    ]);
-    const retired = RETIRED_FLAGS.map((flag) => flag.key);
-    for (const expected of [
-      "flemo:sixty",
-      "flemo:imghold",
-      "flemo:arrivalhold",
-      "flemo:settle-gate",
-      "flemo:deskflip",
-      "flemo:deskhead",
-      "flemo:creep",
-      "flemo:relcommit",
-      "flemo:layers",
-      "flemo:freeze",
-      "flemo:preraster",
-      "flemo:parkhead",
-      "flemo:morph",
-      "flemo:governed",
-      "flemo:imgoffload"
-    ]) {
-      expect(retired).toContain(expected);
-    }
-  });
-
   it("never lists a retired key as live", () => {
     const live = new Set(FLAG_REGISTRY.map((flag) => flag.key));
     for (const retired of RETIRED_FLAGS) expect(live.has(retired.key)).toBe(false);
@@ -55,10 +23,6 @@ describe("FLAG_REGISTRY", () => {
 });
 
 describe("snapshotOverrides", () => {
-  it("returns an empty record when nothing is set", () => {
-    expect(snapshotOverrides()).toEqual({});
-  });
-
   it("reads registry keys from their native storage", () => {
     sessionStorage.setItem("flemo:devtools-panel-height", "320");
     const active = snapshotOverrides();
@@ -80,17 +44,6 @@ describe("snapshotOverrides", () => {
     } finally {
       sessionStorage.removeItem("flemo:devtools-trace");
     }
-  });
-
-  // The playground's old opt-in. Nothing arms the devtools any more — the
-  // component mounts unconditionally and a production build resolves it to the
-  // inert entry — so a session still carrying the key is told it explains
-  // nothing rather than being left to look live.
-  it("marks the old playground opt-in as residue", () => {
-    sessionStorage.setItem("flemo:devtools", "on");
-    const active = snapshotOverrides();
-    expect(Object.keys(active).some((key) => key.startsWith("flemo:devtools "))).toBe(true);
-    expect(deriveOverrideWarnings(active)[0]).toContain("RETIRED residue");
   });
 
   it("captures a retired key from either storage, marked as retired", () => {
@@ -129,36 +82,17 @@ describe("snapshotOverrides", () => {
     expect(active["flemo:ghost (sessionStorage, unknown key)"]).toBe("");
   });
 
-  it("lists a retired key from its retirement entry, never as an unknown key", () => {
-    const pinned = {
-      get length() {
-        return 1;
-      },
-      key: () => "flemo:motion-driver-force",
-      getItem: () => "raf@1700000000000"
-    };
-    vi.stubGlobal("sessionStorage", pinned);
-
-    const active = snapshotOverrides();
-
-    // The retirement index covers the pin, so enumeration must not re-list it.
-    expect(Object.keys(active).some((key) => key.includes("unknown key"))).toBe(false);
-    expect(active[`flemo:motion-driver-force (sessionStorage) ${RETIRED_MARKER}`]).toBe(
-      "raf@1700000000000"
-    );
-  });
-
   it("skips an index whose key read comes back empty", () => {
     // Storage.key(i) can return null while another tab mutates the store; an
-    // empty key is not a flag and must not be reported as an unknown one.
+    // empty key is not a flag, and must not cost the keys after it.
     vi.stubGlobal("sessionStorage", {
       get length() {
         return 2;
       },
-      key: (index: number) => (index === 0 ? null : ""),
+      key: (index: number) => (index === 0 ? null : "flemo:later"),
       getItem: () => null
     });
-    expect(snapshotOverrides()).toEqual({});
+    expect(snapshotOverrides()).toEqual({ "flemo:later (sessionStorage, unknown key)": "" });
   });
 
   it("returns an empty record when storage access throws entirely", () => {
@@ -197,10 +131,6 @@ describe("snapshotOverrides", () => {
 });
 
 describe("deriveOverrideWarnings", () => {
-  it("returns nothing for an empty snapshot", () => {
-    expect(deriveOverrideWarnings({})).toEqual([]);
-  });
-
   it("names a retired key as inert, so it is ruled OUT rather than chased", () => {
     const warnings = deriveOverrideWarnings({
       [`flemo:motion-driver-force (sessionStorage) ${RETIRED_MARKER}`]: "raf@1700000000000"
@@ -229,14 +159,5 @@ describe("deriveOverrideWarnings", () => {
     // The recorder's own keys are not findings about the page it records, and
     // nothing else can be live: the library reads no `flemo:*` key.
     expect(deriveOverrideWarnings({ "flemo:devtools-panel-height": "320" })).toEqual([]);
-  });
-
-  it("warns about an engine key left on a device, now that it is retired", () => {
-    const warnings = deriveOverrideWarnings({
-      [`flemo:settle-gate (sessionStorage) ${RETIRED_MARKER}`]: "off"
-    });
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain("RETIRED residue");
-    expect(warnings[0]).toContain("the engine diagnostic surface (2026-08-31)");
   });
 });

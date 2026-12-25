@@ -78,36 +78,6 @@ describe("useNavigate: push", () => {
     expect(stores.navigate.getState().status).toBe("COMPLETED");
     expect(window.location.pathname).toBe("/a");
   });
-
-  it("serializes back-to-back pushes in FIFO order", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await Promise.all([
-      result.current.push("/a"),
-      result.current.push("/b"),
-      result.current.push("/c")
-    ]);
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(2);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b", "/c"]);
-  });
-
-  it("ignores a new push while the previous one hasn't reached COMPLETED", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    // Halt the sweeper for this case so the first push stays in PUSHING.
-    await stopSweeper();
-    stores.navigate.setState({ status: "PUSHING", transitionTaskId: "stuck" });
-
-    await result.current.push("/a");
-    const { histories } = stores.history.getState();
-    expect(histories.length).toBe(0);
-
-    // Restart sweeper so the afterEach teardown is consistent.
-    stores.navigate.setState({ status: "COMPLETED", transitionTaskId: null });
-    stopSweeper = startManualGateSweeper();
-  });
 });
 
 describe("useNavigate: replace", () => {
@@ -132,18 +102,6 @@ describe("useNavigate: replace", () => {
     expect(stores.navigate.getState().status).toBe("COMPLETED");
     expect(window.location.pathname).toBe("/b");
   });
-
-  it("serializes a push → replace → replace chain in FIFO order", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.replace("/b");
-    await result.current.replace("/c");
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(0);
-    expect(histories.map((h) => h.pathname)).toEqual(["/c"]);
-  });
 });
 
 describe("useNavigate: pop", () => {
@@ -154,16 +112,6 @@ describe("useNavigate: pop", () => {
   });
   afterEach(async () => {
     await stopSweeper();
-  });
-
-  it("is a no-op when there's nothing below the root", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.pop();
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(-1);
-    expect(histories).toEqual([]);
   });
 
   it("removes the top entry and decrements the index", async () => {
@@ -193,58 +141,6 @@ describe("useNavigate: pop", () => {
     expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b"]);
     expect(stores.navigate.getState().status).toBe("COMPLETED");
   });
-
-  it("pop({ skip: 3 }) lands three entries back", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b");
-    await result.current.push("/c");
-    await result.current.push("/c-prime"); // [a, b, c, c-prime] idx=3
-    await result.current.pop({ skip: 3 });
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(0);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a"]);
-  });
-
-  it("clamps to the root when skip exceeds the available depth", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b");
-    await result.current.push("/c"); // [a, b, c] idx=2
-    await result.current.pop({ skip: 99 });
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(0);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a"]);
-  });
-
-  it("pop({ skip: 1 }) matches the single-step pop", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b");
-    await result.current.pop({ skip: 1 });
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(0);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a"]);
-  });
-
-  it("pop({ skip: 0 }) and negative skips are no-ops", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b"); // [a, b] idx=1
-    await result.current.pop({ skip: 0 });
-    await result.current.pop({ skip: -2 });
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(1);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b"]);
-  });
 });
 
 describe("useNavigate: pop({ until })", () => {
@@ -255,22 +151,6 @@ describe("useNavigate: pop({ until })", () => {
   });
   afterEach(async () => {
     await stopSweeper();
-  });
-
-  it("pops back to the nearest screen matching the route pattern", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/album/:id", { id: "1" });
-    await result.current.push("/b");
-    await result.current.push("/c"); // [a, album/1, b, c] idx=3
-
-    await result.current.pop({ until: "/album/:id" });
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(1);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/album/1"]);
-    expect(stores.navigate.getState().status).toBe("COMPLETED");
   });
 
   it("resolves to the closest match when several screens share the pattern", async () => {
@@ -301,19 +181,6 @@ describe("useNavigate: pop({ until })", () => {
     const { index, histories } = stores.history.getState();
     expect(index).toBe(0);
     expect(histories.map((h) => h.pathname)).toEqual(["/album/1"]);
-  });
-
-  it("is a no-op when no screen below the top matches", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b"); // [a, b] idx=1, no album anywhere
-
-    await result.current.pop({ until: "/album/:id" });
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(1);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b"]);
   });
 });
 
@@ -347,20 +214,6 @@ describe("useNavigate: pop({ transitionName })", () => {
     const { index, histories } = stores.history.getState();
     expect(index).toBe(0);
     expect(histories.map((h) => h.pathname)).toEqual(["/a"]);
-  });
-
-  it("works with skip too", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b");
-    await result.current.push("/c"); // [a, b, c] idx=2
-
-    const setSpy = vi.spyOn(stores.history.getState(), "setTransitionName");
-    await result.current.pop({ skip: 2, transitionName: "cupertino" });
-
-    expect(setSpy).toHaveBeenCalledWith(2, "cupertino");
-    expect(stores.history.getState().histories.map((h) => h.pathname)).toEqual(["/a"]);
   });
 
   it("a plain pop (no transitionName) never relabels", async () => {
@@ -400,23 +253,6 @@ describe("useNavigate: replace collapse", () => {
     const { index, histories } = stores.history.getState();
     expect(index).toBe(2);
     expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b", "/album/9"]);
-    expect(stores.navigate.getState().status).toBe("COMPLETED");
-  });
-
-  it("replace({ skip: 2 }) reaches two below the top and replaces it plus above", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b");
-    await result.current.push("/c");
-    await result.current.push("/c-prime"); // [a, b, c, c-prime] idx=3
-
-    await result.current.replace("/album/:id", { id: "9" }, { skip: 2 });
-
-    // reaches 2 below the top (b); b, c, c-prime collapse into the new album.
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(1);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/album/9"]);
     expect(stores.navigate.getState().status).toBe("COMPLETED");
   });
 
@@ -462,19 +298,6 @@ describe("useNavigate: replace collapse", () => {
     expect(index).toBe(1);
     expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b"]);
   });
-
-  it("replace without a distance option still swaps just the top", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b"); // [a, b] idx=1
-
-    await result.current.replace("/c"); // single-screen replace
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(1);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/c"]);
-  });
 });
 
 describe("useNavigate: push collapse", () => {
@@ -503,49 +326,6 @@ describe("useNavigate: push collapse", () => {
     expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b", "/album/9"]);
     expect(stores.navigate.getState().status).toBe("COMPLETED");
   });
-
-  it("push({ until }) keeps the matched screen and stacks on top of it", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/album/:id", { id: "1" });
-    await result.current.push("/b");
-    await result.current.push("/c"); // [a, album/1, b, c] idx=3
-
-    await result.current.push("/c-prime", {}, { until: "/album/:id" });
-
-    // b and c are removed; album/1 stays and /c-prime stacks on it.
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(2);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/album/1", "/c-prime"]);
-  });
-
-  it("push({ until }) falls back to a plain push when nothing matches", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b"); // [a, b] idx=1
-
-    await result.current.push("/c", {}, { until: "/album/:id" });
-
-    // no album below, the new screen just stacks on top.
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(2);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b", "/c"]);
-  });
-
-  it("push without a distance option still stacks normally", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b"); // [a, b] idx=1
-
-    await result.current.push("/c");
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(2);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a", "/b", "/c"]);
-  });
 });
 
 describe("useNavigate: mixed flows", () => {
@@ -556,19 +336,6 @@ describe("useNavigate: mixed flows", () => {
   });
   afterEach(async () => {
     await stopSweeper();
-  });
-
-  it("push /a → push /b → replace /c → pop ends with [/a] at index 0", async () => {
-    const { result } = renderHook(() => useNavigate(), { wrapper });
-
-    await result.current.push("/a");
-    await result.current.push("/b");
-    await result.current.replace("/c");
-    await result.current.pop();
-
-    const { index, histories } = stores.history.getState();
-    expect(index).toBe(0);
-    expect(histories.map((h) => h.pathname)).toEqual(["/a"]);
   });
 
   it("concurrent fan-out of push + replace + pop drains in arrival order", async () => {

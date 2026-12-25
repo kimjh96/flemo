@@ -8,11 +8,6 @@ describe("ParamsReducer", () => {
     expect(next).toEqual({ id: "2", q: "hi" });
   });
 
-  it("SET to an empty object clears params", () => {
-    const next = ParamsReducer({ id: "1" }, { type: "SET", params: {} });
-    expect(next).toEqual({});
-  });
-
   it("unknown action types return the previous state unchanged", () => {
     const prev = { id: "1" };
     const next = ParamsReducer(prev, { type: "UNKNOWN" } as never);

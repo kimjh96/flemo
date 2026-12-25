@@ -1,6 +1,6 @@
 {
   "name": "@flemo/react",
-  "version": "2.6.2",
+  "version": "2.6.3",
   "description": "React bindings for flemo: Router, Route, Screen, and the screen-transition runtime.",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
@@ -39,8 +39,7 @@
     "dev": "vite build --watch",
     "lint": "eslint \"**/*.{js,mjs,ts,jsx,tsx,mts}\"",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test": "vitest run --coverage",
     "test:watch": "vitest",
     "clean": "rm -rf dist .turbo"
   },

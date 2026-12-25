@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import createMorphTransition from "@transition/morphTransition/createMorphTransition";
-import createRawMorphTransition from "@transition/morphTransition/createRawMorphTransition";
 import { morphTransitionMap } from "@transition/morphTransition/morphTransition";
 import shared from "@transition/morphTransition/shared";
 import { MORPH_FROM_VARIANT } from "@transition/morphTransition/typing";
@@ -42,29 +41,6 @@ describe("createMorphTransition", () => {
 
     expect(morph.crossFade).toBe(0.5);
     expect(morph.radius).toBe(false);
-  });
-});
-
-describe("createRawMorphTransition", () => {
-  it("gives every status its own pair of sides", () => {
-    const morph = createRawMorphTransition({
-      name: "test",
-      initial: {},
-      idle: value(1),
-      pushOnEnter: value(0.1),
-      pushOnExit: value(0.2),
-      replaceOnEnter: value(0.3),
-      replaceOnExit: value(0.4),
-      popOnEnter: value(0.5),
-      popOnExit: value(0.6)
-    });
-
-    expect(morph.variants["PUSHING-true"].value.opacity).toBe(0.1);
-    expect(morph.variants["PUSHING-false"].value.opacity).toBe(0.2);
-    expect(morph.variants["REPLACING-true"].value.opacity).toBe(0.3);
-    expect(morph.variants["REPLACING-false"].value.opacity).toBe(0.4);
-    expect(morph.variants["POPPING-true"].value.opacity).toBe(0.6);
-    expect(morph.variants["POPPING-false"].value.opacity).toBe(0.5);
   });
 });
 

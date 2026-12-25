@@ -118,16 +118,21 @@ describe("createTransitionEngine watchdog after a renderer stall", () => {
     dispose();
   });
 
-  it("re-arms a running move for the time left on its clock and restarts nothing", () => {
-    const scope = newScope(() => [animation("running", 120)]);
+  it("re-arms a running move for the time left on its clock, then restarts one that is gone", () => {
+    let current = [animation("running", 120)];
+    const scope = newScope(() => current);
     const removeSpy = vi.spyOn(scope.style, "removeProperty");
     const dispose = drive(scope);
 
     vi.advanceTimersByTime(400);
+    current = [];
     // 30ms left plus the watchdog's 250ms margin: no restart inside that window.
     vi.advanceTimersByTime(279);
     expect(removeSpy).not.toHaveBeenCalledWith("animation");
     expect(resolveSpy).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(removeSpy).toHaveBeenCalledWith("animation");
 
     removeSpy.mockRestore();
     dispose();
@@ -145,6 +150,7 @@ describe("createTransitionEngine watchdog after a renderer stall", () => {
     // The rendering step dispatches the queued end.
     scope.dispatchEvent(endEvent(ACTIVE));
     vi.advanceTimersByTime(100);
+    expect(resolveSpy).toHaveBeenCalledTimes(1);
     expect(resolveSpy).toHaveBeenCalledWith("task-1");
     expect(removeSpy).not.toHaveBeenCalledWith("animation");
 

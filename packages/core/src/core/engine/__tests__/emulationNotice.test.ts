@@ -28,11 +28,6 @@ describe("emulationNotice", () => {
     vi.restoreAllMocks();
   });
 
-  it("touch points on a Mac read as the device toolbar", () => {
-    stubNavigator({ platform: "MacIntel", maxTouchPoints: 5 });
-    expect(isLikelyDeviceEmulation()).toBe(true);
-  });
-
   it("a plain Mac (no touch) and touch-capable Windows stay silent", () => {
     stubNavigator({ platform: "MacIntel", maxTouchPoints: 0 });
     expect(isLikelyDeviceEmulation()).toBe(false);

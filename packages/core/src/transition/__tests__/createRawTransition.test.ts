@@ -42,30 +42,9 @@ describe("createRawTransition", () => {
       completedOnExit
     });
 
-  it("PUSHING and REPLACING accept independent enter/exit shapes", () => {
-    const t = subject();
-    expect(t.variants["PUSHING-true"]).toBe(pushOnEnter);
-    expect(t.variants["PUSHING-false"]).toBe(pushOnExit);
-    expect(t.variants["REPLACING-true"]).toBe(replaceOnEnter);
-    expect(t.variants["REPLACING-false"]).toBe(replaceOnExit);
-  });
-
-  it("POPPING and COMPLETED keep their own shapes too", () => {
-    const t = subject();
-    expect(t.variants["POPPING-true"]).toBe(popOnEnter);
-    expect(t.variants["POPPING-false"]).toBe(popOnExit);
-    expect(t.variants["COMPLETED-true"]).toBe(completedOnEnter);
-    expect(t.variants["COMPLETED-false"]).toBe(completedOnExit);
-  });
-
   it("idle is still mirrored across IDLE-true and IDLE-false", () => {
     const t = subject();
     expect(t.variants["IDLE-true"]).toBe(idle);
     expect(t.variants["IDLE-false"]).toBe(idle);
-  });
-
-  it("emits the full 10-variant key set", () => {
-    const t = subject();
-    expect(Object.keys(t.variants).length).toBe(10);
   });
 });

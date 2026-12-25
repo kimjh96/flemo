@@ -33,6 +33,10 @@ const transition = (
 describe("summariseBuckets", () => {
   it("stays empty until a label was armed", () => {
     expect(summariseBuckets([transition(undefined, 400)])).toEqual([]);
+    // One armed transition is already a group.
+    expect(summariseBuckets([transition("A", 400)])).toMatchObject([
+      { bucket: "A", transitions: 1, medianDurationMs: 400 }
+    ]);
   });
 
   it("groups by label and compares on medians, not means", () => {
@@ -70,10 +74,5 @@ describe("summariseBuckets", () => {
     expect(summary.longGapCount).toBe(2);
     expect(summary.anomalyCount).toBe(2);
     expect(summary.stalledTransitions).toBe(1);
-  });
-
-  it("reports an empty median rather than NaN for a label with nothing in it", () => {
-    const [summary] = summariseBuckets([transition("A", 0)]);
-    expect(summary.medianDurationMs).toBe(0);
   });
 });

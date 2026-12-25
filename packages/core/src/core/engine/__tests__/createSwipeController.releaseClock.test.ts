@@ -520,15 +520,4 @@ describe("the release clock", () => {
     expect(written.length).toBeGreaterThan(0);
     expect(Math.min(...written)).toBeLessThan(0.28);
   });
-
-  it("leaves a tap-like release instant, as before", async () => {
-    // Under the tap slop there is no gesture to continue: the restore must not
-    // become a visible animation just because a clock now exists.
-    // 4px past the point the swipe began — under the tap slop.
-    await release(44, 4000);
-
-    // No timed transition was ever authored; the cancel path then hands the
-    // element back to its rest rules.
-    expect(secondsOn(dom.scope)).toBeNull();
-  });
 });

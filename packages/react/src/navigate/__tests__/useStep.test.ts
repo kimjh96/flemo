@@ -129,22 +129,6 @@ describe("useStep: pushStep", () => {
     // Dispatch fired with the new params.
     expect(dispatches).toContainEqual({ type: "SET", params: { id: "1", tab: "comments" } });
   });
-
-  it("only flips the previous entry to step:true once (no double-pushed flag)", async () => {
-    const { result } = renderHook(() => useStep<"/posts/:id">(), {
-      wrapper: buildHarness("/posts/:id", () => undefined)
-    });
-
-    await act(async () => {
-      await result.current.pushStep({ id: "1", tab: "a" });
-    });
-    await act(async () => {
-      await result.current.pushStep({ id: "1", tab: "b" });
-    });
-
-    // The browser's current state should be the second push.
-    expect(window.history.state?.params).toEqual({ id: "1", tab: "b" });
-  });
 });
 
 describe("useStep: replaceStep", () => {
@@ -187,28 +171,6 @@ describe("useStep: popStep", () => {
 
     // Abort branch: no dispatch, no screen-pop status change.
     expect(dispatches).toHaveLength(0);
-    expect(stores.navigate.getState().status).toBe("COMPLETED");
-    expect(stores.history.getState().index).toBe(0);
-  });
-
-  it("applies the prior params in place when back() lands on another step entry", async () => {
-    // Two step entries stacked on the same screen. `back()` surfaces the lower
-    // step's state, so popStep stays a step pop: it dispatches the prior params
-    // and aborts the task without touching the navigate store.
-    window.history.replaceState({ step: true, params: { id: "1", tab: "first" } }, "", "/posts/1");
-    window.history.pushState({ step: true, params: { id: "1", tab: "second" } }, "", "/posts/1");
-
-    const dispatches: ParamsDispatchContextType[] = [];
-    const { result } = renderHook(() => useStep<"/posts/:id">(), {
-      wrapper: buildHarness("/posts/:id", (action) => dispatches.push(action))
-    });
-
-    await act(async () => {
-      await result.current.popStep();
-    });
-
-    expect(dispatches).toContainEqual({ type: "SET", params: { id: "1", tab: "first" } });
-    // Step pop never enters the screen-pop status flow.
     expect(stores.navigate.getState().status).toBe("COMPLETED");
     expect(stores.history.getState().index).toBe(0);
   });

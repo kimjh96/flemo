@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import { openBench, pushDetail, tapBack, waitForDetailGone } from "./helpers/playground";
 
 // A TEXT MORPH STARTS AT THE TRACKING ITS DEPARTURE HAD.
 //
@@ -13,11 +13,10 @@ import { waitForNavIdle } from "./helpers/flemo";
 
 const spacing = (value: string) => (value === "normal" ? 0 : Number.parseFloat(value));
 
-const sampleTitle = async (page: import("@playwright/test").Page) =>
+const sampleTitle = async (page: Page) =>
   page.evaluate(() => {
     const samples: { letterSpacing: string; fontSize: string }[] = [];
     (window as unknown as { __title: typeof samples }).__title = samples;
-    const started = performance.now();
     const sample = () => {
       const title = [
         ...document.querySelectorAll("[data-flemo-morph-layer] [data-flemo-morph-name='text']")
@@ -26,24 +25,24 @@ const sampleTitle = async (page: import("@playwright/test").Page) =>
         const style = getComputedStyle(title);
         samples.push({ letterSpacing: style.letterSpacing, fontSize: style.fontSize });
       }
-      if (performance.now() - started < 1200) requestAnimationFrame(sample);
+      // A later call replaces the list, and with it this loop.
+      if ((window as unknown as { __title: unknown }).__title === samples) {
+        requestAnimationFrame(sample);
+      }
     };
     requestAnimationFrame(sample);
   });
 
-const readSamples = (page: import("@playwright/test").Page) =>
+const readSamples = (page: Page) =>
   page.evaluate(
     () => (window as unknown as { __title: { letterSpacing: string; fontSize: string }[] }).__title
   );
 
 test("a push and its pop start the title at the departure's tracking", async ({ page }) => {
-  await page.goto("/en/playground");
-  await waitForNavIdle(page);
-  const stage = page.locator("[data-playground-stage]");
+  await openBench(page, "zoom");
 
   await sampleTitle(page);
-  await stage.locator("button", { hasText: "Aria Wave" }).first().click();
-  await waitForNavIdle(page);
+  const detail = await pushDetail(page);
   const push = await readSamples(page);
   expect(push.length).toBeGreaterThan(0);
   // Starts as the untracked label, ends as the tracked heading.
@@ -51,8 +50,8 @@ test("a push and its pop start the title at the departure's tracking", async ({ 
   expect(spacing(push.at(-1)!.letterSpacing)).toBeLessThan(-0.1);
 
   await sampleTitle(page);
-  await stage.getByRole("button", { name: /back/i }).first().click();
-  await waitForNavIdle(page);
+  await tapBack(page);
+  await waitForDetailGone(page, detail);
   const pop = await readSamples(page);
   expect(pop.length).toBeGreaterThan(0);
   // Starts as the tracked heading, ends as the untracked label.

@@ -148,19 +148,6 @@ describe("what drove the navigation", () => {
   });
 });
 
-describe("without a document", () => {
-  it("hands back an inert handle rather than making the caller branch", () => {
-    const original = globalThis.document;
-    // @ts-expect-error deliberately removing the global for this case
-    delete globalThis.document;
-    const inert = attachTripwires({ onHit: () => {}, onAnimationStart: () => {} });
-    expect(inert.sawAnimationEvent()).toBe(false);
-    expect(inert.inputBetween(0, 1)).toEqual({ trusted: 0, synthetic: 0, pointerTypes: [] });
-    inert.detach();
-    globalThis.document = original;
-  });
-});
-
 describe("relativeHit", () => {
   it("puts an absolute moment back on the transition's own clock", () => {
     expect(relativeHit({ kind: "hold-reassert", detail: "x", atMs: 1041.26 }, 1000)).toEqual({

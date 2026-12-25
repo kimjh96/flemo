@@ -1,15 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
 
-// Every flemo screen carries these data attributes; `data-flemo-status` flips
-// back to COMPLETED/IDLE when a transition's keyframe ends.
-export function activeScreen(page: Page): Locator {
-  return page.locator('[data-flemo-screen][data-flemo-active="true"]');
-}
-
-export function allScreens(page: Page): Locator {
-  return page.locator("[data-flemo-screen]");
-}
-
 // The site header is the first <header> in the DOM; in-screen demos (wallet,
 // music) render their own <header>s later, so scope to the first one.
 export function siteHeader(page: Page): Locator {
@@ -21,6 +11,10 @@ export function siteHeader(page: Page): Locator {
 export function navButton(page: Page, label: string): Locator {
   return siteHeader(page).getByRole("button", { name: label, exact: true });
 }
+
+// How long past the last landing the engine takes to commit COMPLETED and accept
+// the next tap. No attribute reports it, so it is waited out.
+export const QUEUE_UNLOCK_GRACE_MS = 150;
 
 // Wait until no screen is mid-transition before the next tap: the engine
 // ignores a push while a navigation is running, and the player honestly
@@ -36,7 +30,7 @@ export async function waitForNavIdle(page: Page): Promise<void> {
     }
     return true;
   });
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(QUEUE_UNLOCK_GRACE_MS);
 }
 
 // Browser-level network noise (favicon / manifest 404s) shows up as

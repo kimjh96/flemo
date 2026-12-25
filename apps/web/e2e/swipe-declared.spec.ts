@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import { openBench, PUSHED_SCREEN, pushDetail, waitForPoseAtRest } from "./helpers/playground";
 
 // WHAT A DECLARED DRAG DOES ON GLASS, which is the one thing its unit tests
 // cannot answer.
@@ -13,52 +13,10 @@ import { waitForNavIdle } from "./helpers/flemo";
 // screen's opacity by a third of the way across and keeps sliding for the rest,
 // and it carries the floating header by hand while flemo keeps the screens.
 
-const STAGE = "a, button, [role=tab]";
-
-/** Open a bench case by the name on its control and push the detail screen. */
-const enterCase = async (page: import("@playwright/test").Page, name: string) => {
-  await page.goto("/en/playground");
-  await waitForNavIdle(page);
-  await page.evaluate(
-    ({ selector, label }) => {
-      const control = [...document.querySelectorAll(selector)].find(
-        (element) => (element.textContent ?? "").trim() === label
-      );
-      (control as HTMLElement | undefined)?.click();
-    },
-    { selector: STAGE, label: name }
-  );
-  await page.waitForTimeout(500);
-  await page.evaluate((selector) => {
-    const card = [...document.querySelectorAll(selector)].find((element) =>
-      /Aria Wave/.test(element.textContent ?? "")
-    );
-    (card as HTMLElement | undefined)?.click();
-  }, STAGE);
-  await waitForNavIdle(page);
-
-  return page.evaluate(() => {
-    const screens = [...document.querySelectorAll("[data-flemo-screen][data-flemo-router]")];
-    const active = screens.find(
-      (element) =>
-        element.getAttribute("data-flemo-active") === "true" &&
-        element.getAttribute("data-flemo-screen") !== "root"
-    );
-    if (!active) return null;
-    const rect = active.getBoundingClientRect();
-    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-  });
-};
-
 /** The dragged screen's travel and opacity, and its header's own offset. */
-const readDrag = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => {
-    const screen = [...document.querySelectorAll<HTMLElement>("[data-flemo-screen]")].find(
-      (element) =>
-        element.getAttribute("data-flemo-active") === "true" &&
-        element.getAttribute("data-flemo-screen") !== "root"
-    );
-    if (!screen) return null;
+const readDrag = (page: Page) =>
+  page.locator(PUSHED_SCREEN).evaluate((element) => {
+    const screen = element as HTMLElement;
     const header = screen.querySelector<HTMLElement>("header");
     const style = getComputedStyle(screen);
     return {
@@ -74,9 +32,8 @@ const readDrag = (page: import("@playwright/test").Page) =>
 
 test.describe("a drag declared with stops", () => {
   test("spends one property early while another keeps travelling", async ({ page }) => {
-    const stage = await enterCase(page, "tether");
-    test.skip(stage === null, "no pushed screen on this bench");
-    const box = stage!;
+    await openBench(page, "tether");
+    const box = await pushDetail(page);
 
     const y = box.y + box.height / 2;
     await page.mouse.move(box.x + 5, y);
@@ -84,10 +41,8 @@ test.describe("a drag declared with stops", () => {
 
     const at = async (fraction: number) => {
       await page.mouse.move(box.x + box.width * fraction, y, { steps: 8 });
-      await page.waitForTimeout(70);
-      const read = await readDrag(page);
-      expect(read).not.toBeNull();
-      return read!;
+      await waitForPoseAtRest(page.locator(PUSHED_SCREEN));
+      return readDrag(page);
     };
 
     // WHERE the stop lands under the finger is not the invariant, and pinning
@@ -108,35 +63,27 @@ test.describe("a drag declared with stops", () => {
     // And the slide has not stopped with it.
     expect(later.x).toBeGreaterThan(settled.x + box.width * 0.1);
     expect(latest.x).toBeGreaterThan(later.x + box.width * 0.1);
-
-    await page.mouse.up();
-    await page.waitForTimeout(900);
   });
 
   test("keeps the screen on an animation while a hook carries the header", async ({ page }) => {
-    const stage = await enterCase(page, "tether");
-    test.skip(stage === null, "no pushed screen on this bench");
-    const box = stage!;
+    await openBench(page, "tether");
+    const box = await pushDetail(page);
 
     const y = box.y + box.height / 2;
     await page.mouse.move(box.x + 5, y);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.4, y, { steps: 12 });
-    await page.waitForTimeout(60);
+    await waitForPoseAtRest(page.locator(PUSHED_SCREEN));
 
     const mid = await readDrag(page);
-    expect(mid).not.toBeNull();
     // The screen moved, and NOT by anyone writing to it: declaring where the
     // drag goes keeps it on the scrub even though this transition also writes
     // a hook, so its inline transform is untouched.
-    expect(mid!.x).toBeGreaterThan(box.width * 0.2);
-    expect(mid!.screenInline).toBe("");
+    expect(mid.x).toBeGreaterThan(box.width * 0.2);
+    expect(mid.screenInline).toBe("");
     // The header is the hook's, so it IS written per frame, and it trails the
     // screen rather than riding it.
-    expect(mid!.headerInline).not.toBe("");
-    expect(mid!.headerX).toBeLessThan(0);
-
-    await page.mouse.up();
-    await page.waitForTimeout(900);
+    expect(mid.headerInline).not.toBe("");
+    expect(mid.headerX).toBeLessThan(0);
   });
 });

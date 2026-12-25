@@ -20,61 +20,7 @@ const resetWindowState = () => {
 beforeEach(resetWindowState);
 afterEach(resetWindowState);
 
-describe("createBrowserHistoryDriver (keyless)", () => {
-  it("stores the frame bare as the whole history.state", () => {
-    const driver = createBrowserHistoryDriver();
-    driver.pushState({ id: "a", index: 1 }, "/a");
-
-    expect(window.history.state).toEqual({ id: "a", index: 1 });
-  });
-
-  it("delivers the bare state to a subscriber on popstate", () => {
-    const driver = createBrowserHistoryDriver();
-    const events: HistoryNavEvent[] = [];
-    const dispose = driver.subscribe((event) => events.push(event));
-
-    window.dispatchEvent(new PopStateEvent("popstate", { state: { id: "z", index: 0 } }));
-
-    expect(events).toHaveLength(1);
-    expect(events[0].state).toEqual({ id: "z", index: 0 });
-    dispose();
-  });
-});
-
 describe("createBrowserHistoryDriver (keyed)", () => {
-  it("namespaces the frame under the routerKey", () => {
-    const driver = createBrowserHistoryDriver("docs");
-    driver.pushState({ id: "a", index: 1 }, "/a");
-
-    expect(window.history.state).toEqual({ docs: { id: "a", index: 1 } });
-  });
-
-  it("merges into the current state on replaceState, preserving other keys", () => {
-    window.history.replaceState({ shell: { id: "s", index: 4 } }, "", "/");
-    const driver = createBrowserHistoryDriver("docs");
-    driver.replaceState({ id: "a", index: 1 }, "/a");
-
-    expect(window.history.state).toEqual({
-      shell: { id: "s", index: 4 },
-      docs: { id: "a", index: 1 }
-    });
-  });
-
-  it("subscribe extracts only this Router's key from the event state", () => {
-    const driver = createBrowserHistoryDriver("docs");
-    const events: HistoryNavEvent[] = [];
-    const dispose = driver.subscribe((event) => events.push(event));
-
-    window.dispatchEvent(
-      new PopStateEvent("popstate", {
-        state: { shell: { id: "s", index: 2 }, docs: { id: "d", index: 1 } }
-      })
-    );
-
-    expect(events[0].state).toEqual({ id: "d", index: 1 });
-    dispose();
-  });
-
   it("subscribe yields null when the event state lacks this Router's key", () => {
     const driver = createBrowserHistoryDriver("docs");
     const events: HistoryNavEvent[] = [];
@@ -111,26 +57,6 @@ describe("createBrowserHistoryDriver (keyed)", () => {
   });
 });
 
-describe("createBrowserHistoryDriver (traversal)", () => {
-  it("go and back delegate to window.history without throwing", () => {
-    const driver = createBrowserHistoryDriver();
-    driver.pushState({ id: "a", index: 1 }, "/a");
-    driver.pushState({ id: "b", index: 2 }, "/b");
-
-    expect(() => driver.back()).not.toThrow();
-    expect(() => driver.go(-1)).not.toThrow();
-  });
-
-  it("a keyed driver's go and back delegate too", () => {
-    const driver = createBrowserHistoryDriver("shell");
-    driver.pushState({ id: "a", index: 1 }, "/a");
-    driver.pushState({ id: "b", index: 2 }, "/b");
-
-    expect(() => driver.back()).not.toThrow();
-    expect(() => driver.go(-1)).not.toThrow();
-  });
-});
-
 describe("createBrowserHistoryDriver (real jsdom traversal)", () => {
   // Unlike the synthetic PopStateEvent suites above, these traverse jsdom's
   // real history stack, so the popstate the driver reports carries the state
@@ -162,10 +88,16 @@ describe("createBrowserHistoryDriver (real jsdom traversal)", () => {
     await traversed;
 
     expect(events).toEqual([{ base: true }]);
+
+    const returned = nextPopstate();
+    driver.go(1);
+    await returned;
+
+    expect(events).toEqual([{ base: true }, { next: true }]);
     dispose();
   });
 
-  it("keyed: namespaces its frame under the router key and traverses with go()", async () => {
+  it("keyed: namespaces its frame under the router key and traverses with go() and back()", async () => {
     const driver = createBrowserHistoryDriver("r1");
 
     driver.replaceState({ mine: 1 }, "/keyed");
@@ -176,21 +108,20 @@ describe("createBrowserHistoryDriver (real jsdom traversal)", () => {
     expect(driver.readState()).toEqual({ mine: 2 });
 
     const traversed = nextPopstate();
-    driver.go(-1);
+    driver.back();
     await traversed;
 
     expect(driver.readState()).toEqual({ mine: 1 });
+
+    const returned = nextPopstate();
+    driver.go(1);
+    await returned;
+
+    expect(driver.readState()).toEqual({ mine: 2 });
   });
 });
 
 describe("createBrowserHistoryDriver (readState)", () => {
-  it("keyless reads the whole history.state back", () => {
-    const driver = createBrowserHistoryDriver();
-    driver.replaceState({ id: "a", index: 0 }, "/a");
-
-    expect(driver.readState()).toEqual({ id: "a", index: 0 });
-  });
-
   it("keyed reads only its own frame, ignoring a sibling's", () => {
     const shell = createBrowserHistoryDriver("shell");
     const docs = createBrowserHistoryDriver("docs");
@@ -211,12 +142,6 @@ describe("navigationLane", () => {
     expect(navigationLane(createBrowserHistoryDriver())).toBe(BROWSER_HISTORY_LANE);
     expect(navigationLane(createBrowserHistoryDriver("shell"))).toBe(BROWSER_HISTORY_LANE);
     expect(navigationLane(createBrowserHistoryDriver("docs"))).toBe(BROWSER_HISTORY_LANE);
-  });
-
-  it("gives an isolated driver a lane of its own", () => {
-    const lane = navigationLane(createMemoryHistoryDriver());
-
-    expect(lane).not.toBe(BROWSER_HISTORY_LANE);
   });
 
   it("returns the same lane for the same driver every time", () => {

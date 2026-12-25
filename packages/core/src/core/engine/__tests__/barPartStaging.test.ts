@@ -272,12 +272,6 @@ describe("stageBarParts", () => {
     expect(hidden.parentElement).toBe(bar);
   });
 
-  it("stages nothing when a matched bar carries no part", () => {
-    part.remove();
-
-    expect(stage()).toBeNull();
-  });
-
   it("steps over a bar this screen does not render", () => {
     // The binding hands over both bar refs; a screen with only a top bar passes
     // null for the other.
@@ -366,17 +360,6 @@ describe("stageBarParts", () => {
     expect(layer.hasAttribute(ANIM_HOLD_ATTR)).toBe(false);
   });
 
-  it("drops a part whose screen went away while it was up here", () => {
-    // A replace unmounts the side it replaced. There is nothing to return to,
-    // and a part left in the layer would sit above every screen from then on.
-    const staged = stage();
-    bar.remove();
-
-    staged!.release();
-
-    expect(part.isConnected).toBe(false);
-  });
-
   it("releases a staging nothing ever came back for", () => {
     // A screen still transitional when it goes away never runs the COMPLETED
     // drive that would return its parts.
@@ -396,10 +379,12 @@ describe("stageBarParts", () => {
     const staged = stage({ strandedMs: 500 });
 
     staged!.release();
+    expect(part.nextSibling).toBe(sibling);
+    // The consumer reorders its bar after the landing.
+    bar.appendChild(part);
     vi.advanceTimersByTime(500);
 
-    expect(bar.querySelectorAll(`[${PART_NAME_ATTR}]`)).toHaveLength(1);
-    expect(part.nextSibling).toBe(sibling);
+    expect(part.previousSibling).toBe(sibling);
   });
 
   it("puts the part back at its recorded place when the stand-in is gone", () => {

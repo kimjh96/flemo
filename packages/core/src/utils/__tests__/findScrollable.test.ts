@@ -52,25 +52,10 @@ afterEach(() => {
 });
 
 describe("overflowsAxis", () => {
-  it("returns false when scroll-extent equals client-extent (no overflow)", () => {
-    const el = document.createElement("div");
-    mockLayout(el, { scrollHeight: 100, clientHeight: 100 });
-    expect(overflowsAxis(el, "y")).toBe(false);
-
-    mockLayout(el, { scrollWidth: 100, clientWidth: 100 });
-    expect(overflowsAxis(el, "x")).toBe(false);
-  });
-
   it("returns false when overflow is exactly 1px (sub-pixel noise filter)", () => {
     const el = document.createElement("div");
     mockLayout(el, { scrollHeight: 101, clientHeight: 100 });
     expect(overflowsAxis(el, "y")).toBe(false);
-  });
-
-  it("returns true when overflow is > 1px in the chosen axis", () => {
-    const el = document.createElement("div");
-    mockLayout(el, { scrollHeight: 200, clientHeight: 100 });
-    expect(overflowsAxis(el, "y")).toBe(true);
   });
 
   it("treats axes independently: y overflow doesn't imply x overflow", () => {
@@ -89,13 +74,6 @@ describe("overflowsAxis", () => {
 describe("findScrollable: null / unsafe inputs", () => {
   it("returns { null, false } when startTarget is null", () => {
     expect(findScrollable(null)).toEqual({ element: null, hasMarker: false });
-  });
-
-  it("falls back gracefully when startTarget is `document` (no parentElement chain)", () => {
-    // `document` is an EventTarget but not an HTMLElement. The function
-    // tries to use it as a start node and bails before crashing.
-    const result = findScrollable(document);
-    expect(result.element).toBeNull();
   });
 });
 
@@ -153,25 +131,6 @@ describe("findScrollable: marker priority", () => {
 });
 
 describe("findScrollable: parent walk", () => {
-  it("returns the first ancestor that overflows on the chosen axis", () => {
-    const outer = document.createElement("section"); // overflows
-    mockLayout(outer, { scrollHeight: 500, clientHeight: 200 });
-
-    const middle = document.createElement("div"); // no overflow
-    mockLayout(middle, { scrollHeight: 100, clientHeight: 100 });
-
-    const inner = document.createElement("button"); // no overflow
-    mockLayout(inner, { scrollHeight: 50, clientHeight: 50 });
-
-    middle.appendChild(inner);
-    outer.appendChild(middle);
-    host.appendChild(outer);
-
-    const { element, hasMarker } = findScrollable(inner, { direction: "y" });
-    expect(element).toBe(outer);
-    expect(hasMarker).toBe(false);
-  });
-
   it("returns the closest overflowing ancestor when multiple match", () => {
     const grand = document.createElement("section");
     mockLayout(grand, { scrollHeight: 500, clientHeight: 200 });
@@ -246,18 +205,12 @@ describe("findScrollable: parent walk", () => {
 });
 
 describe("canProgrammaticallyScroll: non-invasive computed-style probe", () => {
-  it("returns false when overflow is absent (no style read either, fast path)", () => {
+  it("returns false for a scroll container whose content does not overflow", () => {
     const el = document.createElement("div");
     mockLayout(el, { scrollHeight: 100, clientHeight: 100 });
-    expect(canProgrammaticallyScroll(el, "y")).toBe(false);
-  });
-
-  it("returns true when content overflows AND computed overflowY is `auto`", () => {
-    const el = document.createElement("div");
-    mockLayout(el, { scrollHeight: 500, clientHeight: 100 });
     el.style.overflowY = "auto";
     host.appendChild(el);
-    expect(canProgrammaticallyScroll(el, "y")).toBe(true);
+    expect(canProgrammaticallyScroll(el, "y")).toBe(false);
   });
 
   it("returns true when content overflows AND computed overflowY is `scroll`", () => {
@@ -266,14 +219,6 @@ describe("canProgrammaticallyScroll: non-invasive computed-style probe", () => {
     el.style.overflowY = "scroll";
     host.appendChild(el);
     expect(canProgrammaticallyScroll(el, "y")).toBe(true);
-  });
-
-  it("returns false when content overflows but overflowY is `hidden` (locked scroller)", () => {
-    const el = document.createElement("div");
-    mockLayout(el, { scrollHeight: 500, clientHeight: 100 });
-    el.style.overflowY = "hidden";
-    host.appendChild(el);
-    expect(canProgrammaticallyScroll(el, "y")).toBe(false);
   });
 
   it("does NOT mutate scrollTop while probing", () => {

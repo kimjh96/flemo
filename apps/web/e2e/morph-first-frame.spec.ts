@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import { openBench, openPosters, pushDetail } from "./helpers/playground";
 
 // A MORPH STARTS WHERE IT WAS, OR IT IS BROKEN.
 //
@@ -22,46 +22,14 @@ const CASES = ["zoom", "cupertino", "material", "layout", "reveal", "drift", "sh
 // from, and it is the one that caught the twelve-pixel jump. A pair MOVES from
 // the list and RIDES its container from the grid, which are different code
 // paths for the same defect.
-const SCREENS = [
-  { id: "tonight", label: null },
-  { id: "posters", label: /posters/i }
-] as const;
+const SURFACES = ["list", "posters"] as const;
 
 test.describe("a morph starts where it was", () => {
   for (const bench of CASES) {
-    for (const screen of SCREENS) {
-      test(`${bench} from ${screen.id}`, async ({ page }) => {
-        await page.goto("/en/playground");
-        await waitForNavIdle(page);
-
-        await page.evaluate((id) => {
-          const control = [...document.querySelectorAll("button, [role=tab], a")].find(
-            (element) => (element.textContent ?? "").trim().toLowerCase() === id
-          );
-          (control as HTMLElement | undefined)?.click();
-        }, bench);
-        await page.waitForTimeout(400);
-
-        if (screen.label) {
-          const pattern = screen.label;
-          await page.evaluate((source) => {
-            const re = new RegExp(source, "i");
-            const tab = [...document.querySelectorAll("a, button, [role=tab]")].find((element) =>
-              re.test((element.textContent ?? "").trim())
-            );
-            (tab as HTMLElement | undefined)?.click();
-          }, pattern.source);
-          await waitForNavIdle(page);
-        }
-
-        const target = await page.evaluate(() => {
-          const all = [...document.querySelectorAll("[data-flemo-morph-name]")];
-          const element = all.find((node) => node.getBoundingClientRect().width > 100) ?? all[0];
-          if (!element) return null;
-          const box = element.getBoundingClientRect();
-          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        });
-        test.skip(target === null, "no morph on this screen");
+    for (const surface of SURFACES) {
+      test(`${bench} from ${surface}`, async ({ page }) => {
+        await openBench(page, bench);
+        if (surface === "posters") await openPosters(page);
 
         // Where every moving text sits before the tap, and where it is on the
         // first frame it is airborne.
@@ -86,7 +54,8 @@ test.describe("a morph starts where it was", () => {
           };
           const before = new Map<string, { box: number; line: number }>();
           for (const host of document.querySelectorAll("[data-flemo-morph-name]")) {
-            for (const node of [...host.querySelectorAll("*")].filter(text)) {
+            // The host too: outside the container transform the moving text IS the Morph.
+            for (const node of [host, ...host.querySelectorAll("*")].filter(text)) {
               before.set((node.textContent ?? "").trim(), {
                 box: node.getBoundingClientRect().top,
                 line: baseline(node)
@@ -116,14 +85,15 @@ test.describe("a morph starts where it was", () => {
           requestAnimationFrame(tick);
         });
 
-        await page.mouse.click(target!.x, target!.y);
-        await page.waitForTimeout(400);
+        await pushDetail(page);
         const jumps = await page.evaluate(() => {
           Object.assign(window, { __watch: false });
           return (window as unknown as { __first: { text: string; moved: number; line: number }[] })
             .__first;
         });
 
+        // Without a text caught in the air, the loop below would check nothing.
+        expect(jumps.length).toBeGreaterThan(0);
         for (const jump of jumps) {
           expect(
             Math.abs(jump.moved),

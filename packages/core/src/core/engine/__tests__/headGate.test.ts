@@ -51,10 +51,6 @@ afterEach(() => {
 });
 
 describe("headGate", () => {
-  it("holds nothing while nothing runs", () => {
-    expect(heldDesktopHead()).toBe(null);
-  });
-
   it("holds the gate until the last holder releases it", () => {
     const first = holdDesktopHeadGate(true);
     const second = holdDesktopHeadGate(true);

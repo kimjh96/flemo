@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { waitForNavIdle } from "./helpers/flemo";
+import { openBench, pushDetail, tapBack, waitForDetailGone } from "./helpers/playground";
 
 // THE RETURNING ROW'S UNPAIRED LINES WAIT.
 //
@@ -13,30 +13,24 @@ import { waitForNavIdle } from "./helpers/flemo";
 // anything; this is what fails now.
 
 test("a list pop keeps the row's venue and price hidden at its start", async ({ page }) => {
-  await page.goto("/en/playground");
-  await waitForNavIdle(page);
-
-  const stage = page.locator("[data-playground-stage]");
-  await stage.locator("button", { hasText: "Aria Wave" }).first().click();
-  await waitForNavIdle(page);
+  await openBench(page, "zoom");
+  const detail = await pushDetail(page);
 
   await page.evaluate(() => {
     const samples: number[][] = [];
     (window as unknown as { __rowLines: number[][] }).__rowLines = samples;
-    const started = performance.now();
     const sample = () => {
       const lines = [...document.querySelectorAll("[data-flemo-morph-layer] .act-row-late")]
         .filter((line) => !line.closest("[data-flemo-morph-ghost]"))
         .map((line) => Number(getComputedStyle(line).opacity));
       if (lines.length > 0) samples.push(lines);
-      if (performance.now() - started < 1200) requestAnimationFrame(sample);
+      requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
   });
 
-  await stage.getByRole("button", { name: /back/i }).first().click();
-  await waitForNavIdle(page);
-  await page.waitForTimeout(300);
+  await tapBack(page);
+  await waitForDetailGone(page, detail);
 
   const samples = await page.evaluate(
     () => (window as unknown as { __rowLines: number[][] }).__rowLines
