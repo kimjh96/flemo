@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import applyTransitionStyles from "@transition/applyTransitionStyles";
 import cupertino from "@transition/cupertino";
@@ -98,24 +98,34 @@ describe("the compile is keyed on what is registered", () => {
 });
 
 describe("the cache is bounded", () => {
+  // Every signature here writes a sheet jsdom then parses, so the built-in
+  // presets step out: the limit counts signatures, not what is in them.
+  const presets = [...transitionMap];
+  beforeEach(() => transitionMap.clear());
+  afterEach(() => {
+    transitionMap.clear();
+    for (const [name, preset] of presets) transitionMap.set(name, preset);
+  });
+
   it("drops its oldest signature rather than growing without limit", () => {
     // Four entries leave room for a nested Router's churn to interleave with
     // its parent's; a fifth registry evicts the first.
-    const probes = [1, 2, 3, 4, 5].map((n) => ({
+    const probes = [1, 2, 3, 4].map((n) => ({
       ...cupertino,
       name: `apply-styles-limit-${n}` as never
     }));
-    applyTransitionStyles();
-    for (const probe of probes) {
+    const visit = (probe: (typeof probes)[number]) => {
+      transitionMap.clear();
       transitionMap.set(probe.name, probe);
       applyTransitionStyles();
-    }
-    for (const probe of probes) transitionMap.delete(probe.name);
+    };
+    const oldest = { ...cupertino, name: "apply-styles-limit-0" as never };
+    visit(oldest);
+    probes.forEach(visit);
 
     const base = compiles.count;
-    applyTransitionStyles();
+    visit(oldest);
 
-    // The bare registry was the first signature in and is gone, so it compiles.
     expect(compiles.count).toBe(base + 1);
   });
 });

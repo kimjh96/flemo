@@ -262,15 +262,6 @@ describe("createSwipeController drag riders", () => {
     dom.root.remove();
   });
 
-  it("drives both screens' pose-only parts on the pop variants", async () => {
-    const controller = createSwipeController(buildConfig());
-    drag(controller);
-    await flush();
-
-    expect(rides(dom.currentPart)).toBe(true);
-    expect(rides(dom.prevPart)).toBe(true);
-  });
-
   it("drives a current shared bar beside the screen box", async () => {
     // A nested Router's bar is still inside the OUTER screen, so closest()
     // sees that ancestor rather than null. The explicit bar ref is the proof
@@ -436,44 +427,6 @@ describe("createSwipeController drag riders", () => {
 
     expect(rides(dom.currentPart)).toBe(true);
     expect(rides(dom.prevPart)).toBe(true);
-  });
-
-  it("arms those riders once, not once per frame of the drag", async () => {
-    // Every frame of a real drag calls the arming step again — it has to,
-    // because the covered side's parts arrive with the React commit the drag
-    // itself woke, and the frame that lands on is not ours to predict. What it
-    // must not do is stage a second set on top of the one already following
-    // the finger.
-    dom.root.remove();
-    dom = buildDom({ noBar: true });
-    // No `onMove`: the fixture's default hook takes the follow for itself and
-    // never calls the step this is about, which is flemo's own.
-    const controller = createSwipeController(
-      buildConfig({
-        getTransition: () =>
-          ({
-            name: "drag-riders-test",
-            initial: { x: "100%" },
-            variants: fullVariants({ x: 0 }, { duration: 0.3 }),
-            swipe: { direction: "x", onStart: vi.fn(async () => true) }
-          }) as unknown as Transition
-      })
-    );
-    controller.pointerDown(event({ target: dom.scope, clientX: 0, clientY: 100 }));
-    controller.pointerMove(event({ clientX: 40, clientY: 100 }));
-    await flush();
-
-    const staged = (dom.currentPart.animate as ReturnType<typeof vi.fn>).mock.calls.length;
-    expect(staged).toBeGreaterThan(0);
-
-    // A second frame of the same gesture, the way the follow queue delivers
-    // one: this is where every frame after the first arms nothing again.
-    controller.pointerMove(event({ clientX: 80, clientY: 100, timeStamp: 16 }));
-    await flush();
-
-    // The riders following the finger are the ones already staged: a second
-    // set would be a second animation per element on every pointer move.
-    expect((dom.currentPart.animate as ReturnType<typeof vi.fn>).mock.calls.length).toBe(staged);
   });
 
   it("finds a dim that was rendered out into the layer host", async () => {

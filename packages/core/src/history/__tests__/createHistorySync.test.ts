@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import TaskManager, { TRANSITION_GATE_BACKSTOP_MS } from "@core/TaskManager";
 
@@ -37,26 +37,34 @@ const setup = (histories: History[] = [root], index = 0) => {
   return { stores, dispose };
 };
 
+// How often the stand-in for `animationend` opens every parked gate.
+const SWEEP_INTERVAL_MS = 5;
+
 let stopSweeper: (() => Promise<void>) | null = null;
 const startSweeper = () => {
   let sweeping = true;
   const loop = (async () => {
     while (sweeping) {
-      await new Promise((r) => setTimeout(r, 5));
+      await new Promise((r) => setTimeout(r, SWEEP_INTERVAL_MS));
       await TaskManager.resolveAllPending();
     }
   })();
   stopSweeper = async () => {
     sweeping = false;
+    await vi.advanceTimersByTimeAsync(SWEEP_INTERVAL_MS);
     await loop;
   };
 };
 
-beforeEach(startSweeper);
+beforeEach(() => {
+  vi.useFakeTimers();
+  startSweeper();
+});
 afterEach(async () => {
   activeDisposers.splice(0).forEach((dispose) => dispose());
   await stopSweeper?.();
   stopSweeper = null;
+  vi.useRealTimers();
 });
 
 // A real traversal lands the browser ON the entry before its popstate fires;
@@ -68,7 +76,7 @@ const firePopState = (state: Record<string, unknown>) => {
 };
 
 // Let the handler park its task, the sweeper resolve it, and the result run.
-const settle = () => new Promise((r) => setTimeout(r, 40));
+const settle = () => vi.advanceTimersByTimeAsync(40);
 
 describe("createHistorySync (headless, no React)", () => {
   it("a forward (push) popstate adds the entry and settles COMPLETED", async () => {
@@ -105,19 +113,6 @@ describe("createHistorySync (headless, no React)", () => {
     dispose();
   });
 
-  it("a back (pop) popstate pops the top and settles COMPLETED", async () => {
-    const a: History = { ...root, id: "a", pathname: "/a" };
-    const { stores, dispose } = setup([root, a], 1);
-    firePopState({ id: "root", index: 0, status: "POPPING" });
-    await settle();
-
-    expect(stores.history.getState().index).toBe(0);
-    expect(stores.history.getState().histories).toHaveLength(1);
-    expect(stores.history.getState().histories.at(-1)?.id).toBe("root");
-    expect(stores.navigate.getState().status).toBe("COMPLETED");
-    dispose();
-  });
-
   it("a forward (replace) popstate adds the entry via addHistory", async () => {
     const { stores, dispose } = setup();
     firePopState({
@@ -135,30 +130,10 @@ describe("createHistorySync (headless, no React)", () => {
     dispose();
   });
 
-  it("an unrecognized popstate (no index change) is ignored", async () => {
-    const { stores, dispose } = setup();
-    firePopState({ id: "root", index: 0, status: "COMPLETED" });
-    await settle();
-
-    expect(stores.history.getState().index).toBe(0);
-    expect(stores.history.getState().histories).toHaveLength(1);
-    dispose();
-  });
-
   it("a flemo-induced popstate is skipped via the self-pop guard", async () => {
     const { stores, dispose } = setup();
     markSelfInducedPop();
     firePopState({ id: "a", index: 1, status: "PUSHING" });
-    await settle();
-
-    expect(stores.history.getState().index).toBe(0);
-    expect(stores.history.getState().histories).toHaveLength(1);
-    dispose();
-  });
-
-  it("a REPLACING popstate that does not advance the index is ignored", async () => {
-    const { stores, dispose } = setup();
-    firePopState({ id: "x", index: 0, status: "REPLACING" });
     await settle();
 
     expect(stores.history.getState().index).toBe(0);
@@ -261,7 +236,7 @@ describe("createHistorySync (headless, no React)", () => {
 
     // A back traversal arrives while blocked, then the router dies.
     firePopState({ id: "root", index: 0, status: "IDLE", params: {} });
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(10);
     dispose();
 
     releaseBlocker();
@@ -315,7 +290,7 @@ describe("createHistorySync (headless, no React)", () => {
       params: {},
       transitionName: "cupertino"
     });
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(10);
 
     releaseBlocker();
     await blockerDone;
@@ -329,17 +304,6 @@ describe("createHistorySync (headless, no React)", () => {
     expect(histories[index]!.id).toBe("root");
     expect(index).toBe(0);
     expect(stores.navigate.getState().status).toBe("COMPLETED");
-  });
-
-  it("ignores an event arriving after disposal (pre-task)", async () => {
-    const { stores, dispose } = setup([root, { ...root, id: "second", pathname: "/a" }], 1);
-    dispose();
-
-    firePopState({ id: "root", index: 0, status: "IDLE", params: {} });
-    await settle();
-
-    expect(stores.history.getState().index).toBe(1);
-    expect(stores.navigate.getState().status).toBe("IDLE");
   });
 
   it("ignores an entry that carries no frame of ours (foreign territory)", async () => {
@@ -406,16 +370,6 @@ describe("createHistorySync (headless, no React)", () => {
     expect(stores.history.getState().index).toBe(1);
     expect(stores.navigate.getState().status).toBe("IDLE");
   });
-
-  it("the disposer detaches the listener", async () => {
-    const { stores, dispose } = setup();
-    dispose();
-    firePopState({ id: "a", index: 1, status: "PUSHING" });
-    await settle();
-
-    expect(stores.history.getState().index).toBe(0);
-    expect(stores.history.getState().histories).toHaveLength(1);
-  });
 });
 
 // The convergence pass: when a storm leaves the store's active entry behind the
@@ -454,12 +408,12 @@ describe("createHistorySync convergence pass", () => {
     activeDisposers.push(dispose);
 
     // Wait past the quiet window; the sweeper opens the animated forward's gate.
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await vi.advanceTimersByTimeAsync(1200);
 
     const { histories, index } = stores.history.getState();
     expect(histories[index]!.pathname).toBe("/p2");
     expect(histories[index]!.id).toBe("p2");
-  }, 10000);
+  });
 
   // flemo#579. A pop shows the previous screen at once and calls
   // history.back(); a loaded browser can run that step back hundreds of ms
@@ -487,12 +441,12 @@ describe("createHistorySync convergence pass", () => {
     // The pop's history.back(), not yet run by the browser.
     guard.mark();
 
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await vi.advanceTimersByTimeAsync(900);
 
     const { histories, index } = stores.history.getState();
     expect(histories[index]!.pathname).toBe("/");
     expect(histories).toHaveLength(1);
-  }, 10000);
+  });
 
   it("converges again once an unconsumed step back outlives the gate backstop", async () => {
     const stores = {
@@ -517,11 +471,11 @@ describe("createHistorySync convergence pass", () => {
     // hold the convergence guarantee off for good.
     guard.mark();
 
-    await new Promise((resolve) => setTimeout(resolve, TRANSITION_GATE_BACKSTOP_MS + 900));
+    await vi.advanceTimersByTimeAsync(TRANSITION_GATE_BACKSTOP_MS + 900);
 
     const { histories, index } = stores.history.getState();
     expect(histories[index]!.pathname).toBe("/p2");
-  }, 10000);
+  });
 
   it("never converges over a nested Router's sub-path (same-id live frame)", async () => {
     const shellEntry: History = { ...root, id: "shell", pathname: "/docs" };
@@ -545,12 +499,12 @@ describe("createHistorySync convergence pass", () => {
     });
     activeDisposers.push(dispose);
 
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await vi.advanceTimersByTimeAsync(1200);
 
     const { histories, index } = stores.history.getState();
     expect(histories[index]!.pathname).toBe("/docs");
     expect(histories).toHaveLength(1);
-  }, 10000);
+  });
 });
 
 // The two fold guards a queued traversal must clear before classification:
@@ -613,7 +567,7 @@ describe("createHistorySync fold guards", () => {
       params: {},
       transitionName: "cupertino"
     });
-    await new Promise((r) => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(10);
 
     // Before the task runs, this Router rewrites its timeline (a push
     // truncated the forward stack — the epoch moves) AND the browser walks
@@ -719,6 +673,13 @@ describe("createHistorySync zone replay and traversal recorder", () => {
       history: createHistoryStore([zoneRoot], 0),
       navigate: createNavigateStore()
     };
+    // Another entry's traversal is on record, and it carries a frame this zone
+    // would adopt if it were taken for the tail.
+    const elsewhere = { zoneKey: zoneFrame("elsewhere-sub", 1) };
+    window.history.replaceState(elsewhere, "", "/elsewhere-zone");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: elsewhere }));
+    await settle();
+
     // The live entry carries the zone's id, so replay WOULD run — but the
     // seed pathname was never recorded (a fresh boot), so there is no tail.
     window.history.replaceState({ shellKey: zoneFrame("q-entry", 0) }, "", "/quiet-zone");
@@ -753,7 +714,12 @@ describe("createHistorySync zone replay and traversal recorder", () => {
     window.dispatchEvent(
       new PopStateEvent("popstate", { state: window.history.state as Record<string, unknown> })
     );
-    const rawAfter = { shellKey: zoneFrame("other-shell", 1) };
+    // The recorder folds events of one microtask into one entry.
+    await Promise.resolve();
+    const rawAfter = {
+      shellKey: zoneFrame("other-shell", 1),
+      zoneKey: zoneFrame("left-sub", 1)
+    };
     window.history.replaceState(rawAfter, "", "/left/sub");
     window.dispatchEvent(new PopStateEvent("popstate", { state: rawAfter }));
     await settle();

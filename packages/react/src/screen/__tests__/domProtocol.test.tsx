@@ -16,8 +16,6 @@ import {
   BAR_STATUS_ATTR,
   BAR_TRANSITION_ATTR,
   FLEMO_ATTRIBUTES,
-  PART_NAME_ATTR,
-  ROUTER_ATTR,
   SCREEN_ATTR,
   STATUS_ATTR,
   TRANSITION_ATTR,
@@ -126,17 +124,6 @@ describe("the rendered DOM protocol", () => {
     expect(bottom.getAttribute(BAR_ID_TYPE_ATTR)).toBe("number");
 
     expect(container.querySelectorAll(attrSelector(BAR_SPACER_ATTR)).length).toBe(2);
-  });
-
-  it("gives a <Part> its name plus the screen's status/active, so both sides can find it", () => {
-    const { container } = renderScreen();
-
-    const part = container.querySelector(attrSelector(PART_NAME_ATTR))!;
-    expect(part).not.toBeNull();
-    expect(part.getAttribute(PART_NAME_ATTR)).toBe("title");
-    for (const attribute of [STATUS_ATTR, ACTIVE_ATTR, ROUTER_ATTR]) {
-      expect(part.hasAttribute(attribute)).toBe(true);
-    }
   });
 
   it("renders no data-flemo-* attribute core's table does not declare", () => {

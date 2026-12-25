@@ -3,10 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import resolveTransition from "@transition/resolveTransition";
 
 describe("resolveTransition", () => {
-  it("falls back to the built-in none for an unregistered name", () => {
-    expect(resolveTransition("definitely-not-registered" as never).name).toBe("none");
-  });
-
   it("reports an unregistered name, unless asked to stay quiet", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {

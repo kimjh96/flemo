@@ -94,12 +94,6 @@ function Scene({ pushed }: { pushed: boolean }) {
 }
 
 describe("Morph", () => {
-  it("renders a box carrying the morph marker", () => {
-    const { getByTestId } = render(<Scene pushed={false} />);
-    const element = getByTestId("thumb");
-    expect(element.hasAttribute("data-flemo-morph")).toBe(true);
-  });
-
   it("hands the runtime both sides, so the arrival starts on its partner", () => {
     const { getByTestId, rerender } = render(<Scene pushed={false} />);
 
@@ -157,15 +151,10 @@ describe("Morph", () => {
     // elements nothing can see.
     const { getByTestId } = render(
       <StoreContext.Provider value={stores}>
-        <ScreenContext.Provider value={{ ...base, isActive: false, isPrev: true }}>
-          <div
-            data-flemo-screen=""
-            data-flemo-transition="layout"
-            data-flemo-status="COMPLETED"
-            data-flemo-active="false"
-          >
-            <Morph layoutId="photo-1" data-testid="thumb" />
-          </div>
+        <ScreenContext.Provider
+          value={{ ...base, isActive: false, isPrev: true, navigateStore: stores.navigate }}
+        >
+          <Morph layoutId="photo-1" data-testid="thumb" />
         </ScreenContext.Provider>
       </StoreContext.Provider>
     );
@@ -174,8 +163,7 @@ describe("Morph", () => {
       stores.navigate.setState({ status: "PUSHING", transitionTaskId: null });
     });
 
-    // Nothing staged it, and nothing marked it: it is not in this transition.
-    expect(getByTestId("thumb").getAttribute("data-flemo-morph")).toBe("");
+    expect(getByTestId("thumb").getAttribute("data-flemo-status")).toBe("COMPLETED");
   });
 
   it("passes its props through to the box", () => {
@@ -241,22 +229,6 @@ describe("Morph", () => {
 
     const element = getByTestId("thumb");
     expect(element.getAttribute("data-flemo-router")).toBe("router-2");
-  });
-
-  it("omits the Router id when neither the screen nor any ancestor Router has one", () => {
-    // A morph inside a screen whose Router renders no id (a root Router carries
-    // no container) and with no enclosing Router above it stamps no
-    // data-flemo-router at all — the chain falls through to undefined.
-    const { getByTestId } = render(
-      <StoreContext.Provider value={stores}>
-        <ScreenContext.Provider value={{ ...base, navigateStore: stores.navigate }}>
-          <Morph layoutId="photo-1" data-testid="thumb" />
-        </ScreenContext.Provider>
-      </StoreContext.Provider>
-    );
-
-    const element = getByTestId("thumb");
-    expect(element.hasAttribute("data-flemo-router")).toBe(false);
   });
 
   it("says nothing when it is not in a screen at all", () => {

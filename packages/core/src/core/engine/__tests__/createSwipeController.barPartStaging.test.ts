@@ -251,6 +251,12 @@ describe("createSwipeController shared-bar part staging", () => {
     expect(dom.prevPart.parentElement).toBe(dom.layer);
     expect(dom.layer.querySelectorAll(`[${PART_NAME_ATTR}]`).length).toBe(1);
     expect(dom.prevBar.querySelectorAll(`[${PART_STAND_IN_ATTR}]`).length).toBe(standIns);
+
+    // A second staging finds the bar empty and would lose the first one's way home.
+    controller.pointerUp(event({ clientX: 4, clientY: 100 }));
+    await flush();
+    await flush();
+    expect(dom.prevPart.parentElement).toBe(dom.prevBar);
   });
 
   it("brings the part home when the drag is cancelled", async () => {

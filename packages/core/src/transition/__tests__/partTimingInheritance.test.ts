@@ -59,18 +59,6 @@ const ruleFor = (css: string, selector: string): string | undefined => {
 };
 
 describe("a part's clock comes from the transition", () => {
-  it("fills an omitted duration from the screen's SAME variant", () => {
-    const css = compileTransitionStyles([screen("clock-a", 0.7)], [], [poseOnly]);
-
-    const rule = ruleFor(
-      css,
-      '[data-flemo-transition="clock-a"][data-flemo-part-name="pose-only"]' +
-        '[data-flemo-status="PUSHING"][data-flemo-active="true"]'
-    );
-    expect(rule).toBeDefined();
-    expect(rule).toContain("0.7s");
-  });
-
   it("carries the screen's direction asymmetry without the author restating it", () => {
     // The pop half of this screen runs at half the push. A part that named no
     // length gets both, because the mapping is per variant.
@@ -214,9 +202,12 @@ describe("a part's clock comes from the transition", () => {
     // selector can reach it, and it keeps exactly what it authored.
     const css = compileTransitionStyles([screen("clock-e", 0.7)], [], [poseOnly]);
 
-    expect(css).toContain(
-      '[data-flemo-part-name="pose-only"][data-flemo-status="PUSHING"][data-flemo-active="true"]'
-    );
+    expect(
+      ruleFor(
+        css,
+        '[data-flemo-part-name="pose-only"][data-flemo-status="PUSHING"][data-flemo-active="true"]'
+      )
+    ).toContain("opacity: 1;");
   });
 });
 

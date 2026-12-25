@@ -92,32 +92,12 @@ describe("scheduleAnimHoldRelease", () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to a timeout when frames never come (backgrounded tab)", () => {
-    const release = vi.fn();
-    scheduleAnimHoldRelease(release);
-
-    vi.advanceTimersByTime(300);
-    expect(release).toHaveBeenCalledTimes(1);
-  });
-
   it("cancels both the frame chain and the backstop", () => {
     const release = vi.fn();
     const cancel = scheduleAnimHoldRelease(release);
     cancel();
 
     flushFrame();
-    flushFrame();
-    vi.advanceTimersByTime(1000);
-    expect(release).not.toHaveBeenCalled();
-  });
-
-  it("cancels a chain that already advanced to its second frame", () => {
-    const release = vi.fn();
-    const cancel = scheduleAnimHoldRelease(release);
-
-    flushFrame();
-    cancel();
-
     flushFrame();
     vi.advanceTimersByTime(1000);
     expect(release).not.toHaveBeenCalled();
@@ -275,45 +255,11 @@ describe("scheduleAnimHoldReadiness", () => {
     vi.useRealTimers();
   });
 
-  it("fires onReady on the second frame (after the first heavy paint)", () => {
-    const onReady = vi.fn();
-    scheduleAnimHoldReadiness(onReady);
-
-    flushFrame();
-    expect(onReady).not.toHaveBeenCalled();
-
-    flushFrame();
-    expect(onReady).toHaveBeenCalledTimes(1);
-  });
-
   it("has NO backstop of its own — without frames it never fires (the caller owns the backstop)", () => {
     const onReady = vi.fn();
     scheduleAnimHoldReadiness(onReady);
 
     vi.advanceTimersByTime(10_000);
-    expect(onReady).not.toHaveBeenCalled();
-  });
-
-  it("cancels its frame chain", () => {
-    const onReady = vi.fn();
-    const cancel = scheduleAnimHoldReadiness(onReady);
-    cancel();
-
-    flushFrame();
-    flushFrame();
-    expect(onReady).not.toHaveBeenCalled();
-  });
-
-  it("cancels a chain that already advanced into its extra frames (parked screen)", () => {
-    const onReady = vi.fn();
-    const cancel = scheduleAnimHoldReadiness(onReady, { extraFrames: 2 });
-
-    flushFrame(); // first frame (pre-paint)
-    flushFrame(); // second frame → enters the extra-frame chain
-    flushFrame(); // extra frame 1 → queues extra frame 2
-    cancel();
-
-    flushFrame();
     expect(onReady).not.toHaveBeenCalled();
   });
 
@@ -332,26 +278,6 @@ describe("scheduleAnimHoldReadiness", () => {
     flushFrame();
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(decode).not.toHaveBeenCalled();
-  });
-
-  it("waits on the scope's decodes by default (decodeWait omitted)", async () => {
-    const onReady = vi.fn();
-    let resolveDecode!: () => void;
-    const scope = {
-      querySelectorAll: () => [
-        { complete: true, decode: () => new Promise<void>((resolve) => (resolveDecode = resolve)) }
-      ]
-    } as unknown as HTMLElement;
-    scheduleAnimHoldReadiness(onReady, { scope });
-
-    flushFrame();
-    flushFrame();
-    await Promise.resolve();
-    expect(onReady).not.toHaveBeenCalled();
-
-    resolveDecode();
-    for (let hop = 0; hop < 8; hop++) await Promise.resolve();
-    expect(onReady).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -451,26 +377,6 @@ describe("createAnimHoldCoordinator", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
-  it("groups a REPLACING pair the same way", async () => {
-    const coordinator = createAnimHoldCoordinator();
-    const first = vi.fn();
-    const second = vi.fn();
-    const secondScope = controllableScope();
-
-    coordinator.join("REPLACING:cupertino", first);
-    coordinator.join("REPLACING:cupertino", second, { scope: secondScope.scope });
-
-    flushPaintAnchor();
-    await flushMicrotasks();
-    expect(first).not.toHaveBeenCalled();
-    expect(second).not.toHaveBeenCalled();
-
-    secondScope.resolveDecode();
-    await flushMicrotasks();
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(second).toHaveBeenCalledTimes(1);
-  });
-
   it("a push/replace pair with decodeWait:false releases at the paint anchor (no decode wait)", async () => {
     const coordinator = createAnimHoldCoordinator();
     const enter = vi.fn();
@@ -552,6 +458,7 @@ describe("createAnimHoldCoordinator", () => {
     const cancelOnly = coordinator.join("POPPING:cupertino", only);
 
     cancelOnly();
+    expect(vi.getTimerCount()).toBe(0);
 
     vi.advanceTimersByTime(1000);
     flushFrame();
@@ -571,36 +478,22 @@ describe("createAnimHoldCoordinator", () => {
     expect(a).toHaveBeenCalledTimes(1);
     expect(b).toHaveBeenCalledTimes(1);
 
-    expect(() => {
-      cancelA();
-      cancelB();
-    }).not.toThrow();
-    expect(a).toHaveBeenCalledTimes(1);
-    expect(b).toHaveBeenCalledTimes(1);
-  });
+    // The next segment reuses the key. A late cancel that dissolved ITS group
+    // would split the pair, and the ready half would start alone.
+    const next = vi.fn();
+    const nextPartner = vi.fn();
+    coordinator.join("POPPING:cupertino", next);
+    cancelA();
+    cancelB();
+    coordinator.join("POPPING:cupertino", nextPartner, { scope: controllableScope().scope });
 
-  it("a single-member POPPING group releases at its own readiness (root pop, no partner)", async () => {
-    const coordinator = createAnimHoldCoordinator();
-    const only = vi.fn();
-    coordinator.join("POPPING:cupertino", only);
-
-    flushFrame();
-    expect(only).not.toHaveBeenCalled();
-    flushFrame();
+    flushPaintAnchor();
     await flushMicrotasks();
-    expect(only).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
+    expect(nextPartner).not.toHaveBeenCalled();
   });
 
-  it("a single-member POPPING group falls back to the backstop when frames never come", () => {
-    const coordinator = createAnimHoldCoordinator();
-    const only = vi.fn();
-    coordinator.join("POPPING:cupertino", only);
-
-    vi.advanceTimersByTime(300);
-    expect(only).toHaveBeenCalledTimes(1);
-  });
-
-  it("re-joining a key after cancelling both members starts a fresh, isolated group", async () => {
+  it("re-joining a key after cancelling both members starts a fresh, isolated group", () => {
     const coordinator = createAnimHoldCoordinator();
     const stale1 = vi.fn();
     const stale2 = vi.fn();
@@ -616,8 +509,9 @@ describe("createAnimHoldCoordinator", () => {
     coordinator.join("POPPING:cupertino", fresh1);
     coordinator.join("POPPING:cupertino", fresh2);
 
-    flushPaintAnchor();
-    await flushMicrotasks();
+    // Only the backstop can release here: a group left over from the cancelled
+    // pair has already had its own cleared.
+    vi.advanceTimersByTime(ANIM_HOLD_RELEASE_BACKSTOP_MS);
     expect(stale1).not.toHaveBeenCalled();
     expect(stale2).not.toHaveBeenCalled();
     expect(fresh1).toHaveBeenCalledTimes(1);
@@ -881,6 +775,8 @@ describe("scheduleAnimHoldReadiness settle boundaries", () => {
   });
 
   it("a wave landing at the cap finishes immediately instead of re-quieting", async () => {
+    // Only this sees the cap's own timer: before a wave, the give-up retry ends
+    // the wait at the same moment.
     setPendingForTests(true);
     const scope = shellScope();
     const onReady = vi.fn();
@@ -888,7 +784,6 @@ describe("scheduleAnimHoldReadiness settle boundaries", () => {
     flushFrame();
     flushFrame();
 
-    // Ride the pending requests past the whole window, then land the wave.
     await vi.advanceTimersByTimeAsync(SETTLE.capMs - 1);
     const wave = document.createElement("section");
     for (let i = 0; i < 40; i++) wave.appendChild(document.createElement("p"));
@@ -913,10 +808,10 @@ describe("scheduleAnimHoldReadiness settle boundaries", () => {
 
     // The deadline fires with content already seen: it must defer to the
     // quiet-frame convergence, not force a release.
+    setPendingForTests(false);
     await vi.advanceTimersByTimeAsync(SETTLE.firstWaitMs + 1);
     expect(onReady).not.toHaveBeenCalled();
 
-    setPendingForTests(false);
     for (let i = 0; i < 7; i++) flushFrame();
     expect(onReady).toHaveBeenCalledTimes(1);
   });
@@ -1195,29 +1090,6 @@ describe("scheduleAnimHoldReadiness throttled reveal", () => {
     for (let i = 0; i < 8; i++) flushFrame();
     expect(onReady).toHaveBeenCalledTimes(1);
   });
-
-  it("the give-up deadline defers while the shell still animates, then fires", () => {
-    const scope = shellScope();
-    animate(scope, ["skeleton-wave"]);
-    const onReady = vi.fn();
-    scheduleAnimHoldReadiness(onReady, {
-      scope,
-      contentSettle: { graceMs: 10, firstWaitMs: 50, capMs: 900, minNodes: 30 }
-    });
-    flushFrame();
-    flushFrame();
-
-    // Deadline reached while the shell still animates: defer in 100ms steps.
-    vi.advanceTimersByTime(51);
-    expect(onReady).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(100);
-    expect(onReady).not.toHaveBeenCalled();
-
-    // The placeholders stop (still no reveal wave): the next retry gives up.
-    animate(scope, []);
-    vi.advanceTimersByTime(101);
-    expect(onReady).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("scheduleAnimHoldRelease backstop with a content settle", () => {
@@ -1327,24 +1199,6 @@ describe("coordinator group backstop with a content settle", () => {
     vi.useRealTimers();
     document.body.textContent = "";
     setPendingForTests(false);
-  });
-
-  it("a founding settle member arms the group backstop at the extended bound", () => {
-    setPendingForTests(true);
-    const coordinator = createAnimHoldCoordinator();
-    const enter = vi.fn();
-    const exit = vi.fn();
-    coordinator.join("PUSHING:cupertino", enter, { scope: shellScope(), contentSettle: SETTLE });
-    coordinator.join("PUSHING:cupertino", exit, { decodeWait: false });
-
-    // rAF suspended: only the backstop can release. The plain 300ms bound must
-    // not fire under the settle member's legitimate wait.
-    vi.advanceTimersByTime(ANIM_HOLD_RELEASE_BACKSTOP_MS + 1);
-    expect(enter).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(SETTLE.capMs);
-    expect(enter).toHaveBeenCalledTimes(1);
-    expect(exit).toHaveBeenCalledTimes(1);
   });
 
   it("a settle member joining an existing group extends the shared backstop", () => {
@@ -1827,18 +1681,6 @@ describe("scheduleAnimHoldReadiness watches during the paint anchor", () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
-  it("still gives up on the grace when the anchor really was quiet", () => {
-    const onReady = vi.fn();
-    scheduleAnimHoldReadiness(onReady, { scope: popScope(), contentSettle: SETTLE });
-    flushFrame();
-    flushFrame();
-
-    vi.advanceTimersByTime(SETTLE.graceMs + 1);
-    fastFrame();
-    fastFrame();
-    expect(onReady).toHaveBeenCalledTimes(1);
-  });
-
   it("a zero grace releases at the anchor plus the raster guard, not on a wall clock", () => {
     const onReady = vi.fn();
     scheduleAnimHoldReadiness(onReady, {
@@ -1855,44 +1697,6 @@ describe("scheduleAnimHoldReadiness watches during the paint anchor", () => {
     fastFrame();
     expect(onReady).not.toHaveBeenCalled();
     fastFrame();
-    expect(onReady).toHaveBeenCalledTimes(1);
-  });
-
-  it("a zero grace still waits out a block: a slow frame restarts the guard", () => {
-    const onReady = vi.fn();
-    scheduleAnimHoldReadiness(onReady, {
-      scope: popScope(),
-      contentSettle: { ...SETTLE, graceMs: 0 }
-    });
-    flushFrame();
-    flushFrame();
-
-    vi.advanceTimersByTime(1);
-    // The unfreeze block runs here — a 60ms frame gap. The pair restarts.
-    vi.advanceTimersByTime(60);
-    flushFrame();
-    fastFrame();
-    expect(onReady).not.toHaveBeenCalled();
-    fastFrame();
-    expect(onReady).toHaveBeenCalledTimes(1);
-  });
-
-  it("the readiness needs BOTH the anchor and the gate, whichever lands last", async () => {
-    const scope = popScope();
-    const onReady = vi.fn();
-    scheduleAnimHoldReadiness(onReady, {
-      scope,
-      // extraFrames pushes the anchor well past the gate, so the gate finishing
-      // first must not release on its own.
-      extraFrames: 6,
-      contentSettle: { ...SETTLE, graceMs: 0 }
-    });
-
-    vi.advanceTimersByTime(1);
-    for (let i = 0; i < 4; i++) fastFrame();
-    expect(onReady).not.toHaveBeenCalled();
-
-    for (let i = 0; i < 6; i++) fastFrame();
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 });

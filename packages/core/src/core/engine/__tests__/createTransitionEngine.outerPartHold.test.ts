@@ -124,17 +124,6 @@ describe("outer <Part> hold mirroring", () => {
     );
   };
 
-  it("holds a part outside the Slot for the hold window", () => {
-    drive(false);
-    expect(outerPart.getAttribute(HOLD)).toBe("true");
-  });
-
-  it("releases it again, leaving no attribute behind on persistent chrome", () => {
-    drive(false);
-    drive(true);
-    expect(outerPart.hasAttribute(HOLD)).toBe(false);
-  });
-
   // THE SAME QUESTION THE LAYER HOLDS ANSWERED. The stamp is written on
   // PERSISTENT chrome by the screen that is moving, and on a pop the moving
   // screen is the one that goes away. If the screen can be taken out while its

@@ -11,22 +11,28 @@ const own = Element.prototype.getBoundingClientRect;
 /**
  * A layout that answers the one question this measures: a child pinned to the
  * box's RIGHT edge stays where it is when the box's width changes, and a child
- * pinned to its LEFT edge does not.
+ * pinned to its LEFT edge does not. `data-from-bottom` is the same for height.
  */
 const layout = () => {
   Element.prototype.getBoundingClientRect = function (this: Element) {
     const box = this as HTMLElement;
     const width = Number.parseFloat(box.style.width || box.dataset.width || "0");
-    if (box.dataset.box !== undefined)
-      return { left: 0, top: 0, right: width, bottom: 40, width, height: 40 } as DOMRect;
+    if (box.dataset.box !== undefined) {
+      const height = Number.parseFloat(box.style.height || "40");
+      return { left: 0, top: 0, right: width, bottom: height, width, height } as DOMRect;
+    }
     const size = Number.parseFloat(box.dataset.size ?? "16");
-    const outer = Number.parseFloat(
-      (box.closest("[data-box]") as HTMLElement | null)?.style.width ?? "0"
-    );
+    const host = box.closest<HTMLElement>("[data-box]");
+    const outer = Number.parseFloat(host?.style.width ?? "0");
     const right = box.dataset.fromRight
       ? outer - Number.parseFloat(box.dataset.fromRight)
       : Number.parseFloat(box.dataset.fromLeft ?? "0") + size;
-    return { left: right - size, top: 12, right, bottom: 28, width: size, height: 16 } as DOMRect;
+    const top = box.dataset.fromBottom
+      ? Number.parseFloat(host?.style.height ?? "0") -
+        Number.parseFloat(box.dataset.fromBottom) -
+        16
+      : 12;
+    return { left: right - size, top, right, bottom: top + 16, width: size, height: 16 } as DOMRect;
   };
 };
 
@@ -177,10 +183,11 @@ describe("contentsHoldAcrossBox", () => {
     // A bottom-left/right growth is read from the bottom edge, the same way a
     // top growth is read from the top: the vertical distance a child keeps from
     // the corner the transition holds, not from the corner it grows toward.
-    const box = mount(`<span data-from-right="30"></span><span data-from-right="10"></span>`);
-    expect(
-      contentsHoldAcrossBox(box, { width: 98, height: 40 }, { width: 139, height: 40 }, BOTTOM)
-    ).toBe(true);
+    const box = mount(`<span data-from-right="30" data-from-bottom="8"></span>`);
+    const from = { width: 98, height: 40 };
+    const to = { width: 98, height: 80 };
+    expect(contentsHoldAcrossBox(box, from, to, BOTTOM)).toBe(true);
+    expect(contentsHoldAcrossBox(box, from, to, RIGHT)).toBe(false);
   });
 
   it("gives up on a subtree too large to walk", () => {
@@ -197,12 +204,13 @@ describe("contentsHoldAcrossBox", () => {
 
   it("skips whitespace, and stops where a text label cannot be measured", () => {
     // A text label might re-wrap, so a text node whose range cannot be measured
-    // leaves the subtree unproven; the walk gives up there and does not vouch
-    // for anything after it. Whitespace between elements is not a label and is
-    // skipped, not measured.
-    const box = mount(`<span>hi</span><span data-from-right="10"></span> `);
-    expect(
-      contentsHoldAcrossBox(box, { width: 98, height: 40 }, { width: 139, height: 40 }, RIGHT)
-    ).toBe(false);
+    // (jsdom's never can) leaves the subtree unproven. Whitespace is not a label
+    // and is skipped, not measured.
+    const from = { width: 98, height: 40 };
+    const to = { width: 139, height: 40 };
+    const label = mount(`<span data-from-right="30">hi</span>`);
+    expect(contentsHoldAcrossBox(label, from, to, RIGHT)).toBe(false);
+    const blank = mount(`<span data-from-right="30"> </span> `);
+    expect(contentsHoldAcrossBox(blank, from, to, RIGHT)).toBe(true);
   });
 });

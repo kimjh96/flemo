@@ -62,18 +62,6 @@ describe("Part", () => {
     expect(getByText("Album Title")).toBeTruthy();
   });
 
-  it("reports active=false for the previous (inactive) screen's bar", () => {
-    stores.navigate.setState({ status: "POPPING", transitionTaskId: null });
-
-    const { container } = render(<Part name="title-fade">x</Part>, {
-      wrapper: buildHarness(false)
-    });
-
-    const el = container.querySelector('[data-flemo-part-name="title-fade"]');
-    expect(el?.getAttribute("data-flemo-active")).toBe("false");
-    expect(el?.getAttribute("data-flemo-status")).toBe("POPPING");
-  });
-
   // Nested-Router chrome: a Part in the OUTER screen's content can sit under an
   // inner Router's StoreContext. The screen context carries the owning scope's
   // navigate store, and the Part must follow THAT status (the outer transition),

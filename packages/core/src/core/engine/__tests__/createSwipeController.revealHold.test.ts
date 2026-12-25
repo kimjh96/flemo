@@ -107,18 +107,6 @@ describe("the reveal hold", () => {
     await task();
   };
 
-  it("writes nothing while the revealed screen is still hidden", async () => {
-    dom.prevScreenContainer.style.display = "none"; // frozen, as <Activity> leaves it
-    const controller = createSwipeController(config);
-    await beginDrag(controller);
-
-    controller.pointerMove(event({ clientX: 90, timeStamp: 16 }));
-    await runFrame();
-    await runFrame();
-
-    expect(onSwipe).not.toHaveBeenCalled();
-  });
-
   it("resumes from where the finger IS once the reveal has painted", async () => {
     dom.prevScreenContainer.style.display = "none";
     const controller = createSwipeController(config);

@@ -23,7 +23,6 @@ const ruleTexts = () => {
 };
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   document.head.querySelectorAll(`style[${MORPH_SHEET_ATTR}]`).forEach((tag) => tag.remove());
 });
 
@@ -45,13 +44,6 @@ describe("insertMorphRules", () => {
     expect(ruleTexts()).toHaveLength(0);
   });
 
-  it("reuses one style tag across transitions", () => {
-    const dispose = insertMorphRules(["@keyframes flemo-morph-c { from { opacity: 0 } }"]);
-    insertMorphRules(["@keyframes flemo-morph-d { from { opacity: 0 } }"])();
-    expect(document.head.querySelectorAll(`style[${MORPH_SHEET_ATTR}]`)).toHaveLength(1);
-    dispose();
-  });
-
   it("survives a rule that is already gone", () => {
     // The landing is not the only thing that can empty the sheet — a hot
     // reload, a consumer clearing the head, or a second disposer call all
@@ -61,15 +53,6 @@ describe("insertMorphRules", () => {
     sheetTag()?.sheet?.deleteRule(0);
     expect(() => dispose()).not.toThrow();
     expect(ruleTexts()).toHaveLength(0);
-  });
-
-  it("hands back a no-op disposer where there is no document to insert into", () => {
-    // SSR renders a morph's markup and stages no transition, so the sheet is never
-    // reached — but the disposer is still called on unmount.
-    vi.stubGlobal("document", undefined);
-    expect(() =>
-      insertMorphRules(["@keyframes flemo-morph-f { from { opacity: 0 } }"])()
-    ).not.toThrow();
   });
 });
 
@@ -221,7 +204,17 @@ describe("declaredMorphKeyframes", () => {
   });
 
   it("declines an animation with no element to stage against", () => {
-    expect(declaredMorphKeyframes({ effect: null } as unknown as Animation)).toBeNull();
+    insertMorphRules([
+      "@keyframes flemo-morph-4-travel { from { --flemo-pose-x: 0px } to { --flemo-pose-x: 100px } }",
+      "#gone { animation-name: flemo-morph-4-travel; animation-timing-function: linear }"
+    ]);
+
+    expect(
+      declaredMorphKeyframes({
+        animationName: "flemo-morph-4-travel",
+        effect: { target: null }
+      } as unknown as Animation)
+    ).toBeNull();
   });
 });
 

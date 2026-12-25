@@ -167,7 +167,7 @@ describe("the entry-identity adoption", () => {
       search: "",
       defaultTransitionName: "none",
       memory: true,
-      browserDriver: null,
+      browserDriver: createBrowserHistoryDriver(ROUTER_KEY),
       hostedScope: null,
       routerKey: ROUTER_KEY,
       deferEntryAdoption: true

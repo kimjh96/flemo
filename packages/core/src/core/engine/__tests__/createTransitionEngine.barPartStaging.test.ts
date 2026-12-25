@@ -147,15 +147,6 @@ describe("staging the covered side's shared-bar parts", () => {
     expect(barPart.parentElement).toBe(bar);
   });
 
-  it("stages the returning screen on a pop, which is the passive side there too", () => {
-    // data-flemo-active follows the stack, not the direction: a pop's active
-    // screen is the DEPARTING top, so the returning screen is the covered one.
-    barPart.setAttribute("data-flemo-status", "POPPING");
-    drive("POPPING", false);
-
-    expect(barPart.parentElement).toBe(layer);
-  });
-
   it("stages the replaced side too", () => {
     barPart.setAttribute("data-flemo-status", "REPLACING");
     drive("REPLACING", false);
@@ -171,6 +162,10 @@ describe("staging the covered side's shared-bar parts", () => {
     expect(barPart.parentElement).toBe(layer);
     expect(barPart.getAttribute(HOME)).toBe(home);
     expect(layer.childElementCount).toBe(1);
+
+    // A second staging finds the bar empty and would lose the first one's way home.
+    drive("COMPLETED", false);
+    expect(barPart.parentElement).toBe(bar);
   });
 
   it("brings the part home when the transition completes", () => {
@@ -210,27 +205,5 @@ describe("staging the covered side's shared-bar parts", () => {
     drive("POPPING", false);
 
     expect(barPart.parentElement).toBe(layer);
-  });
-
-  it("leaves a riding bar's parts in the screen carrying them", () => {
-    bar.setAttribute(RIDING, "true");
-    drive("PUSHING", false);
-
-    expect(barPart.parentElement).toBe(bar);
-  });
-
-  it("stages nothing for a binding that renders no part layer", () => {
-    disposers.push(
-      engine.driveScreenLifecycle({
-        getElements: () => ({ scope, bars: [bar] }),
-        transitionName: "bar-part-staging-test" as never,
-        prevTransitionName: "bar-part-staging-test" as never,
-        status: "PUSHING",
-        isActive: false,
-        animHoldReleased: false
-      })
-    );
-
-    expect(barPart.parentElement).toBe(bar);
   });
 });

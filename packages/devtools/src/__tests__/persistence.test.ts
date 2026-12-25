@@ -22,8 +22,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   clearTrace();
-  vi.restoreAllMocks();
 });
 
 describe("carrying a trace across a page load", () => {
@@ -83,22 +83,19 @@ describe("carrying a trace across a page load", () => {
     expect(loadTrace("4")?.savedAt).toBe("");
   });
 
-  it("returns nothing when there is nothing stored", () => {
-    expect(loadTrace("4")).toBeNull();
-  });
-
-  it("survives a storage that refuses to be written", () => {
-    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("quota");
-    });
-    expect(() => saveTrace([transition("transition-1")], "3")).not.toThrow();
-    setItem.mockRestore();
-  });
-
   // Replaced wholesale rather than spied on `Storage.prototype`: under Node's
   // experimental global storage this session's `sessionStorage` is not a
   // `Storage` instance at all, so a prototype spy silently does nothing and
   // the case passes without reaching the path it names.
+  it("survives a storage that refuses to be written", () => {
+    const setItem = vi.fn(() => {
+      throw new Error("quota");
+    });
+    vi.stubGlobal("sessionStorage", { length: 0, setItem });
+    expect(() => saveTrace([transition("transition-1")], "4")).not.toThrow();
+    expect(setItem).toHaveBeenCalled();
+  });
+
   it("survives a storage that refuses to be read", () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
     Object.defineProperty(globalThis, "sessionStorage", {
@@ -121,11 +118,12 @@ describe("carrying a trace across a page load", () => {
   });
 
   it("survives a storage that refuses to be cleared", () => {
-    const removeItem = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+    const removeItem = vi.fn(() => {
       throw new Error("denied");
     });
+    vi.stubGlobal("sessionStorage", { length: 0, removeItem });
     expect(() => clearTrace()).not.toThrow();
-    removeItem.mockRestore();
+    expect(removeItem).toHaveBeenCalled();
   });
 
   it("survives a document with no session storage to reach at all", () => {

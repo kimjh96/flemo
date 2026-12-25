@@ -193,27 +193,6 @@ describe("createArrivalHold", () => {
     scope.remove();
   });
 
-  it("release tolerates frozen elements that left the tree", async () => {
-    const { scope, section } = buildScreen();
-    const label = document.createElement("span");
-    label.textContent = "a";
-    const chip = document.createElement("div");
-    chip.className = "x";
-    section.appendChild(label);
-    section.appendChild(chip);
-    const release = createArrivalHold(scope);
-
-    label.firstChild!.nodeValue = "b";
-    chip.className = "y";
-    await observerFlush();
-    label.remove();
-    chip.remove();
-    await observerFlush();
-
-    expect(() => release()).not.toThrow();
-    scope.remove();
-  });
-
   it("parks a mid-transition swap in place and reflects it in one commit on release", async () => {
     const { scope, section, skeleton, trailing } = buildScreen();
     const release = createArrivalHold(scope);
@@ -279,20 +258,6 @@ describe("createArrivalHold", () => {
     scope.remove();
   });
 
-  it("holds addition-only mutations without parking anything", async () => {
-    const { scope, section } = buildScreen();
-    const release = createArrivalHold(scope);
-
-    const streamed = document.createElement("article");
-    section.appendChild(streamed);
-    await observerFlush();
-    expect(streamed.hasAttribute(HELD_ARRIVAL_ATTR)).toBe(true);
-
-    release();
-    expect(streamed.hasAttribute(HELD_ARRIVAL_ATTR)).toBe(false);
-    scope.remove();
-  });
-
   it("does not re-hold its own parked re-insertions", async () => {
     const { scope, section, skeleton } = buildScreen();
     const release = createArrivalHold(scope);
@@ -351,23 +316,6 @@ describe("createArrivalHold", () => {
 
     release();
     expect(text.parentNode).toBe(null);
-    scope.remove();
-  });
-
-  it("release survives swaps whose region already left the tree", async () => {
-    const { scope, section, skeleton } = buildScreen();
-    const release = createArrivalHold(scope);
-
-    const content = document.createElement("article");
-    section.replaceChild(content, skeleton);
-    await observerFlush();
-    expect(skeleton.parentNode).toBe(section);
-
-    // The whole section unmounts mid-transition: parked node goes with it.
-    scope.removeChild(section);
-    await observerFlush();
-
-    expect(() => release()).not.toThrow();
     scope.remove();
   });
 

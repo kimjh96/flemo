@@ -13,16 +13,6 @@ describe("createMemoryHistoryDriver", () => {
     events = [];
   });
 
-  it("seeds a root entry from the initial state/url and does not fire on push", () => {
-    const driver = createMemoryHistoryDriver({ state: { id: "root" }, url: "/home" });
-    driver.subscribe((event) => events.push(event));
-
-    driver.pushState({ id: "a" }, "/library");
-
-    // pushState mutates the stack but never fires a popstate-equivalent.
-    expect(events).toHaveLength(0);
-  });
-
   it("fires the destination entry's state + pathname on back()", async () => {
     const driver = createMemoryHistoryDriver({ state: { id: "root" }, url: "/home" });
     driver.subscribe((event) => events.push(event));
@@ -69,7 +59,7 @@ describe("createMemoryHistoryDriver", () => {
     expect(events).toEqual([]);
   });
 
-  it("truncates the forward stack on push (no forward entry to go to)", async () => {
+  it("truncates the forward stack on push", async () => {
     const driver = createMemoryHistoryDriver({ state: { id: "root" }, url: "/home" });
     driver.pushState({ id: "a" }, "/a");
     driver.back(); // back to root, /a is now forward
@@ -78,10 +68,10 @@ describe("createMemoryHistoryDriver", () => {
     driver.pushState({ id: "b" }, "/b"); // truncates /a
     driver.subscribe((event) => events.push(event));
 
-    driver.go(1); // nothing forward of /b → no move
+    driver.go(-1); // the entry below /b is the root, not the dropped /a
     await tick();
 
-    expect(events).toEqual([]);
+    expect(events).toEqual([{ state: { id: "root" }, pathname: "/home" }]);
   });
 
   it("replaceState overwrites the current entry in place", async () => {

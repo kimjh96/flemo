@@ -6,12 +6,14 @@ These contracts are asserted in `packages/core/src/core/engine/__tests__/createT
 
 The engine reports through the setters injected by the [binding](../binding-lifecycle-and-dom-protocol/binding-lifecycle.md):
 
-- A `REPLACING` pass with `isActive: false` calls `setReplaceTransitionStatus("PENDING")` when `prevTransitionName` differs from `transitionName`. This happens even when the scope is null.
+- A `REPLACING` pass with `isActive: false` calls `setReplaceTransitionStatus("PENDING")` when `prevTransitionName` differs from `transitionName`. `packages/core/src/core/engine/__tests__/createTransitionEngine.test.ts` asserts this.
 - An active `COMPLETED` pass calls both `setDragStatus("IDLE")` and `setReplaceTransitionStatus("IDLE")`.
 
 An `IDLE` pass, or a `PUSHING` pass without a scope, does not read the task ID.
 
 ## Layer promotion
+
+`packages/core/src/core/engine/__tests__/layerSettleHold.test.ts` asserts which participants are promoted (not executed for this assessment).
 
 Each participant is promoted with inline `will-change` only if its own definition animates in the current variant:
 

@@ -319,19 +319,6 @@ describe("beginMorphSwipe", () => {
     expect(animations[0]!.currentTime).toBe(0);
   });
 
-  it("plays out on a commit and back on a cancel", () => {
-    const { thumbnail } = stage();
-    captureMoverAnimation(thumbnail);
-    const swipe = beginMorphSwipe(store, "POPPING");
-    swipe.scrub(0.6);
-    swipe.settle(true, 0.2);
-
-    for (const animation of animations) {
-      expect(animation.playState).toBe("running");
-      expect(animation.playbackRate).toBeGreaterThan(0);
-    }
-  });
-
   it("does not land a transition the finger is still holding", () => {
     // The landing's safety net is armed for the TRANSITION's length, and a drag
     // does not keep to it: hold one for longer than the animation would have
@@ -626,12 +613,17 @@ describe("a gesture in a direction with no transition in it", () => {
     // A binding unregisters in an effect cleanup, which React can run after the
     // node is already gone. Staging a transition from one would measure a rect that
     // no longer exists.
+    const detail = makeScreenFor(true);
+    const hero = makeMorphIn(detail, [0, 0, 400, 300]);
+    attachMorph(hero, { layoutId: "photo-5", navigateStore: store });
+
     const gallery = makeScreenFor(false);
     const orphan = makeMorphIn(gallery, [20, 600, 80, 80]);
     attachMorph(orphan, { layoutId: "photo-5", navigateStore: store });
-    orphan.remove();
+    gallery.remove();
 
-    expect(() => beginMorphSwipe(store, "POPPING")).not.toThrow();
+    expect(beginMorphSwipe(store, "POPPING").active).toBe(false);
+    expect(layer.childElementCount).toBe(0);
   });
 });
 

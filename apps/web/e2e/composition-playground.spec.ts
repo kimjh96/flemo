@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { trackConsoleErrors, waitForNavIdle } from "./helpers/flemo";
+import { benchStage, waitForPoseAtRest } from "./helpers/playground";
 
 test.describe("composition playground", () => {
   test("keeps local and root Router ownership separate", async ({ page }) => {
@@ -38,7 +39,8 @@ test.describe("composition playground", () => {
 
     const doubled = await page.evaluate(
       () =>
-        new Promise<number>((resolve) => {
+        new Promise<{ seen: string[]; worst: number }>((resolve) => {
+          const SENTENCES = ["Open the story", "One story,"];
           const paint = (node: Element) => {
             let value = 1;
             for (let el: Element | null = node; el; el = el.parentElement) {
@@ -46,29 +48,36 @@ test.describe("composition playground", () => {
             }
             return value;
           };
+          const seen = new Set<string>();
           let worst = 0;
           const read = (started: number) => {
             const elapsed = performance.now() - started;
             const sentences = new Map<string, number>();
-            for (const p of Array.from(document.querySelectorAll("[data-flemo-morph-layer] p"))) {
-              const text = (p.textContent ?? "").trim();
-              if (!/^(Open the story|One story,)/.test(text)) continue;
-              const key = text.slice(0, 9);
-              sentences.set(key, Math.max(sentences.get(key) ?? 0, paint(p)));
+            // By the sentence itself, wherever it is painted: a selector for the
+            // element around it once matched nothing and passed on every run.
+            for (const element of document.querySelectorAll("[data-playground-stage] *")) {
+              if (element.childElementCount > 0) continue;
+              const key = SENTENCES.find((sentence) => element.textContent?.startsWith(sentence));
+              if (!key) continue;
+              seen.add(key);
+              sentences.set(key, Math.max(sentences.get(key) ?? 0, paint(element)));
             }
-            const open = sentences.get("Open the ") ?? 0;
-            const one = sentences.get("One story") ?? 0;
-            worst = Math.max(worst, Math.min(open, one));
+            worst = Math.max(
+              worst,
+              Math.min(...SENTENCES.map((sentence) => sentences.get(sentence) ?? 0))
+            );
             if (elapsed < 640) requestAnimationFrame(() => read(started));
-            else resolve(worst);
+            else resolve({ seen: [...seen], worst });
           };
           document.querySelector<HTMLElement>('[data-testid="composition-featured"]')!.click();
           read(performance.now());
         })
     );
+    // Both sentences were painted, or there was no hand-over to check.
+    expect(new Set(doubled.seen)).toEqual(new Set(["Open the story", "One story,"]));
     // Both sentences above half-ink on one frame is the doubling the reviewer
     // saw; the crossing of a short hand-over stays well under it.
-    expect(doubled).toBeLessThan(0.5);
+    expect(doubled.worst).toBeLessThan(0.5);
   });
 
   test("escapes a nested overlay into the outer Layer host above shared chrome", async ({
@@ -387,11 +396,9 @@ test.describe("composition playground", () => {
     expect(activeScreen).toBeDefined();
     expect(activeTitle).toBeDefined();
     expect(returningTitle).toBeDefined();
-    if (activeScreen && activeTitle && returningTitle) {
-      const screenProgress = activeScreen.transformX / activeScreen.width;
-      expect(activeTitle.transformX / 72).toBeCloseTo(screenProgress, 2);
-      expect((returningTitle.transformX + 72) / 72).toBeCloseTo(screenProgress, 2);
-    }
+    const screenProgress = activeScreen!.transformX / activeScreen!.width;
+    expect(activeTitle!.transformX / 72).toBeCloseTo(screenProgress, 2);
+    expect((returningTitle!.transformX + 72) / 72).toBeCloseTo(screenProgress, 2);
 
     await waitForNavIdle(page);
     await expect(page.getByTestId("composition-featured")).toBeVisible();
@@ -405,16 +412,21 @@ test.describe("composition playground", () => {
     await page.getByTestId("composition-featured").click();
     await waitForNavIdle(page);
 
-    const stage = await page.locator("[data-playground-stage]").boundingBox();
-    expect(stage).not.toBeNull();
-    if (!stage) return;
+    const stage = await benchStage(page).evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+    const detail = page
+      .locator("[data-flemo-screen]")
+      .filter({ has: page.getByTestId("composition-detail") })
+      .last();
 
     const y = stage.y + stage.height / 2;
     await page.mouse.move(stage.x + 3, y);
     await page.mouse.down();
     await page.mouse.move(stage.x + stage.width * 0.32, y, { steps: 12 });
     await page.mouse.move(stage.x + stage.width * 0.12, y, { steps: 8 });
-    await page.waitForTimeout(50);
+    await waitForPoseAtRest(detail);
 
     const poses = await page.evaluate(() => {
       const values: Record<string, { opacity: number; transform: string }> = {};
@@ -445,17 +457,19 @@ test.describe("composition playground", () => {
     expect(poses.values.false?.transform).not.toBe("none");
 
     await page.mouse.up();
+    // A cancelled swipe is no navigation, so no status reports its return. A
+    // press before it is over grabs nothing.
+    await waitForPoseAtRest(detail);
     await waitForNavIdle(page);
     await expect(page.getByTestId("composition-detail")).toBeVisible();
     await expect(
       page.locator('[data-composition-header-title][data-flemo-active="true"]')
     ).toContainText("Brief");
-    await page.waitForTimeout(500);
 
     await page.mouse.move(stage.x + 3, y);
     await page.mouse.down();
     await page.mouse.move(stage.x + stage.width * 0.68, y, { steps: 16 });
-    await page.waitForTimeout(50);
+    await waitForPoseAtRest(detail);
     await page.mouse.up();
     await waitForNavIdle(page);
     await expect(page.getByTestId("composition-featured")).toBeVisible();

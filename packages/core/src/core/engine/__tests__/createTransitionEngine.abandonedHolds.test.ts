@@ -43,12 +43,7 @@ const animated = createTransition({
 });
 
 /** Let a scheduled landing, and the teardown's own microtask, actually run. */
-const settle = async () => {
-  for (let index = 0; index < 6; index++) {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-  }
-};
+const settle = () => vi.advanceTimersByTimeAsync(200);
 
 describe("holds a screen leaves behind", () => {
   let root: HTMLElement;
@@ -67,6 +62,7 @@ describe("holds a screen leaves behind", () => {
     });
 
   beforeEach(() => {
+    vi.useFakeTimers();
     transitionMap.set("abandoned-holds-test" as never, animated);
     resolveSpy = vi.spyOn(TaskManager, "resolveTask").mockResolvedValue(true);
 
@@ -90,6 +86,7 @@ describe("holds a screen leaves behind", () => {
     await settle();
     transitionMap.delete("abandoned-holds-test" as never);
     resolveSpy.mockRestore();
+    vi.useRealTimers();
   });
 
   it("closes the global window when the screen goes away mid-transition", async () => {

@@ -90,4 +90,3 @@ Extending the kit to all touch Blink remains a possible next lever, but must not
 ## Evidence boundary
 
 - A comment in `transitionRouting.test.ts` says that desktop non-Mac WebKit keeps `forceCompiled` for `POPPING`. The suite asserts only that `PUSHING` is false there, so confirm the `POPPING` value in the source.
-- `packages/core/src/core/engine/__tests__/transitionWindow.test.ts` asserts that no inline `animation` is written on desktop Blink, desktop macOS WebKit, or touch WebKit, including a replace and a chained push (not executed for this assessment). Its comments about a player describe the retired driver.

@@ -27,18 +27,25 @@ export default defineConfig({
     // Give every transition + 1s headroom before flagging a stuck queue.
     timeout: 4_000
   },
+  // Motion specs run in both projects, because the engine routes a phone and a
+  // desktop differently. A spec that one of them has nothing to add to carries
+  // the other one's tag: "@desktop" for what only a wide screen shows or no
+  // screen changes, "@phone" for what only a phone shows.
   projects: [
     {
       name: "chromium",
+      grepInvert: /@phone/,
       use: { ...devices["Desktop Chrome"] }
     },
     {
       name: "mobile-chromium",
+      grepInvert: /@desktop/,
       use: { ...devices["Pixel 7"] }
     }
   ],
   webServer: {
-    command: `pnpm build && pnpm start -p ${PORT}`,
+    // CI builds the site in a step of its own, so its log and time are its own.
+    command: isCI ? `pnpm start -p ${PORT}` : `pnpm build && pnpm start -p ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: !isCI,
     timeout: 120_000,

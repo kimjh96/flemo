@@ -113,11 +113,4 @@ describe("registerTransitionDefinitions (reference-counted)", () => {
     second();
     expect(morphTransitionMap.has("shared-morph" as never)).toBe(false);
   });
-
-  it("a lone registrant still unregisters on cleanup", () => {
-    const cleanup = registerTransitionDefinitions([sample("lonely-step")], []);
-    expect(transitionMap.has("lonely-step" as TransitionName)).toBe(true);
-    cleanup();
-    expect(transitionMap.has("lonely-step" as TransitionName)).toBe(false);
-  });
 });

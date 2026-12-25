@@ -1,5 +1,29 @@
 # @flemo/core
 
+## 2.8.4
+
+### Patch Changes
+
+- [`90fe6d9`](https://github.com/kimjh96/flemo/commit/90fe6d9cf1a164da93ef7322c3633e2af4361dc8) Keep list items that change order during a screen transition. A reordered item was hidden and then deleted when the transition ended. It now stays, in the order the app gave it.
+
+- [`b79da61`](https://github.com/kimjh96/flemo/commit/b79da613153aa6860b152be355db1901510a41cd) Keep the last value the app wrote when a screen transition ends. Content that suspends and reveals during a transition no longer ends up hidden, and an attribute added and removed during it, such as `disabled`, no longer comes back.
+
+- [`e27adde`](https://github.com/kimjh96/flemo/commit/e27addef327420d1078ae5f812eecbea2ba712e2) Keep the server-rendered screen mounted when a pushed page is reloaded. The screen takes its history entry's id in place instead of being discarded and mounted again, and a nested Router still finds the history it had before the reload.
+
+- [`8fc0850`](https://github.com/kimjh96/flemo/commit/8fc0850e1fbfda96d97ce6634944560125ba19ce) Keep an inline `animation-delay` you set on an element when flemo recovers its transition from a browser-cancelled animation. The value was lost after the recovery.
+
+- [`1e98ab8`](https://github.com/kimjh96/flemo/commit/1e98ab890cf2807df4e1b03fee9bc912f9252966) Let a morph finish its travel after the page stalls. A stall longer than the transition used to drop the shared element into its screen partway, or before it had moved at all. A morph that is truly frozen still lands.
+
+- [`694bab2`](https://github.com/kimjh96/flemo/commit/694bab2e9d714bda124870aad1ad29394736ee53) Keep a popped screen gone while the browser runs flemo's own step back late. The history sync's convergence pass now waits until that step back's popstate arrives, up to the transition gate's backstop. This covers Routers hosted by `RouterScopeProvider` too.
+
+- [`d3dcf69`](https://github.com/kimjh96/flemo/commit/d3dcf6996e1c2df3c2e41dce2ef5efbd0b1dd22c) Hold each dragged slide on whole device pixels during a swipe-back, and start the release from the pose on screen instead of waking a held animation. On high-density displays such as iPad Pro, text can still shimmer as the release slows to a stop.
+
+- [`be3b7c6`](https://github.com/kimjh96/flemo/commit/be3b7c69ae4735d0297f5cc64343b57959f04e27) Run the release of a declared swipe as a CSS transition, so navigating while a cancelled swipe is still returning no longer makes the screen jump. Keep an inline `transition` you set on an element when a swipe or a navigation ends; it was cleared before.
+
+- [`cf1f938`](https://github.com/kimjh96/flemo/commit/cf1f938dd4916951dc8a02352a89b9741c8d50d7) The restart watchdog no longer replays a screen transition from its first pose after a renderer stall longer than its deadline. Before restarting, it asks the scope's animation: one still on its clock is re-armed for the time left, one past its end gets one rendering step for its queued `animationend` and then resolves without a replay, and only an absent, idle or paused animation is restarted as before.
+
+- [`9c3b031`](https://github.com/kimjh96/flemo/commit/9c3b0317d20553acadbc2143937692314eb9d85e) Require zustand ^5.1.0 for the navigation stores.
+
 ## 2.8.3
 
 ### Patch Changes

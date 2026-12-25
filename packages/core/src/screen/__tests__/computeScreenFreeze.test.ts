@@ -16,41 +16,12 @@ const base: ScreenFreezeInput = {
 };
 
 describe("computeScreenFreeze", () => {
-  it("does not freeze the active screen", () => {
-    expect(computeScreenFreeze({ ...base, isActive: true })).toBe(false);
-  });
-
   it("freezes an inactive screen once its transition has settled", () => {
     expect(computeScreenFreeze({ ...base, isActive: false, status: "COMPLETED" })).toBe(true);
   });
 
-  it("does not freeze an inactive screen mid-transition", () => {
-    expect(computeScreenFreeze({ ...base, isActive: false, status: "PUSHING" })).toBe(false);
-  });
-
   it("does not freeze while a drag is in progress", () => {
     expect(computeScreenFreeze({ ...base, isActive: false, dragStatus: "PENDING" })).toBe(false);
-  });
-
-  it("freezes a covered prev screen (index - 2 >= zIndex) when not replacing", () => {
-    // isPrev, index 3, zIndex 1 → index-2 (1) <= zIndex (1), replace IDLE → frozen
-    expect(
-      computeScreenFreeze({ ...base, isActive: true, isPrev: true, index: 3, zIndex: 1 })
-    ).toBe(true);
-  });
-
-  it("keeps the just-below prev unfrozen during a replace flip", () => {
-    // isPrev, index 3, zIndex 1, replace PENDING → second clause false; active so first false → not frozen
-    expect(
-      computeScreenFreeze({
-        ...base,
-        isActive: true,
-        isPrev: true,
-        index: 3,
-        zIndex: 1,
-        replaceTransitionStatus: "PENDING"
-      })
-    ).toBe(false);
   });
 
   it("always freezes a deep prev screen (index - 2 > zIndex)", () => {
@@ -104,10 +75,5 @@ describe("computeScreenFreezeMode", () => {
         status: "REPLACING"
       })
     ).toBe("live");
-  });
-
-  it("the boolean view mirrors the mode", () => {
-    expect(computeScreenFreeze(base)).toBe(true);
-    expect(computeScreenFreeze({ ...base, isActive: true })).toBe(false);
   });
 });

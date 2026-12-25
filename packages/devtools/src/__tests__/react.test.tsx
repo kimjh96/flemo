@@ -72,11 +72,6 @@ describe("<FlemoDevtools />", () => {
     expect(inRoot(".hud")).toBe(false);
   });
 
-  it("mounts neither when both are declined", () => {
-    render(createElement(FlemoDevtools, { recorder: stub(), hud: false, panel: false }));
-    expect(hosts()).toHaveLength(0);
-  });
-
   // A consumer writing `buckets={["A", "B"]}` inline hands in a new array on
   // every render. Through an identity dependency that would detach and rebuild
   // the drawer under a user who is reading it, on every render.

@@ -243,13 +243,26 @@ describe("createSwipeController gesture paths", () => {
     expect(c.shouldPreventTouch()).toBe(false);
   });
 
-  it("ignores foreign pointer endings and cancels an unresolved candidate safely", async () => {
+  it.each(["pointerUp", "pointerCancel"] as const)(
+    "keeps the candidate through another pointer's %s",
+    async (ending) => {
+      config = buildConfig("x");
+      const c = createSwipeController(config);
+      c.pointerDown(event({ target: dom.scope, pointerId: 1 }));
+
+      c[ending](event({ pointerId: 2 }));
+      c.pointerMove(event({ clientX: 40, pointerId: 1 }));
+      await flush();
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it("cancels an unresolved candidate safely", async () => {
     config = buildConfig("x");
     const c = createSwipeController(config);
     c.pointerDown(event({ target: dom.scope, pointerId: 1 }));
 
-    c.pointerUp(event({ pointerId: 2 }));
-    c.pointerCancel(event({ pointerId: 2 }));
     c.pointerCancel(event({ pointerId: 1 }));
     c.pointerMove(event({ clientX: 40, pointerId: 1 }));
     await flush();

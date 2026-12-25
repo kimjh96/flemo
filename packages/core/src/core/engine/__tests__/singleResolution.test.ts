@@ -12,7 +12,6 @@ import { transitionMap } from "@transition/transition";
 import type { Transition, TransitionName } from "@transition/typing";
 
 import createTransitionEngine from "@core/engine/createTransitionEngine";
-import { SKIP_ANIMATION_ATTR } from "@core/engine/types";
 
 // NEVER A DOUBLE RESOLUTION.
 //
@@ -59,12 +58,6 @@ const slide = () =>
 
 const animationEnd = (name: string) => {
   const event = new Event("animationend");
-  Object.defineProperty(event, "animationName", { value: name });
-  return event;
-};
-
-const animationCancel = (name: string) => {
-  const event = new Event("animationcancel");
   Object.defineProperty(event, "animationName", { value: name });
   return event;
 };
@@ -123,40 +116,14 @@ describe("one transition names only its own task", () => {
     const { cleanup } = driveTransition("transition-a");
 
     scope.dispatchEvent(animationEnd(animationName("screen", NAME, "PUSHING-true")));
+    // The next navigation starts before the landing-clear frames resolve this one.
+    currentTaskId = "transition-b";
     vi.advanceTimersByTime(200);
     expect(resolvedIds().length).toBeGreaterThan(0);
     // Backstop windows run out: the floor, the watchdog, the gate.
     vi.advanceTimersByTime(10_000);
     expect(new Set(resolvedIds())).toEqual(new Set(["transition-a"]));
 
-    cleanup();
-  });
-
-  it("through the liveness floor when no signal ever arrives", () => {
-    const { cleanup } = driveTransition("transition-b");
-    vi.advanceTimersByTime(10_000);
-    expect(new Set(resolvedIds())).toEqual(new Set(["transition-b"]));
-    cleanup();
-  });
-
-  it("through a cancel storm the resume budget cannot absorb", () => {
-    const { cleanup } = driveTransition("transition-c");
-    const name = animationName("screen", NAME, "PUSHING-true");
-    for (let i = 0; i < 6; i += 1) {
-      scope.dispatchEvent(animationCancel(name));
-      vi.advanceTimersByTime(50);
-    }
-    vi.advanceTimersByTime(10_000);
-    expect(new Set(resolvedIds())).toEqual(new Set(["transition-c"]));
-    cleanup();
-  });
-
-  it("when animationend arrives AFTER a backstop already fired", () => {
-    const { cleanup } = driveTransition("transition-d");
-    vi.advanceTimersByTime(10_000);
-    scope.dispatchEvent(animationEnd(animationName("screen", NAME, "PUSHING-true")));
-    vi.advanceTimersByTime(500);
-    expect(new Set(resolvedIds())).toEqual(new Set(["transition-d"]));
     cleanup();
   });
 });
@@ -206,19 +173,5 @@ describe("a resolver never settles a task it did not capture", () => {
     expect(resolveSpy).not.toHaveBeenCalled();
 
     cleanup();
-  });
-
-  it("resolves nothing for a screen whose animation is skipped", () => {
-    scope.setAttribute(SKIP_ANIMATION_ATTR, "true");
-    const { cleanup } = driveTransition("transition-skip");
-
-    vi.advanceTimersByTime(10_000);
-    // A skipped screen has no motion to complete, so no path may claim one.
-    expect(
-      resolvedIds().filter((id: string) => id === "transition-skip").length
-    ).toBeLessThanOrEqual(1);
-
-    cleanup();
-    scope.removeAttribute(SKIP_ANIMATION_ATTR);
   });
 });

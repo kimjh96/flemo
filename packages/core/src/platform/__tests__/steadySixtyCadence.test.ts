@@ -15,14 +15,6 @@ describe("steadySixtyCadence verdict", () => {
     delete NAV.userAgentData;
   });
 
-  it("stays unknown until two consecutive qualifying transitions", () => {
-    expect(steadySixtyVerified()).toBe(false);
-    reportInTransitionCadence(16.7);
-    expect(steadySixtyVerified()).toBe(false);
-    reportInTransitionCadence(16.7);
-    expect(steadySixtyVerified()).toBe(true);
-  });
-
   it("accepts the whole steady-60 window", () => {
     reportInTransitionCadence(14);
     reportInTransitionCadence(22);

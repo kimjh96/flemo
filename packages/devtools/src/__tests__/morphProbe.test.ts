@@ -110,14 +110,16 @@ describe("the pairing picture", () => {
     expect(activity.duplicatedKeys).toEqual(["card"]);
   });
 
-  it("skips an end with no pairing key at all", () => {
-    const a = screen("a");
-    const element = document.createElement("div");
-    element.setAttribute("data-flemo-morph", "");
-    a.appendChild(element);
+  it("never pairs two ends that carry no pairing key", () => {
+    const ends = [screen("a"), screen("b")];
+    for (const parent of ends) {
+      const element = document.createElement("div");
+      element.setAttribute("data-flemo-morph", "");
+      parent.appendChild(element);
+    }
 
-    const activity = morphActivity(createMorphProbeState([a]), true);
-    expect(activity.registered).toBe(1);
+    const activity = morphActivity(createMorphProbeState(ends), true);
+    expect(activity.registered).toBe(2);
     expect(activity.pairable).toEqual([]);
   });
 

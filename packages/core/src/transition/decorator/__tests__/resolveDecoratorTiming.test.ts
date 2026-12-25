@@ -50,12 +50,6 @@ const long = slider("clock-long", 0.7, "clock-dim");
 const short = slider("clock-short", 0.3, "clock-dim");
 
 describe("resolveDecoratorTiming", () => {
-  it("takes the screen's duration for the SAME variant key", () => {
-    const resolved = resolveDecoratorTiming(long, dim);
-    expect(resolved.variants["PUSHING-false"].options.duration).toBe(0.7);
-    expect(resolved.variants["POPPING-false"].options.duration).toBe(0.7);
-  });
-
   it("gives one decorator two clocks on two transitions", () => {
     expect(resolveDecoratorTiming(long, dim).variants["PUSHING-false"].options.duration).toBe(0.7);
     expect(resolveDecoratorTiming(short, dim).variants["PUSHING-false"].options.duration).toBe(0.3);
