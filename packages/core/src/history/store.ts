@@ -2,6 +2,14 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 
 import type { TransitionName } from "@transition/typing";
 
+// What a browser entry's frame says about the screen that belongs on it. A
+// frame written by an older build may carry only the id.
+export interface EntryIdentity {
+  id: string;
+  index?: number;
+  params?: object;
+}
+
 export interface History {
   id: string;
   pathname: string;
@@ -16,6 +24,17 @@ export interface History {
   // compare browser stamps, never local indexes. Optional: entries predating
   // this field fall back to their local index.
   frameIndex?: number;
+  // The key a binding renders this entry under, when it is not the id. Only a
+  // hydration seed has one: its id is renamed while its screen is mounted (see
+  // adoptEntryIdentity), and a screen keyed on the id would be torn down and
+  // mounted again for it.
+  renderKey?: string;
+  // The browser entry's own identity, read at the seed and not yet taken. Only
+  // a hydration seed has one, until adoptEntryIdentity applies it. Nothing that
+  // reaches the markup may use it: the server could not have known it. A nested
+  // Router builds its key from it, so its frames are found where they were
+  // written before the reload.
+  pendingIdentity?: EntryIdentity;
 }
 
 export interface HistoryStore {

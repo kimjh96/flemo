@@ -8,7 +8,7 @@ Router defaults to `initPath="/"`, `defaultTransitionName="cupertino"`, browser 
 
 Only a client root browser Router reads its initial pathname through the browser driver. Nested Routers and memory roots use `initPath`. Router separates an embedded query from the chosen location before route matching. Search comes directly from `window.location.search` for a client root browser Router and from the chosen location's embedded query otherwise. The implementation therefore does not delegate every initial URL channel to a custom driver.
 
-A `useSyncExternalStore` probe returns true for server and hydration snapshots and false for subsequent client snapshots. Router captures the initial value and passes it to `createRouterScope` as `deferEntryAdoption`. If deferred, a layout effect calls `adoptEntryIdentity(stores)`, keeping browser-history entry identity out of the hydration render, where the server cannot know it. The helper's internal guards are outside the supplied source.
+A `useSyncExternalStore` probe returns true for server and hydration snapshots and false for subsequent client snapshots. Router captures the initial value and passes it to `createRouterScope` as `deferEntryAdoption`. If deferred, a layout effect calls `adoptEntryIdentity(stores)`, keeping browser-history entry identity out of the hydration markup, where the server cannot know it. The screen stays mounted through the rename; see [stores and history](../stores-and-history.md) for the render key and the nested Router key.
 
 The separate `data-flemo-router` identity remains withheld until a passive effect exposes it, as described in the hydration guide. Entry adoption and Router-marker exposure are distinct operations.
 

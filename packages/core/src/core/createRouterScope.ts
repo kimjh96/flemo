@@ -3,7 +3,11 @@ import type { HistoryDriver } from "@history/historyDriver";
 import createMemoryHistoryDriver from "@history/memoryHistoryDriver";
 import seedInitialHistory from "@history/seedInitialHistory";
 
-import createHistoryStore, { type HistoryStoreApi } from "@history/store";
+import createHistoryStore, {
+  type EntryIdentity,
+  type History,
+  type HistoryStoreApi
+} from "@history/store";
 
 import { createSelfPopGuard } from "@navigate/selfPopGuard";
 import createNavigateStore, { type NavigateStoreApi } from "@navigate/store";
@@ -85,6 +89,20 @@ export interface FlemoStores {
 // tab's history does. Client-only (module state never runs on the server).
 const persistedScopes = new Map<string, FlemoStores>();
 
+// The render key of a hydration seed (see History.renderKey). Not "root": that
+// is the id of a stack's real first entry, and Back from a reloaded pushed entry
+// puts that one in the seed's place. Sharing a key would hand it the reloaded
+// screen's component state.
+const HYDRATION_SEED_KEY = "hydration-seed";
+
+// The seed as the entry it sits on. Its render key is not touched.
+const withIdentity = (seed: History, identity: EntryIdentity): History => ({
+  ...seed,
+  id: identity.id,
+  params: identity.params ?? seed.params,
+  frameIndex: identity.index ?? 0
+});
+
 export interface CreateRouterScopeInput {
   // The declared route patterns; the seed matches `pathname` against them to
   // derive the root frame's params.
@@ -121,7 +139,8 @@ export interface CreateRouterScopeInput {
   // other, the engine and the document disagreeing about which screen this is
   // for the life of the page.
   //
-  // A binding that hydrates therefore seeds without adopting and calls
+  // A binding that hydrates therefore seeds the server's "root" with the
+  // entry's identity noted beside it (History.pendingIdentity), and calls
   // `adoptEntryIdentity` once hydration is over. Nothing else changes: a scope
   // created later on the client still adopts here, in the same render.
   deferEntryAdoption?: boolean;
@@ -176,30 +195,21 @@ export default function createRouterScope(input: CreateRouterScopeInput): FlemoS
   // passed", skipping their screens. The recorded frame pins the seed to the
   // crossing entry, and the sync then replays the missed events in order.
   const recordedFrame =
-    input.routerKey && !isServer() && !input.deferEntryAdoption
-      ? (readRecordedFrame(input.routerKey, pathname) as {
-          id?: string;
-          index?: number;
-          params?: object;
-        } | null)
+    input.routerKey && !isServer()
+      ? (readRecordedFrame(input.routerKey, pathname) as Partial<EntryIdentity> | null)
       : null;
   const presentFrame =
     recordedFrame ??
-    (browserDriver && !isServer() && !input.deferEntryAdoption
-      ? (browserDriver.readState() as {
-          id?: string;
-          index?: number;
-          params?: object;
-        } | null)
+    (browserDriver && !isServer()
+      ? (browserDriver.readState() as Partial<EntryIdentity> | null)
       : null);
-  const rootHistory = presentFrame?.id
-    ? {
-        ...seededHistory,
-        id: presentFrame.id,
-        params: presentFrame.params ?? seededHistory.params,
-        frameIndex: presentFrame.index ?? 0
-      }
-    : { ...seededHistory, frameIndex: 0 };
+  const seed: History = { ...seededHistory, frameIndex: 0 };
+  const identity = presentFrame?.id ? (presentFrame as EntryIdentity) : undefined;
+  const rootHistory: History = input.deferEntryAdoption
+    ? { ...seed, renderKey: HYDRATION_SEED_KEY, pendingIdentity: identity }
+    : identity
+      ? withIdentity(seed, identity)
+      : seed;
 
   // Hosted bundle: seed its history once (it starts empty at index -1). Seeding
   // here rather than at creation means a hosted setup doesn't get the SSR
@@ -276,44 +286,27 @@ export default function createRouterScope(input: CreateRouterScopeInput): FlemoS
  * path adopts at all: a traversal back onto this entry has to match it by id
  * rather than collide with every other scope's "root".
  *
+ * The identity is the one read when the scope was created, so everything built
+ * from it in between (a nested Router's key) agrees with the id taken here. The
+ * entry keeps its render key: this is a rename, not another screen.
+ *
  * Every guard below is a refusal to overwrite something real:
  *
+ *   - a memory scope has no browser entry to adopt,
  *   - a scope that already navigated has a stack this is not the seed of, and
  *     rewriting its first frame's id would rename an entry the user has since
- *     left,
- *   - a seed that is no longer "root" was adopted already (a re-run, a strict
- *     mode double effect),
- *   - a memory scope has no browser entry to adopt, and
- *   - an entry with no frame of its own has no identity to take.
+ *     left, and
+ *   - a seed with nothing pending was adopted already (a re-run, a strict mode
+ *     double effect), or sits on an entry with no frame of its own; one whose
+ *     entry really is "root" has nothing to rename.
  */
 export function adoptEntryIdentity(scope: FlemoStores): void {
-  if (isServer() || scope.memory) return;
+  if (scope.memory) return;
 
   const { histories, index } = scope.history.getState();
   if (index !== 0 || histories.length !== 1) return;
-  const seed = histories[0];
-  if (!seed || seed.id !== "root") return;
+  const { pendingIdentity, ...seed } = histories[0];
+  if (!pendingIdentity || pendingIdentity.id === seed.id) return;
 
-  const recorded = scope.routerKey
-    ? (readRecordedFrame(scope.routerKey, seed.pathname) as {
-        id?: string;
-        index?: number;
-        params?: object;
-      } | null)
-    : null;
-  const present =
-    recorded ??
-    (scope.driver.readState() as { id?: string; index?: number; params?: object } | null);
-  if (!present?.id || present.id === seed.id) return;
-
-  scope.history.setState({
-    histories: [
-      {
-        ...seed,
-        id: present.id,
-        params: present.params ?? seed.params,
-        frameIndex: present.index ?? 0
-      }
-    ]
-  });
+  scope.history.setState({ histories: [withIdentity(seed, pendingIdentity)] });
 }

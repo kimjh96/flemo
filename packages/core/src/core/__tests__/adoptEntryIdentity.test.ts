@@ -222,4 +222,69 @@ describe("the entry-identity adoption", () => {
     expect(seed.params).toBe(before);
     expect(seed.frameIndex).toBe(0);
   });
+
+  // A binding keys its screen on the render key, so the rename reads as the same
+  // screen (flemo#576).
+  it("keeps the seed's render key through the rename and drops the pending identity", () => {
+    seedRestoredEntry();
+    const scope = createRouterScope({
+      routePaths: ["/"],
+      pathname: "/",
+      search: "",
+      defaultTransitionName: "none",
+      memory: false,
+      browserDriver: createBrowserHistoryDriver(ROUTER_KEY),
+      hostedScope: null,
+      routerKey: ROUTER_KEY,
+      deferEntryAdoption: true
+    });
+    const before = scope.history.getState().histories[0];
+    expect(before.pendingIdentity?.id).toBe(RESTORED);
+    expect(before.renderKey).toBeTruthy();
+    // The real first entry is called "root" and can take the seed's place.
+    expect(before.renderKey).not.toBe("root");
+
+    adoptEntryIdentity(scope);
+
+    const after = scope.history.getState().histories[0];
+    expect(after.renderKey).toBe(before.renderKey);
+    expect(after).not.toHaveProperty("pendingIdentity");
+  });
+
+  it("gives a seed that adopts at construction no render key of its own", () => {
+    seedRestoredEntry();
+    const scope = createRouterScope({
+      routePaths: ["/"],
+      pathname: "/",
+      search: "",
+      defaultTransitionName: "none",
+      memory: false,
+      browserDriver: createBrowserHistoryDriver(ROUTER_KEY),
+      hostedScope: null,
+      routerKey: ROUTER_KEY
+    });
+    const seed = scope.history.getState().histories[0];
+    expect(seed.renderKey).toBeUndefined();
+    expect(seed.pendingIdentity).toBeUndefined();
+  });
+
+  it("changes nothing on an entry that really is the first one", () => {
+    seedRestoredEntry({ id: "root", index: 0 });
+    const scope = createRouterScope({
+      routePaths: ["/"],
+      pathname: "/",
+      search: "",
+      defaultTransitionName: "none",
+      memory: false,
+      browserDriver: createBrowserHistoryDriver(ROUTER_KEY),
+      hostedScope: null,
+      routerKey: ROUTER_KEY,
+      deferEntryAdoption: true
+    });
+    const before = scope.history.getState().histories;
+
+    adoptEntryIdentity(scope);
+
+    expect(scope.history.getState().histories).toBe(before);
+  });
 });

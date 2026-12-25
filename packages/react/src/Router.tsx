@@ -295,10 +295,13 @@ function Router({
   const parentScreen = useContext(ScreenContext);
   // The parent Router's bundle (also read below for the hosted-adoption path).
   const parentStores = useContext(StoreContext);
+  // While the page hydrates, the enclosing screen still renders as "root" and is
+  // renamed one commit later, in place. This Router's driver, scope and zone are
+  // created once, here, so they take the id the screen is about to have. None of
+  // them reaches the markup, so the server's render still matches.
+  const parentEntryId = parentScreen.pendingIdentity?.id ?? parentScreen.id;
   const routerKey =
-    isNested && parentScreen.id
-      ? `_F_${parentStores?.routerKey ?? ""}${parentScreen.id}_`
-      : reactId;
+    isNested && parentEntryId ? `_F_${parentStores?.routerKey ?? ""}${parentEntryId}_` : reactId;
 
   // When the layout marks a content region with <Slot>, the routes live inside
   // it and the rest of `children` is persistent chrome (rendered as-is, with the
@@ -407,7 +410,7 @@ function Router({
       // below).
       deferEntryAdoption: hydrating,
       routerKey: isHosted ? undefined : routerKey,
-      zoneEntryId: isNested && !isHosted ? parentScreen.id || undefined : undefined,
+      zoneEntryId: isNested && !isHosted ? parentEntryId || undefined : undefined,
       // A NESTED browser Router persists its scope across destroy/re-create,
       // keyed by its (entry-id-derived, re-entry-stable) router key: leaving
       // its zone with browser Back destroys the Router, but the zone's history

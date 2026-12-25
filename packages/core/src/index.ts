@@ -9,6 +9,7 @@ export { default as TaskManger, default as TaskManager } from "@core/TaskManager
 // History
 export {
   default as createHistoryStore,
+  type EntryIdentity,
   type History,
   type HistoryStore,
   type HistoryStoreApi
