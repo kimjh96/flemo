@@ -107,7 +107,7 @@ describe("compiled-tier routing", () => {
     reportDisplayIntervalMs(1000 / 60); // restore the 60Hz-nominal seed
   });
 
-  it("the compiled tier reshapes the scope easing with the landing governor", () => {
+  it("a desktop push plays the authored easing, with no landing governor", () => {
     reportDisplayIntervalMs(8.3);
     asBlink(() => {
       const scope = document.createElement("div");
