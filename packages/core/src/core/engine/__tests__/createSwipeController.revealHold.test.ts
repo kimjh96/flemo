@@ -42,19 +42,26 @@ const event = (over: Partial<PointerEvent> & { target?: EventTarget }) =>
 
 const task = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** One 60 Hz frame. */
+const FRAME_MS = 16;
+
 describe("the reveal hold", () => {
   let dom: ReturnType<typeof buildDom>;
   let frames: FrameRequestCallback[];
   let onSwipe: ReturnType<typeof vi.fn>;
   let config: SwipeControllerConfig;
 
-  const runFrame = async (at = performance.now()) => {
+  const runFrame = async (elapsedMs = FRAME_MS) => {
+    vi.advanceTimersByTime(elapsedMs);
     const queued = frames.splice(0);
-    queued.forEach((frame) => frame(at));
+    queued.forEach((frame) => frame(performance.now()));
     await task();
   };
 
   beforeEach(() => {
+    // The hold's 200ms cap reads this clock. On the real one, a slow machine
+    // runs past the cap while the test is still setting up its next frame.
+    vi.useFakeTimers({ toFake: ["performance"] });
     dom = buildDom();
     frames = [];
     vi.stubGlobal("requestAnimationFrame", (frame: FrameRequestCallback) => {
@@ -99,6 +106,7 @@ describe("the reveal hold", () => {
   afterEach(() => {
     dom.root.remove();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   const beginDrag = async (controller: ReturnType<typeof createSwipeController>) => {
@@ -135,7 +143,7 @@ describe("the reveal hold", () => {
     await beginDrag(controller);
 
     controller.pointerMove(event({ clientX: 120, timeStamp: 16 }));
-    await runFrame(performance.now() + 400); // past the 200ms cap
+    await runFrame(400); // past the 200ms cap
 
     expect(onSwipe).toHaveBeenCalledTimes(1);
   });
