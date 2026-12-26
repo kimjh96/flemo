@@ -1,16 +1,16 @@
-import { Children, useContext, type PropsWithChildren, type ReactElement } from "react";
+import { useContext, type PropsWithChildren } from "react";
 
 import { createScreenSelector, matchRoute } from "@flemo/core";
 
 import ParamsProvider from "@screen/ParamsProvider";
 import ScreenContext from "@screen/ScreenContext";
 
+import getDeclaredRoutes from "@utils/getDeclaredRoutes";
+
 import useHistoryStore from "@stores/useHistoryStore";
 import useStores from "@stores/useStores";
 
 import RouterIdContext from "../../RouterIdContext";
-
-import type { RouteProps } from "@Route";
 
 function Renderer({ children }: PropsWithChildren) {
   const index = useHistoryStore((state) => state.index);
@@ -34,7 +34,7 @@ function Renderer({ children }: PropsWithChildren) {
   // Selection (which screens stack, active/prev/zIndex, transition names) is a
   // pure derivation in @flemo/core, and so is the match of each screen to a
   // declared path; React only mounts the Route child that declared it.
-  const routes = Children.toArray(children) as ReactElement<RouteProps>[];
+  const routes = getDeclaredRoutes(children);
   const declaredPaths = routes.map((route) => route.props.path);
   return createScreenSelector(histories, index).map((selection) => {
     const match = matchRoute(declaredPaths, selection.pathname);
