@@ -19,6 +19,8 @@ type DragDestination = TransitionTarget | readonly SwipeStop[] | undefined;
 import findScrollable from "@utils/findScrollable";
 
 import { stageBarParts, type StagedBarParts } from "@core/engine/barPartStaging";
+import { decoratorRiders, decoratorsOf } from "@core/engine/decoratorRiders";
+import keepRidersStaged from "@core/engine/keepRidersStaged";
 import { collectLayerRiders } from "@core/engine/layerRiders";
 import { holdScopeLayer, releaseScopeLayerAfterSettle } from "@core/engine/layerSettleHold";
 import { beginRiderSwipe, type RiderMotion, type RiderSwipe } from "@core/engine/riderSwipe";
@@ -29,7 +31,6 @@ import {
   BAR_ID_ATTR,
   BAR_ID_TYPE_ATTR,
   DECORATOR_ATTR,
-  DECORATOR_OWNER_ATTR,
   PART_HOME_ATTR,
   PART_NAME_ATTR,
   SCREEN_ATTR,
@@ -116,6 +117,12 @@ export interface SwipeControllerConfig {
    * that renders no layer; the drag then behaves as it did before.
    */
   getPartLayer?: () => HTMLElement | null;
+  /**
+   * Take what puts this drag's decorators where the finger last was, or null at
+   * the release. The binding calls it when a decorator mounts during the drag,
+   * which no pointer event reports (see @screen/decoratorFollower).
+   */
+  setDecoratorFollower?: (follower: (() => void) | null) => void;
 }
 
 export interface SwipeController {
@@ -703,14 +710,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     return Promise.all(landings).then(() => undefined);
   };
 
-  // Lift and arm the covered side's riders, once the screen they belong to can
-  // actually be measured. Safe to call on every frame of a drag: the staging
-  // returns null while that screen is still Activity-hidden, and both halves
-  // no-op once they have taken.
-  const armDragRiders = () => {
-    // The finger may already be gone; a drag that ended owns nothing.
-    if (!swipeActive) return;
-
+  const armDecoratorRiders = () => {
     // THE DIM WAITED ON A BAR IT HAS NOTHING TO DO WITH.
     //
     // Arming used to be one step behind one gate: stage the covered side's bar
@@ -725,9 +725,28 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     // animations do not follow a node out (see resolvePrevDecorator). The
     // replacement is staged at zero and the caller scrubs it in the same tick,
     // so the dim picks up where the finger is rather than where it was.
-    if (!decoratorSwipe || decoratorSwipe.stale) {
-      decoratorSwipe = beginRiderSwipe(collectDecoratorRiders());
-    }
+    decoratorSwipe = keepRidersStaged(decoratorSwipe, () => {
+      const { scope, decorator } = config.getElements();
+      // The handle first, the owner query as the fallback: a screen renders its
+      // dim into the layer host when it has a `<Layer>` slot, and then it is not
+      // where a position-based lookup would go looking.
+      const current = decorator ?? decoratorsOf(scope)[0] ?? null;
+      return decoratorRiders(config.getTransition(), config.getDecorator(), [
+        { element: current, active: true, phase: screenPhase(true) },
+        { element: resolvePrevDecorator(), active: false, phase: screenPhase(false) }
+      ]);
+    });
+  };
+
+  // Lift and arm the covered side's riders, once the screen they belong to can
+  // actually be measured. Safe to call on every frame of a drag: the staging
+  // returns null while that screen is still Activity-hidden, and both halves
+  // no-op once they have taken.
+  const armDragRiders = () => {
+    // The finger may already be gone; a drag that ended owns nothing.
+    if (!swipeActive) return;
+
+    armDecoratorRiders();
 
     // The drag is a transition the engine never sees: the navigate status stays
     // COMPLETED, so nothing else stages the covered side's bar parts and they
@@ -766,10 +785,10 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     // addition leaves nothing stale, and an element with no pose at the
     // gesture's zero has no travel this scrub can place it on. That one is
     // structural, not an omission.
-    if (!riderSwipe || riderSwipe.stale) {
+    riderSwipe = keepRidersStaged(riderSwipe, () => {
       capturePartTransitions(prevContainer);
-      riderSwipe = beginRiderSwipe(collectPartRiders());
-    }
+      return collectPartRiders();
+    });
   };
 
   // The riders this gesture drives ITSELF: the ones that declared a pose and no
@@ -824,33 +843,6 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
   };
 
   /**
-   * The decorators, on the same terms and on their own clock.
-   *
-   * Split out because they are ready the moment the gesture is: unlike a bar
-   * part, a dim is where the binding rendered it and the drag never moves it.
-   */
-  /**
-   * Every copy of one screen's decorator.
-   *
-   * A screen with a `<Layer>` slot renders its dim twice, and the second copy
-   * is portalled OUT of the container so it can cover what the overlay carried
-   * out with it — which also puts it above the original in paint order. An
-   * own-child query finds the one underneath; the eye is on the other. Device-
-   * read on a consumer's swipe back: the ridden dim tracked the finger
-   * perfectly at 0.90 → 0.64 while the copy on top of it held still, so every
-   * number said healthy and the glass showed nothing.
-   */
-  const decoratorsOf = (screen: HTMLElement | null): HTMLElement[] => {
-    const owner = screen?.getAttribute(SCREEN_ATTR);
-    if (!owner) return [];
-    return Array.from(
-      document.querySelectorAll<HTMLElement>(
-        attrSelector(DECORATOR_ATTR) + attrValueSelector(DECORATOR_OWNER_ATTR, owner)
-      )
-    );
-  };
-
-  /**
    * The covered screen's dim, RESOLVED AT EVERY USE rather than captured once.
    *
    * A drag's first act is to wake the screen it is revealing
@@ -890,44 +882,12 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     return prevDecorator;
   };
 
-  const collectDecoratorRiders = (): RiderMotion[] => {
-    const transition = config.getTransition();
-    const decoratorDef = config.getDecorator();
-    if (!decoratorDef || decoratorDef.onSwipe || decoratorDef.onSwipeStart) return [];
-    const clock = resolveDecoratorTiming(transition, decoratorDef);
-    const riders: RiderMotion[] = [];
-    const addDecorator = (element: HTMLElement | null, active: boolean) => {
-      if (!element) return;
-      const motion = resolveVariantMotion(clock, `POPPING-${active}` as TransitionVariant);
-      // THE SAME PHASE AS A PART, AND FOR THE SAME REASON, even though a
-      // decorator does not take the screen's CURVE the way a part does.
-      //
-      // Those are two questions and the first draft of this answered only one
-      // of them. Whose curve the dim RUNS is settled by what it animates: a
-      // luminance ramp on a positional decelerate curve is an abrupt step with
-      // a long invisible tail, so `overlay` leaves its easing unwritten and
-      // `resolveDecoratorTiming` never inherits one. Where the dim SITS while a
-      // finger is down is a different question, and reading the gesture through
-      // the screen's curve does not change the dim's own.
-      //
-      // Left position-controlled it was the worst offender on the bench:
-      // measured on a cupertino pop at a screen three quarters across, the
-      // transition has this dim at 0.62 and the drag had it at 0.245. It also
-      // contradicted the decorator's own design, which spreads the dim evenly
-      // over the DURATION it inherits; a drag linear in screen position is
-      // anything but even in time under a front-loaded curve.
-      if (motion) {
-        riders.push({ element, motion, phase: screenPhase(active) });
-      }
-    };
-    const { scope, decorator } = config.getElements();
-    // The handle first, the owner query as the fallback: a screen renders its
-    // dim into the layer host when it has a `<Layer>` slot, and then it is not
-    // where a position-based lookup would go looking.
-    addDecorator(decorator ?? decoratorsOf(scope)[0] ?? null, true);
-    addDecorator(resolvePrevDecorator(), false);
-    return riders;
-  };
+  // Read per call: either screen can replace its decorator during the drag.
+  const decoratorHookOptions = () => ({
+    animate: animateInline,
+    currentDecorator: config.getElements().decorator as HTMLDivElement,
+    prevDecorator: resolvePrevDecorator() as HTMLDivElement
+  });
 
   const capturePartTransitions = (prevScreenContainer: HTMLElement | null) => {
     const { screenContainer, sharedTopBar, sharedBottomBar } = config.getElements();
@@ -1020,7 +980,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
       return;
     }
 
-    const { scope, screenContainer, decorator } = config.getElements();
+    const { scope, screenContainer } = config.getElements();
     if (!scope) {
       isTouchPrevented = false;
       return;
@@ -1077,11 +1037,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
           currentScreen: scope as HTMLDivElement,
           prevScreen: prevScreen as HTMLDivElement,
           onStart: (triggered) => {
-            decoratorDef?.onSwipeStart?.(triggered, {
-              animate: animateInline,
-              currentDecorator: decorator as HTMLDivElement,
-              prevDecorator: resolvePrevDecorator() as HTMLDivElement
-            });
+            decoratorDef?.onSwipeStart?.(triggered, decoratorHookOptions());
             drivePartTransitions("start", triggered, 0);
           }
         });
@@ -1305,7 +1261,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     const swipe = swipeOf();
     if (!swipe || !swipeActive || swipeStartPromise || isViewportScrolled()) return;
 
-    const { scope, decorator } = config.getElements();
+    const { scope } = config.getElements();
     const decoratorDef = config.getDecorator();
     const info = buildSwipeInfo(event);
     // THE GESTURE'S OWN PROGRESS, not the handler's.
@@ -1361,11 +1317,9 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     let followed = false;
     const follow = (triggered: boolean) => {
       followed = true;
-      decoratorDef?.onSwipe?.(triggered, gestureProgress, {
-        animate: animateInline,
-        currentDecorator: decorator as HTMLDivElement,
-        prevDecorator: resolvePrevDecorator() as HTMLDivElement
-      });
+      const runDecoratorHook = () =>
+        decoratorDef?.onSwipe?.(triggered, gestureProgress, decoratorHookOptions());
+      runDecoratorHook();
       const screens = swipe.progress(info, dragSpan, dragged);
       screenScrub?.current?.scrub(screens.current);
       screenScrub?.prev?.scrub(screens.prev);
@@ -1384,6 +1338,12 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
       // this is the same number `gestureProgress` is, on both sides.
       riderSwipe?.scrub(screens);
       decoratorSwipe?.scrub(screens);
+      // The same values again for a decorator replaced before the next move.
+      config.setDecoratorFollower?.(() => {
+        runDecoratorHook();
+        armDecoratorRiders();
+        decoratorSwipe?.scrub(screens);
+      });
     };
 
     if (swipe.onMove) {
@@ -1441,6 +1401,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     // info below.
     if (!forceCancel) updateSwipeVelocity(event);
     swipeActive = false;
+    config.setDecoratorFollower?.(null);
     releaseNativeDrag();
     const { scope, decorator } = config.getElements();
     releasePointerCapture(event);

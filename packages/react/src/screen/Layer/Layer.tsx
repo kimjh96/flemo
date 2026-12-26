@@ -55,6 +55,7 @@ function Layer({ children }: LayerProps) {
       ref={owner.registerSlot}
       {...layerSlotAttributes({
         ownerId: owner.screenId,
+        routerId: owner.routerId,
         ownerRendersHost: owner.rendersHost,
         transitionName: owner.transitionName,
         status: owner.status,

@@ -12,6 +12,7 @@ import {
   splitCubicBezier
 } from "@transition/cubicBezier";
 import { holdScrubAt, scrubToTime } from "@transition/gestureScrub";
+import { declsOf, propertiesOf, toCssProperty } from "@transition/keyframeDecls";
 import type { VariantMotion } from "@transition/variantMotion";
 
 import { SKIP_ANIMATION_ATTR } from "@dom/attributes";
@@ -53,6 +54,8 @@ export interface RiderSwipe {
    * reaches a pose-only one, which is what this is for.
    */
   readonly stale: boolean;
+  /** Let go of every element where it is, for a staging that takes over. */
+  cancel: () => void;
   /**
    * Move every rider to where this fraction of the gesture (0 → 1) puts it.
    *
@@ -256,22 +259,6 @@ const alignToDevicePixels = (rider: StagedRider, grid: AxisGrid, at: number): nu
   return invertEasing(rider.clock.ease)(pose < 0 ? 0 : pose > 1 ? 1 : pose);
 };
 
-const kebab = (property: string): string =>
-  property.startsWith("--")
-    ? property
-    : property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-
-/** The properties a path animates, without the members that only time it. */
-const propertiesOf = (frames: readonly Keyframe[]): string[] => [
-  ...new Set(
-    frames.flatMap((frame) =>
-      Object.keys(frame).filter(
-        (key) => key !== "offset" && key !== "easing" && key !== "composite"
-      )
-    )
-  )
-];
-
 /**
  * The pose the element is showing, for every property the path animates, or
  * null when one of them has no value to read.
@@ -281,7 +268,7 @@ const poseOnScreen = (element: HTMLElement, properties: readonly string[]): Keyf
   const style = getComputedStyle(element);
   const frame: Keyframe = {};
   for (const property of properties) {
-    const value = style.getPropertyValue(kebab(property));
+    const value = style.getPropertyValue(toCssProperty(property));
     if (!value) return null;
     frame[property] = value;
   }
@@ -294,9 +281,6 @@ interface ReleasePlan {
   readonly duration: number;
   readonly delay: number;
 }
-
-const declsOf = (frame: Keyframe, properties: readonly string[]) =>
-  properties.map((property) => ({ property: kebab(property), value: String(frame[property]) }));
 
 /**
  * The properties a release can hand to a CSS transition, or null when it has to
@@ -451,6 +435,10 @@ export const beginRiderSwipe = (
     },
     get stale() {
       return staged.some((rider) => !rider.element.isConnected);
+    },
+    cancel: () => {
+      released = true;
+      for (const rider of staged) rider.animation.cancel();
     },
     // THE FINGER OWNS THE SCREEN'S POSITION. EVERYTHING ELSE OWNS ITS TIME.
     //
@@ -624,7 +612,7 @@ export const beginRiderSwipe = (
               } else if (settle) {
                 // A cancel lands on the rest pose, so the release's own inline
                 // writes go and the rest style takes the element back.
-                clearInlineAnimation(rider.element, settle.properties.map(kebab), writer);
+                clearInlineAnimation(rider.element, settle.properties.map(toCssProperty), writer);
               }
               // BOTH DIRECTIONS HAND THE ELEMENT BACK.
               //

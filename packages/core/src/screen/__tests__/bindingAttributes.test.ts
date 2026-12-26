@@ -99,7 +99,7 @@ describe("bindingAttributes", () => {
 
   it("moves an overlay once: on the host, or on the slot in another screen's host", () => {
     const slot = (ownerRendersHost: boolean) =>
-      render(layerSlotAttributes({ ...pushing, ownerId: "a", ownerRendersHost }));
+      render(layerSlotAttributes({ ...pushing, ownerId: "a", routerId: "r", ownerRendersHost }));
 
     expect(render(layerHostAttributes(pushing)).getAttribute(STATUS_ATTR)).toBe("PUSHING");
     expect(slot(true).hasAttribute(STATUS_ATTR)).toBe(false);
@@ -150,7 +150,7 @@ describe("bindingAttributes", () => {
 
     for (const attributes of [
       partAttributes({ ...covered, name: "title", routerId: "r" }),
-      decoratorAttributes({ ...covered, name: "overlay", ownerId: "a" })
+      decoratorAttributes({ ...covered, name: "overlay", ownerId: "a", routerId: "r" })
     ]) {
       expect(attributes).toMatchObject({
         [TRANSITION_ATTR]: "cupertino",

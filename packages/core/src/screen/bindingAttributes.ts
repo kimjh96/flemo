@@ -78,10 +78,12 @@ export interface PartAttributesInput extends TransitionAttributesInput {
 export interface DecoratorAttributesInput extends TransitionAttributesInput {
   name: string;
   ownerId: string;
+  routerId: string | undefined;
 }
 
 export interface LayerSlotAttributesInput extends HeldTransitionAttributesInput {
   ownerId: string;
+  routerId: string | undefined;
   ownerRendersHost: boolean;
 }
 
@@ -163,7 +165,8 @@ export const decoratorAttributes = (input: DecoratorAttributesInput): BindingAtt
   ...transitionAttributes(input),
   [DECORATOR_ATTR]: "true",
   [DECORATOR_NAME_ATTR]: input.name,
-  [DECORATOR_OWNER_ATTR]: input.ownerId
+  [DECORATOR_OWNER_ATTR]: input.ownerId,
+  [ROUTER_ATTR]: input.routerId
 });
 
 /** The host rides the screen that renders it, so its overlays leave with that screen. */
@@ -180,7 +183,8 @@ export const layerHostAttributes = (input: HeldTransitionAttributesInput): Bindi
 export const layerSlotAttributes = (input: LayerSlotAttributesInput): BindingAttributes => ({
   ...(input.ownerRendersHost ? {} : heldTransitionAttributes(input)),
   [LAYER_SLOT_ATTR]: "",
-  [LAYER_OWNER_ATTR]: input.ownerId
+  [LAYER_OWNER_ATTR]: input.ownerId,
+  [ROUTER_ATTR]: input.routerId
 });
 
 /**
