@@ -90,8 +90,15 @@ describe("contentsHoldAcrossBox", () => {
     const markup = `<span data-from-right="10"></span>`;
     const box = mount(markup);
     contentsHoldAcrossBox(box, { width: 98, height: 40 }, { width: 139, height: 40 }, RIGHT);
+    // Only HOW MANY sizes were asked matters here, not their answers, and jsdom
+    // parses every style written to a probe. A probe with a plain style object
+    // keeps hundreds of them far from the test timeout on a slow machine.
+    const filler = mount(markup);
+    const unparsedProbe = document.createElement("div");
+    Object.defineProperty(unparsedProbe, "style", { value: {} });
+    vi.spyOn(filler, "cloneNode").mockReturnValue(unparsedProbe);
     for (let width = 200; width < 800; width += 1) {
-      contentsHoldAcrossBox(box, { width, height: 40 }, { width: 139, height: 40 }, RIGHT);
+      contentsHoldAcrossBox(filler, { width, height: 40 }, { width: 139, height: 40 }, RIGHT);
     }
 
     const copies = vi.spyOn(box, "cloneNode");

@@ -36,13 +36,10 @@
 // else here: try the candidates, keep the one that reproduces both measured
 // ends, and correct nothing where neither does.
 //
-// Two ratios off one call at a large size place each boundary to about a
-// hundredth of a pixel of font size, which is close enough to be wrong: at the
-// end of a transition the ease crawls, and a hundredth of font size was measured to
-// be a whole frame wide there. So the ratios are used to AIM, and a short
-// bisection on the canvas lands each boundary exactly. Six or so calls a
-// boundary, once per face and size pair, inside the hold that a transition's setup
-// already runs in.
+// The boundaries themselves are found by bisecting the transition on the canvas,
+// not from the face's per-em ratios: an engine's rounding does not follow that
+// arithmetic everywhere (see morphLine). It runs once per face and size pair,
+// inside the hold that a transition's setup already runs in.
 //
 // WebKit's line box does not round at all, and there the prediction misses at
 // every size (0 of 41) -- which is the check standing in for a browser sniff.
@@ -153,17 +150,6 @@ export const faceGrids = (): number[] => {
   return typeof ratio === "number" && ratio > 1 ? [1, ratio] : [1];
 };
 
-const snap = (value: number, scale: number) => Math.round(value * scale) / scale;
-
-/**
- * The face height the line box will be built from, at one size.
- *
- * `scale` is the reciprocal of the grid: 1 for whole pixels, the device pixel
- * ratio for device pixels.
- */
-export const faceHeightAt = (size: number, ratios: FaceRatios, scale: number): number =>
-  snap(size * ratios.ascent, scale) + snap(size * ratios.descent, scale);
-
 /** The two halves of a face's box at one size, as the font reports them. */
 export interface FaceParts {
   ascent: number;
@@ -226,48 +212,6 @@ export const runAdvance = (
   } catch {
     return null;
   }
-};
-
-/** The face's own height at one size: its two halves added up. */
-export const faceHeight = (
-  size: number,
-  font: { family: string; weight: string | number; style: string },
-  scale: number
-): number | null => {
-  const parts = faceParts(size, font, scale);
-  return parts === null ? null : parts.ascent + parts.descent;
-};
-
-/**
- * Every size in `[from, to]` at which the face height MIGHT change.
- *
- * Arithmetic only, and deliberately: each half of the height steps where
- * `size * ratio` crosses a half of the grid, which gives the candidates. Where
- * each one really falls is not settled here, because the thing that has to be
- * exact is the TIME the transition meets it, and only the caller knows the curve
- * that maps one to the other (see morphLine).
- */
-export const faceAims = (from: number, to: number, ratios: FaceRatios, scale: number): number[] => {
-  const low = Math.min(from, to);
-  const high = Math.max(from, to);
-  const aimed: number[] = [];
-  for (const ratio of [ratios.ascent, ratios.descent]) {
-    const step = ratio * scale;
-    /* v8 ignore next -- a grid with no size to it enumerates nothing. */
-    if (!(step > 0)) continue;
-    let k = Math.ceil(low * step - 0.5);
-    // Counted rather than measured by what was kept: a candidate outside the
-    // range pushes nothing, and a backstop that only watched the result would
-    // not be watching at all.
-    for (let seen = 0; seen < 4096; seen += 1) {
-      const size = (k + 0.5) / step;
-      if (size > high) break;
-      if (size > low) aimed.push(size);
-      k += 1;
-    }
-  }
-  aimed.sort((a, b) => a - b);
-  return from <= to ? aimed : aimed.reverse();
 };
 
 /** Whether two faces are the same height, ascent and descent alike. */

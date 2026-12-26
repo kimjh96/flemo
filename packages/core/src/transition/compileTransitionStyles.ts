@@ -586,12 +586,12 @@ export const matchesTransitionAnimationName = (eventName: string, expectedName: 
 
 // One element family's share of a compiled variant: which rule it matches,
 // which `@keyframes` it plays and the two endpoints that keyframe holds.
-type RideTarget = {
+interface RideTarget {
   selector: string;
   keyframe: string;
   fromDecls: CssDecl[];
   toDecls: CssDecl[];
-};
+}
 
 const compileVariantBlock = (
   scope: "screen" | "decorator" | "part",
