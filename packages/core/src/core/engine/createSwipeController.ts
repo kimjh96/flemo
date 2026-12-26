@@ -1861,8 +1861,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
   };
 
   const pointerMove = (event: PointerEvent) => {
-    if (event.pointerId !== activePointerId) return;
-    if (isViewportScrolled()) return;
+    if (event.pointerId !== activePointerId || isViewportScrolled()) return;
 
     if (swipeActive) {
       updateSwipeVelocity(event);
