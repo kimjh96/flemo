@@ -20,7 +20,6 @@ import {
   completeAnimRelease,
   computeBarRiding,
   computeScreenFreeze,
-  createLayerSlotRegistry,
   createScreenHold,
   createSwipeController,
   createMorphDragHandlers,
@@ -46,7 +45,6 @@ import {
   releaseAnimHold,
   reservedBarHeight,
   resolveContentSettle,
-  resolveDecoratorPlacement,
   resolveLayerHost,
   resolvePartLayer,
   resolveScreenLayout,
@@ -84,6 +82,7 @@ import useScreenStore from "@stores/useScreenStore";
 import useStores from "@stores/useStores";
 
 import SystemBarArea from "./SystemBarArea";
+import useDecoratorPlacement from "./useDecoratorPlacement";
 import RouterIdContext from "../../RouterIdContext";
 
 // This file asks and renders; it does not derive per-browser policy. Core's
@@ -214,16 +213,8 @@ function ScreenMotion({
     inherited: useLayerHost(),
     own: ownLayerHost
   });
-  // Whether this screen currently HAS an escaped overlay. The dim has to
-  // follow one out (see below), and a dim rendered unconditionally would paint
-  // over the shared bars on every transition whether an overlay exists or not.
-  const [hasLayerSlot, setHasLayerSlot] = useState(false);
-  const [layerSlots] = useState(() => createLayerSlotRegistry(setHasLayerSlot));
-  const decoratorPlacement = resolveDecoratorPlacement({
-    hasLayerSlot,
-    layerHost,
-    stackPosition: zIndex
-  });
+  const decoratorRef = useRef<HTMLElement | null>(null);
+  const { layerSlots, decoratorPlacement } = useDecoratorPlacement(decoratorRef, layerHost, zIndex);
 
   const hasSharedTopBar = !!sharedTopBar;
   const hasSharedBottomBar = !!sharedBottomBar;
@@ -267,7 +258,6 @@ function ScreenMotion({
 
   const screenRef = useRef<HTMLDivElement | null>(null);
   const scopeRef = useRef<HTMLDivElement | null>(null);
-  const decoratorRef = useRef<HTMLDivElement | null>(null);
   const sharedTopBarSpacerRef = useRef<HTMLDivElement | null>(null);
   const sharedBottomBarSpacerRef = useRef<HTMLDivElement | null>(null);
   const sharedTopBarRef = useRef<HTMLDivElement | null>(null);
@@ -911,7 +901,7 @@ function ScreenMotion({
         element, and it is rendered where it is needed.
       */}
       {decorator && decoratorPlacement.place === "screen" && (
-        <ScreenDecorator ref={decoratorRef} {...{ [ANIM_HOLD_ATTR]: holdAttr }} />
+        <ScreenDecorator ref={layerSlots.attachDecorator} {...{ [ANIM_HOLD_ATTR]: holdAttr }} />
       )}
       {/*
         THE DIM, FOLLOWED OUT.
@@ -935,7 +925,7 @@ function ScreenMotion({
       {decorator && decoratorPlacement.place === "layer"
         ? createPortal(
             <ScreenDecorator
-              ref={decoratorRef}
+              ref={layerSlots.attachDecorator}
               {...{ [ANIM_HOLD_ATTR]: holdAttr }}
               style={{ zIndex: decoratorPlacement.level }}
             />,
