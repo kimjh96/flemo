@@ -84,6 +84,11 @@ export interface LayerOwner {
    */
   screenId: string;
   /**
+   * The owning screen's Router. The id is unique only within it, so a lookup by
+   * id alone also finds the overlays of another Router's first screen.
+   */
+  routerId: string | undefined;
+  /**
    * Register a slot element with its owner, for the lifetime of the slot.
    *
    * The owner needs to know it HAS an escaped overlay, because the dim has to

@@ -181,6 +181,9 @@ export const LAYER_SLOT_ATTR = "data-flemo-layer-slot";
  * the moving screen's container. A slot is not in that container. This is how
  * it is found anyway. A shared bar does not have this problem, because a bar
  * never leaves the container it belongs to.
+ *
+ * The id is unique only within a Router, so a lookup compares ROUTER_ATTR as
+ * well.
  */
 export const LAYER_OWNER_ATTR = "data-flemo-layer-owner";
 

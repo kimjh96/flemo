@@ -5,6 +5,7 @@ import {
   LAYER_HOST_ATTR,
   LAYER_OWNER_ATTR,
   LAYER_SLOT_ATTR,
+  ROUTER_ATTR,
   SCREEN_ATTR
 } from "@dom/attributes";
 
@@ -45,7 +46,8 @@ const ownChild = (container: HTMLElement, selector: string): HTMLElement | null 
  * moves everything portaled into it by moving that one box. A screen NESTED
  * inside such a host has its overlays in a container that is not its own, and
  * no walk of its subtree can find them — so they are matched by the owner id
- * they carry.
+ * they carry. The id is unique only within a Router, and every Router's first
+ * screen is "root", so the Router they carry has to match as well.
  *
  * Never both: driving a host and the slots inside it would compose the two
  * writes and send the overlay twice as far as its screen.
@@ -58,13 +60,14 @@ export const collectLayerRiders = (container: HTMLElement | null): HTMLElement[]
 
   const scope = ownChild(container, attrSelector(SCREEN_ATTR));
   const screenId = scope?.getAttribute(SCREEN_ATTR);
-  if (!screenId) return [];
+  if (!scope || !screenId) return [];
+  const router = scope.getAttribute(ROUTER_ATTR);
 
   return Array.from(
     document.querySelectorAll<HTMLElement>(
       attrSelector(LAYER_SLOT_ATTR) + attrValueSelector(LAYER_OWNER_ATTR, screenId)
     )
-  );
+  ).filter((slot) => slot.getAttribute(ROUTER_ATTR) === router);
 };
 
 /**
