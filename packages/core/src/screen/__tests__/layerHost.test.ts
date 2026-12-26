@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import createLayerSlotRegistry from "@screen/createLayerSlotRegistry";
 import resolveLayerHost from "@screen/resolveLayerHost";
@@ -92,5 +92,50 @@ describe("the layer host", () => {
       await Promise.resolve();
       expect(replace()).toBe(0);
     });
+  });
+
+  it("continues a released swipe's settle on the decorator that replaces it", () => {
+    const LENGTH_MS = 500;
+    const REACHED_MS = 200;
+    const path = [
+      { offset: 0, computedOffset: 0, opacity: "0.8", backgroundColor: "black" },
+      { offset: 1, computedOffset: 1, opacity: "0.1", backgroundColor: "black" }
+    ];
+    const animation = (own: object) => ({
+      playState: "running",
+      currentTime: REACHED_MS,
+      effect: {
+        getKeyframes: () => path,
+        getTiming: () => ({ delay: 0, duration: LENGTH_MS, easing: "ease-out", fill: "none" })
+      },
+      ...own
+    });
+    const replaced = Object.assign(document.createElement("div"), {
+      // The drag's held animation and a CSS animation have owners of their own:
+      // the drag stages the new element again, and the clock transfer seeks it.
+      getAnimations: () => [
+        animation({ playState: "paused" }),
+        animation({ animationName: "dim" }),
+        animation({})
+      ]
+    });
+    const animate = vi.fn();
+    const arrived = Object.assign(document.createElement("div"), { animate });
+    const slots = createLayerSlotRegistry(
+      () => {},
+      { current: null },
+      () => {}
+    );
+    slots.attachDecorator(replaced);
+
+    slots.register(document.createElement("div"));
+    slots.attachDecorator(null);
+    slots.attachDecorator(arrived);
+
+    expect(animate.mock.calls).toEqual([
+      [path, { delay: -REACHED_MS, duration: LENGTH_MS, easing: "ease-out", fill: "backwards" }]
+    ]);
+    expect(arrived.style.opacity).toBe("0.1");
+    expect(arrived.style.backgroundColor).toBe("black");
   });
 });

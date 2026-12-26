@@ -1,4 +1,6 @@
-import { type AnimationClocks, captureAnimationClocks } from "@dom/staging";
+import captureSettle from "@transition/captureSettle";
+
+import { captureAnimationClocks } from "@dom/staging";
 
 export interface LayerSlotRegistry {
   /**
@@ -18,8 +20,10 @@ export interface LayerSlotRegistry {
  *
  * So the first overlay to open and the last to close replace the decorator with
  * another element in the other place, and a CSS animation starts over on a new
- * element: a dim at full strength would drop to clear and fade in again. The
- * element that arrives takes over the clock of the one it replaces. `decorator`
+ * element: a dim at full strength would drop to clear and fade in again. What a
+ * released swipe left running does not follow to the new element at all, so a
+ * dim on its way out would jump back to full. The element that arrives takes
+ * over the motion of the one it replaces, whichever it is. `decorator`
  * is where the binding keeps that element for the rest of the engine, and
  * `onDecoratorMount` runs once it is there.
  */
@@ -29,18 +33,23 @@ export default function createLayerSlotRegistry(
   onDecoratorMount: () => void
 ): LayerSlotRegistry {
   const slots = new Set<HTMLElement>();
-  let replacedClocks: AnimationClocks | null = null;
+  let continueMotion: ((arrived: HTMLElement) => void) | null = null;
 
   const update = (change: () => void) => {
     const hadLayerSlot = slots.size > 0;
     change();
     const hasLayerSlot = slots.size > 0;
     if (hasLayerSlot !== hadLayerSlot && decorator.current) {
-      replacedClocks = captureAnimationClocks(decorator.current, { includeRoot: true });
+      const clocks = captureAnimationClocks(decorator.current, { includeRoot: true });
+      const continueSettle = captureSettle(decorator.current);
+      continueMotion = (arrived) => {
+        clocks.restore(arrived);
+        continueSettle(arrived);
+      };
       // The binding replaces the decorator in this same task. A clock kept any
       // longer would be behind the transition, or belong to an earlier one.
       queueMicrotask(() => {
-        replacedClocks = null;
+        continueMotion = null;
       });
     }
     onChange(hasLayerSlot);
@@ -54,8 +63,8 @@ export default function createLayerSlotRegistry(
     attachDecorator: (element) => {
       decorator.current = element;
       if (!element) return;
-      replacedClocks?.restore(element);
-      replacedClocks = null;
+      continueMotion?.(element);
+      continueMotion = null;
       onDecoratorMount();
     }
   };
