@@ -1,5 +1,29 @@
 # @flemo/core
 
+## 2.8.6
+
+### Patch Changes
+
+- [`0f2818f`](https://github.com/kimjh96/flemo/commit/0f2818f0f5702fedda0fdff52eebaf15d3f17ac3) Export the rules for a step's URL and for when a covered screen freezes and wakes from core, and have the React binding use them. Navigation and transitions behave as before.
+
+- [`85aefce`](https://github.com/kimjh96/flemo/commit/85aefce30622984520293d9774685129b828b45c) Export the attributes each rendered element carries, Router scope and identity, route matching and development warnings from core, and have the React binding use them. Navigation and transitions behave as before.
+
+- [`9f018a1`](https://github.com/kimjh96/flemo/commit/9f018a1e9d49562b0276cbab32fc53f6fb8dc7cc) Keep the screen's decorator over a `<Layer>` that is still open when another `<Layer>` on the same screen closes. The remaining overlay no longer loses its dim during a transition.
+
+- [`1149c6c`](https://github.com/kimjh96/flemo/commit/1149c6c0098ab169d55672841fd74ba3c24bbfc3) Export `releaseAnimHold` from core, which owns the order a screen's hold is released in, and have the React binding use it. Transitions behave as before.
+
+- [`5d0206b`](https://github.com/kimjh96/flemo/commit/5d0206bc866d5069a491c355fbfcae5577fcd4a5) Export the rules that pick a navigation's Router and a Router's initial location from core, and have the React binding use them. Navigation and transitions behave as before.
+
+- [`2b70847`](https://github.com/kimjh96/flemo/commit/2b70847ce19432daf2741174b673f87513b6c820) Export the screen decisions a binding needs (hold and park, render-settle options, transition partner, swipe start, click block) from core, and have the React binding use them. Transitions behave as before.
+
+- [`8ef8d11`](https://github.com/kimjh96/flemo/commit/8ef8d11075ca5f6cc7b42cfc33ca0982f125167e) Export a screen's hold state, shared-bar heights, swipe wiring and stacking levels from core, and have the React binding use them. Transitions behave as before.
+
+- [`473bbc4`](https://github.com/kimjh96/flemo/commit/473bbc42e4249e92ad04a6de70e9b5539f4c46c7) Place a `sharedBottomBar` at the bottom of the screen when `systemNavigationBarHeight` is not set. It used to appear at the top. Correct the Screen docs, which said that `Screen` reserves the safe areas without a height.
+
+- [`521d519`](https://github.com/kimjh96/flemo/commit/521d5192614a6e9f658bb7cece2ff096c442afd5) Export the rules a framework binding would otherwise have to write again from core, and have the React binding use them: who receives a step's params, where a screen's decorator and overlays are drawn, how a screen is laid out, which Router a navigation, part or morph belongs to, and the Router defaults. Steps, overlays and transitions behave as before.
+
+- [`73c0863`](https://github.com/kimjh96/flemo/commit/73c0863dc95b66165804f960a600e62e990bff8b) Show flemo's development warnings and errors in Vite and other bundlers that do not provide `process` in the browser. Production builds stay silent.
+
 ## 2.8.5
 
 ### Patch Changes
