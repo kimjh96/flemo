@@ -2,8 +2,10 @@ import { useContext } from "react";
 
 import {
   createNavigationController,
+  resolveNavigationRouter,
   type NavigateOptions,
   type PopOptions,
+  type RouterScopeNode,
   type TransitionName
 } from "@flemo/core";
 
@@ -12,9 +14,9 @@ import { devFail, devWarn } from "@utils/devDiagnostics";
 
 import useStores from "@stores/useStores";
 
-import RouterScopeContext, { type RouterScopeNode } from "../RouterScopeContext";
-import resolveRouterTarget, { ownsRoute, type RouterTarget } from "../RouterTarget";
+import RouterScopeContext from "../RouterScopeContext";
 
+import type { RouterTarget } from "../RouterTarget";
 import type { RegisterRoute } from "@Route";
 
 // The runtime orchestration lives in @flemo/core's createNavigationController;
@@ -97,48 +99,18 @@ export default function useNavigate(defaults?: UseNavigateOptions) {
   // Router's HistoryListener reacts"), and a development error surfaces on the
   // caller's own stack instead of as an unhandled promise rejection.
   const selectController = (target: RouterTarget | undefined, path?: string, params?: object) => {
-    // Call-level target wins over the hook-level default.
-    const requested = target ?? defaults?.router;
-    // Compiled ahead of the controller so ownership can be judged on the
-    // CONCRETE pathname (a Router declaring `/files/*splat` owns `/files/a`).
-    // A compile failure is not this step's business: swallow it so the error
-    // still surfaces where it always did, inside the navigation task, and
-    // ownership falls back to comparing the declared patterns.
-    let pathname: string | undefined;
-    if (path) {
-      try {
-        pathname = buildRoutePath(path, params as RegisterRoute[keyof RegisterRoute]).toPathname;
-      } catch {
-        pathname = undefined;
-      }
-    }
-
-    const { node, message } = resolveRouterTarget({
+    const { node, diagnostic } = resolveNavigationRouter({
       from: scope,
-      target: requested,
+      // Call-level target wins over the hook-level default.
+      target: target ?? defaults?.router,
       path,
-      pathname
+      params
     });
-
-    if (!node) {
-      devFail(message ?? "the requested Router could not be resolved.");
-      return null;
+    if (diagnostic) {
+      const report = diagnostic.severity === "error" ? devFail : devWarn;
+      report(diagnostic.message);
     }
-    if (message) devWarn(message);
-
-    // A path the target Router never declared cannot mount a screen there: the
-    // renderer skips the entry and the region transitions to nothing. Explicit
-    // targets are a new API, so they fail loudly in development; an implicit
-    // (nearest-Router) target keeps its historical behavior and only warns,
-    // unless that Router opted into `strictRoutes`.
-    if (path && !ownsRoute(node, path, pathname)) {
-      const where = node.name ? `<Router name="${node.name}">` : "the target <Router>";
-      const detail =
-        `"${path}" is not declared by ${where}, so the navigation cannot mount a screen there. ` +
-        'Declare a matching <Route>, target the Router that owns it, or use `router: "nearest-owner"`.';
-      if (requested !== undefined || node.strictRoutes) devFail(detail);
-      else devWarn(detail);
-    }
+    if (!node) return null;
 
     return createNavigationController({
       stores: node.stores,

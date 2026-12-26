@@ -165,6 +165,7 @@ afterEach(async () => {
   await stopSweeper();
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   window.history.replaceState(null, "", "/");
 });
 
@@ -297,6 +298,18 @@ describe("useNavigate: development diagnostics", () => {
     expect(() =>
       captured.regionNav.push("/region/people", undefined, { router: "sidebar" })
     ).toThrow(/no <Router name="sidebar">/);
+  });
+
+  it("navigates nowhere in production when the Router name is not in the chain", async () => {
+    // A mistyped name must not take a shipped app down with it.
+    vi.stubEnv("NODE_ENV", "production");
+
+    await run(() => captured.regionNav.push("/region/people", undefined, { router: "sidebar" }));
+    await run(() => captured.regionNav.replace("/region/people", undefined, { router: "sidebar" }));
+    await run(() => captured.regionNav.pop({ router: "sidebar" }));
+
+    expect(pathnames(captured.region)).toEqual(["/region"]);
+    expect(pathnames(captured.app)).toEqual(["/region"]);
   });
 
   it("warns but keeps the legacy behavior when an implicit target lacks the route", async () => {

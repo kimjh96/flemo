@@ -22,11 +22,19 @@ import ScreenFreeze from "../ScreenFreeze";
 // memory for raster, which is an argument about the machine, not about its
 // refresh rate.
 
-let desktopBlink = false;
-vi.mock("@flemo/core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@flemo/core")>()),
-  isDesktopBlink: () => desktopBlink
-}));
+// Core reads the platform from the browser, so the test sets the browser up.
+// Which platforms wait is core's rule and is tested there.
+const setDesktopBlink = () => {
+  Object.defineProperty(navigator, "userAgentData", {
+    configurable: true,
+    value: { brands: [{ brand: "Chromium" }] }
+  });
+  Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: 0 });
+};
+const restoreNavigator = () => {
+  Reflect.deleteProperty(navigator, "userAgentData");
+  Reflect.deleteProperty(navigator, "maxTouchPoints");
+};
 
 // The wrapper ScreenFreeze renders: it carries the paint state itself, and
 // React's <Activity> writes the release onto it.
@@ -42,7 +50,7 @@ describe("ScreenFreeze debounce", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    desktopBlink = false;
+    setDesktopBlink();
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
@@ -51,6 +59,7 @@ describe("ScreenFreeze debounce", () => {
   afterEach(() => {
     act(() => root.unmount());
     host.remove();
+    restoreNavigator();
     vi.useRealTimers();
   });
 
@@ -63,19 +72,11 @@ describe("ScreenFreeze debounce", () => {
       );
     });
 
-  it("freezes immediately off desktop Blink", () => {
-    render(false);
-    render(true);
-    act(() => vi.advanceTimersByTime(0));
-    expect(isReleased()).toBe(true);
-  });
-
-  it("releases a DEEP screen at once, on every platform", () => {
+  it("releases a DEEP screen at once", () => {
     // Only the just-covered screen can be what a pop comes back to, so only
     // its release can be the one a pop has to undo. Waiting buys a deep screen
     // nothing — and a rapid push storm never offers the quiet window the wait
     // is looking for, so the live screens pile up instead.
-    desktopBlink = true;
     render(false);
     render(true, "immediate");
     act(() => vi.advanceTimersByTime(0));
@@ -83,7 +84,6 @@ describe("ScreenFreeze debounce", () => {
   });
 
   it("debounces the release on desktop Blink and cancels on a quick return", () => {
-    desktopBlink = true;
     render(false);
     render(true);
     // Inside the browse-rhythm window: not released, so the pop pays nothing.
@@ -95,7 +95,6 @@ describe("ScreenFreeze debounce", () => {
   });
 
   it("still releases after a genuine stay on desktop Blink", () => {
-    desktopBlink = true;
     render(false);
     render(true);
     act(() => vi.advanceTimersByTime(4000));

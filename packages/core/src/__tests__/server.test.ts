@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import resolveInitialLocation from "@history/resolveInitialLocation";
+
 import createNavigateStore from "@navigate/store";
 
 import isServer from "@utils/isServer";
@@ -16,6 +18,17 @@ import { resolvePartLayer } from "@screen/partLayer";
 describe("without a document", () => {
   it("knows it is on the server", () => {
     expect(isServer()).toBe(true);
+  });
+
+  it("seeds a root browser Router from initPath, having no live location", () => {
+    expect(
+      resolveInitialLocation({
+        initPath: "/playground/1?code=x",
+        nested: false,
+        memory: false,
+        browserDriver: null
+      })
+    ).toEqual({ pathname: "/playground/1", search: "?code=x" });
   });
 
   it("has nowhere to stage a morph or a part", () => {

@@ -16,6 +16,11 @@ export {
 } from "@history/store";
 export { default as seedInitialHistory } from "@history/seedInitialHistory";
 export { default as ensureWindowHistoryState } from "@history/ensureWindowHistoryState";
+export {
+  default as resolveInitialLocation,
+  type InitialLocation,
+  type ResolveInitialLocationInput
+} from "@history/resolveInitialLocation";
 export { default as seedRouterEntry, type SeedRouterEntryInput } from "@history/seedRouterEntry";
 export {
   default as createHistorySync,
@@ -66,6 +71,15 @@ export {
   type FlemoStores,
   type CreateRouterScopeInput
 } from "@core/createRouterScope";
+export { findDuplicateNamedAncestor, type RouterScopeNode } from "@core/routerScopeChain";
+export {
+  default as resolveNavigationRouter,
+  type NavigationRouterDiagnostic,
+  type NavigationRouterResolution,
+  type ResolveNavigationRouterInput,
+  type RouterScopeKeyword,
+  type RouterTarget
+} from "@core/resolveNavigationRouter";
 
 // Screen-scoped transition-UI state (drag / replace status + shared-bar registry)
 export {
@@ -88,6 +102,7 @@ export {
   type ScreenFreezeInput,
   type ScreenFreezeMode
 } from "@screen/computeScreenFreeze";
+export { FREEZE_DEFER_MS, resolveFreezeRestDelay } from "@screen/freezeDelays";
 export {
   participatesInTransition,
   findTransitionPartnerId,

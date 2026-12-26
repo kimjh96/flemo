@@ -18,13 +18,15 @@ import {
   adoptEntryIdentity,
   createBrowserHistoryDriver,
   createRouterScope,
+  findDuplicateNamedAncestor,
+  resolveInitialLocation,
   seedRouterEntry,
   startFlemoRuntime,
-  isServer,
   type HistoryDriver,
   type MorphTransition,
   type PartTransition,
   type Decorator,
+  type RouterScopeNode,
   type Transition,
   type TransitionName
 } from "@flemo/core";
@@ -49,8 +51,7 @@ import StoreContext, { type FlemoStores } from "@stores/StoreContext";
 
 import RouterDepthContext from "../RouterDepthContext";
 import RouterIdContext from "../RouterIdContext";
-import RouterScopeContext, { type RouterScopeNode } from "../RouterScopeContext";
-import { findDuplicateNamedAncestor } from "../RouterTarget";
+import RouterScopeContext from "../RouterScopeContext";
 import Slot from "../Slot";
 
 import type { Path } from "path-to-regexp";
@@ -361,23 +362,12 @@ function Router({
     useMemory ? null : createBrowserDriver(isHosted ? undefined : routerKey)
   );
 
-  // Only a root browser Router reads the live browser location to seed its first
-  // frame. A nested Router (browser or memory) and a memory root seed from
-  // initPath: a nested browser rides the host's current entry rather than
-  // reflecting the host's URL.
-  const readsWindowLocation = !isNested && !useMemory && !isServer();
-  // initPath may carry a query (a deep-linked step, e.g. /playground/1?code=x).
-  // Split it so the route matches on the clean pathname while its params still
-  // resolve from the search. A no-query initPath is unchanged.
-  const location =
-    readsWindowLocation && browserDriver ? browserDriver.readPathname() : initPath || "/";
-  const queryIndex = location.indexOf("?");
-  const pathname = (queryIndex >= 0 ? location.slice(0, queryIndex) : location) || "/";
-  const search = readsWindowLocation
-    ? window.location.search
-    : queryIndex >= 0
-      ? location.slice(queryIndex)
-      : "";
+  const { pathname, search } = resolveInitialLocation({
+    initPath,
+    nested: isNested,
+    memory: useMemory,
+    browserDriver
+  });
 
   // AM I HYDRATING? React calls `getServerSnapshot` on the server AND on the
   // hydration render, and `getSnapshot` on every render after it, so this reads

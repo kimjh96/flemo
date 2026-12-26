@@ -10,10 +10,10 @@ Import public APIs from `@flemo/core`; the barrel's internal aliases are impleme
 
 | Area | Exported entrypoints |
 | --- | --- |
-| History | `createHistoryStore`, `seedInitialHistory`, `ensureWindowHistoryState`, `seedRouterEntry`, `createHistorySync`, `ensureScopeHistorySync`, `releaseScopeHistorySync`, `createBrowserHistoryDriver`, `createMemoryHistoryDriver` |
+| History | `createHistoryStore`, `seedInitialHistory`, `ensureWindowHistoryState`, `resolveInitialLocation`, `seedRouterEntry`, `createHistorySync`, `ensureScopeHistorySync`, `releaseScopeHistorySync`, `createBrowserHistoryDriver`, `createMemoryHistoryDriver` |
 | Navigation | `createNavigateStore`, `markSelfInducedPop`, `consumeSelfInducedPop`, `createSelfPopGuard`, `createNavigationController` |
 | Step navigation | `createStepController`, `readStepParams`, `appendParamsQuery`, `subscribeStepParamsRestore` |
-| Router and screen state | `createRouterScope`, `adoptEntryIdentity`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
+| Router and screen state | `createRouterScope`, `adoptEntryIdentity`, `resolveNavigationRouter`, `findDuplicateNamedAncestor`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `FREEZE_DEFER_MS`, `resolveFreezeRestDelay`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
 | Transition definitions | `createTransition`, `createRawTransition`, `transitionMap`, `resolveTransition`, `createTransitionStore` |
 | Decorator definitions | `createDecorator`, `createRawDecorator`, `decoratorMap`, `resolveDecoratorTiming` |
 | Part definitions | `createPartTransition`, `createRawPartTransition`, `partTransitionMap` |
