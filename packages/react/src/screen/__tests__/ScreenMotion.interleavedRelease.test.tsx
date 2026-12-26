@@ -16,6 +16,9 @@ import StoreContext from "@stores/StoreContext";
 // the hold's form to do that: here the screen underneath turns out opaque, which
 // turns a hold in place into a park.
 
+// One 60 Hz frame, so the timers that bound the hold age along with the frames.
+const FRAME_MS = 16;
+
 const cupertino = "cupertino" as TransitionName;
 
 const top: ScreenContextProps = {
@@ -52,7 +55,7 @@ afterEach(() => {
 const nextFrame = () =>
   act(async () => {
     frames.splice(0).forEach((callback) => callback(0));
-    await vi.advanceTimersByTimeAsync(16);
+    await vi.advanceTimersByTimeAsync(FRAME_MS);
   });
 
 const isHeld = (scope: Element) => scope.getAttribute("data-flemo-anim-hold") !== "false";

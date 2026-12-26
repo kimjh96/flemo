@@ -23,7 +23,10 @@ export interface ReleaseAnimHoldInput {
    * `reconcile` has run must render the released value.
    */
   markReleased: () => void;
-  /** Bring the binding's state to the released value. */
+  /**
+   * Set the binding's state to released. Without it, the binding's next change
+   * to the hold would render from the paused state again.
+   */
   reconcile: () => void;
   /** Run an update and commit it to the DOM before returning. */
   commitSync: (update: () => void) => void;
