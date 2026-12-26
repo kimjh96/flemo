@@ -73,7 +73,11 @@ export function resetViewportScrollHeightForTesting() {
   window.visualViewport?.removeEventListener("scroll", handleResize);
 }
 
-/** Whether a reported shortfall means the software keyboard is up. */
+/**
+ * One rule for every binding, because it hides the shared bottom bar: a binding
+ * with its own threshold would leave the bar standing on an open keyboard. The
+ * swipe's SWIPE_SCROLL_LIMIT_PX is a separate question with its own tolerance.
+ */
 export function isKeyboardVisible(viewportScrollHeight: number): boolean {
   return viewportScrollHeight > 0;
 }

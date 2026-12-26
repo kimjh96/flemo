@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import createNavigateStore from "@navigate/store";
 
-import createSwipeMorph from "@morph/createSwipeMorph";
+import createMorphDragHandlers from "@morph/createMorphDragHandlers";
 import { beginMorphSwipe } from "@morph/morphSwipe";
 
 vi.mock("@morph/morphSwipe", () => ({ beginMorphSwipe: vi.fn() }));
@@ -27,25 +27,25 @@ beforeEach(() => {
 
 afterEach(() => vi.clearAllMocks());
 
-describe("createSwipeMorph", () => {
+describe("createMorphDragHandlers", () => {
   it("lands a gesture that never settled before it stages the next one", () => {
-    const swipeMorph = createSwipeMorph(createNavigateStore());
-    swipeMorph.onDragStart();
-    swipeMorph.onDragProgress(0.4);
+    const dragHandlers = createMorphDragHandlers(createNavigateStore());
+    dragHandlers.onDragStart();
+    dragHandlers.onDragProgress(0.4);
 
-    swipeMorph.onDragStart();
+    dragHandlers.onDragStart();
 
     expect(calls).toEqual(["1 begin", "1 scrub 0.4", "1 settle false 0", "2 begin"]);
   });
 
   it("does not settle a finished gesture a second time", () => {
-    const swipeMorph = createSwipeMorph(createNavigateStore());
-    swipeMorph.onDragStart();
-    swipeMorph.onDragSettle(true, 0.3);
+    const dragHandlers = createMorphDragHandlers(createNavigateStore());
+    dragHandlers.onDragStart();
+    dragHandlers.onDragSettle(true, 0.3);
 
-    swipeMorph.onDragProgress(0.9);
-    swipeMorph.onDragSettle(false, 0);
-    swipeMorph.onDragStart();
+    dragHandlers.onDragProgress(0.9);
+    dragHandlers.onDragSettle(false, 0);
+    dragHandlers.onDragStart();
 
     expect(calls).toEqual(["1 begin", "1 settle true 0.3", "2 begin"]);
   });

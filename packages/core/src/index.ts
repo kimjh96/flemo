@@ -163,7 +163,10 @@ export { registerPartLayer, resolvePartLayer } from "@screen/partLayer";
 // controller once; no transition has to author anything for its morphs to
 // become draggable.
 export { beginMorphSwipe, type MorphSwipe } from "@morph/morphSwipe";
-export { default as createSwipeMorph, type SwipeMorph } from "@morph/createSwipeMorph";
+export {
+  default as createMorphDragHandlers,
+  type MorphDragHandlers
+} from "@morph/createMorphDragHandlers";
 
 // Built-in presets
 export { default as cupertino } from "@transition/cupertino";

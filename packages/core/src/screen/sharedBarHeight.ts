@@ -70,7 +70,10 @@ export function nextBarMeasurement(
   return current.key === next.key && current.height === next.height ? current : next;
 }
 
-/** Take a bar's new height everywhere it is used. */
+/**
+ * The spacer, the binding's measurement and the store are written together, so
+ * no reader can see a height the other two do not have yet.
+ */
 export function commitSharedBarHeight({
   store,
   screenId,

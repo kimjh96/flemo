@@ -4,7 +4,7 @@ import { beginMorphSwipe, type MorphSwipe } from "@morph/morphSwipe";
 
 import type { SwipeControllerConfig } from "@core/engine/createSwipeController";
 
-export type SwipeMorph = Required<
+export type MorphDragHandlers = Required<
   Pick<SwipeControllerConfig, "onDragStart" | "onDragProgress" | "onDragSettle">
 >;
 
@@ -20,7 +20,7 @@ export type SwipeMorph = Required<
  * A drag that pairs nothing costs nothing: the handle reports itself inactive
  * and every call after that is a no-op.
  */
-export default function createSwipeMorph(store: NavigateStoreApi): SwipeMorph {
+export default function createMorphDragHandlers(store: NavigateStoreApi): MorphDragHandlers {
   // Alive only between a drag's start and its release.
   let morphSwipe: MorphSwipe | null = null;
 

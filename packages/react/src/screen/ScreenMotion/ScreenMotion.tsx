@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -21,7 +22,7 @@ import {
   computeScreenFreeze,
   createScreenHold,
   createSwipeController,
-  createSwipeMorph,
+  createMorphDragHandlers,
   createTransitionEngine,
   decoratorMap,
   eagerlyDecodeImages,
@@ -228,8 +229,16 @@ function ScreenMotion({
 
   const hasSharedTopBar = !!sharedTopBar;
   const hasSharedBottomBar = !!sharedBottomBar;
-  const topBarIdentity = hasSharedTopBar ? { id: sharedTopBarId } : undefined;
-  const bottomBarIdentity = hasSharedBottomBar ? { id: sharedBottomBarId } : undefined;
+  // Memoized because the registration effect below depends on them: a new object
+  // per render would unregister and register the bars on every render.
+  const topBarIdentity = useMemo(
+    () => (hasSharedTopBar ? { id: sharedTopBarId } : undefined),
+    [hasSharedTopBar, sharedTopBarId]
+  );
+  const bottomBarIdentity = useMemo(
+    () => (hasSharedBottomBar ? { id: sharedBottomBarId } : undefined),
+    [hasSharedBottomBar, sharedBottomBarId]
+  );
   const topBarKey = sharedBarKey(topBarIdentity);
   const bottomBarKey = sharedBarKey(bottomBarIdentity);
 
@@ -397,7 +406,7 @@ function ScreenMotion({
       // call is the commit on both backends, and it lands SYNCHRONOUSLY: the
       // code below depends on the landing transition already existing.
       back: () => stores.driver.back(),
-      ...createSwipeMorph(stores.navigate)
+      ...createMorphDragHandlers(stores.navigate)
     });
   }
   const swipeController = swipeControllerRef.current;
@@ -454,18 +463,12 @@ function ScreenMotion({
         bottomBar: hasSharedBottomBar
       },
       {
-        topBar: measuredBarMetadata(
-          hasSharedTopBar ? { id: sharedTopBarId } : undefined,
-          topBarMeasurementRef.current
-        ),
-        bottomBar: measuredBarMetadata(
-          hasSharedBottomBar ? { id: sharedBottomBarId } : undefined,
-          bottomBarMeasurementRef.current
-        )
+        topBar: measuredBarMetadata(topBarIdentity, topBarMeasurementRef.current),
+        bottomBar: measuredBarMetadata(bottomBarIdentity, bottomBarMeasurementRef.current)
       }
     );
     return () => unregisterSharedBars(id);
-  }, [hasSharedBottomBar, hasSharedTopBar, id, sharedBottomBarId, sharedTopBarId, stores.screen]);
+  }, [bottomBarIdentity, hasSharedBottomBar, hasSharedTopBar, id, stores.screen, topBarIdentity]);
 
   // Bar-height tracking (incl. the ignore-0-while-frozen WebKit gotcha) lives
   // in @flemo/core's observeBarHeight. The commit callbacks also update the

@@ -35,7 +35,10 @@ export interface ScreenHoldRender {
    */
   release: AnimRelease;
   held: boolean;
-  /** The value of the hold attribute. */
+  /**
+   * Stamped by the binding rather than written by core: the hold and the status
+   * have to reach the DOM in one commit, or a paused rule misses a frame.
+   */
   attribute: AnimHoldValue;
   /**
    * Whether the head that follows this hold should carry the park pose instead

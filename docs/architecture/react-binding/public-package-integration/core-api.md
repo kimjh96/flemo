@@ -30,7 +30,7 @@ Associated store, controller, history, transition, registration, option, and lif
 | Compiler helpers | `animationName`, `variantHasAnimation`, `targetToDecls`, `collectAnimatedProperties`, `easingToCss`, `HEAD_ANIMATION_SUFFIXES`, type `CssDecl` |
 | Imperative animation | `animateInline`, `clearInlineAnimation` |
 | Engine and swipe | `createTransitionEngine` and its lifecycle types; `createSwipeController` and its configuration and element types; `guardSwipeTouch`, `swipeTouchAction` |
-| Shared elements | `attachMorph`, `AttachMorphOptions`, `registerMorphLayer`, `beginMorphSwipe`, `MorphSwipe`, `createSwipeMorph`, `SwipeMorph` |
+| Shared elements | `attachMorph`, `AttachMorphOptions`, `registerMorphLayer`, `beginMorphSwipe`, `MorphSwipe`, `createMorphDragHandlers`, `MorphDragHandlers` |
 | Part layers | `registerPartLayer`, `resolvePartLayer` |
 | Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `createScreenHold`, `startAnimRelease`, `completeAnimRelease`, `resolveAnimHold`, `parkSurvivesRelease`, `releaseAnimHold`, `resolveContentSettle`, `computeBarRiding`, `sharedBarsMatch`, `sharedBarKey`, `reservedBarHeight`, `measuredBarMetadata`, `nextBarMeasurement`, `commitSharedBarHeight` |
 | Measurement and geometry | `observeBarHeight`, `readBarHeight`, `publishRideBox`, `percentRatio`, `resolveRideTarget`, `rideLength`, `RIDE_HEIGHT_VAR`, `observeViewportScrollHeight`, `isKeyboardVisible`, `measureScreenSurface` |
