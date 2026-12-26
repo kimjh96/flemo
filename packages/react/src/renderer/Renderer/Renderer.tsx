@@ -19,14 +19,8 @@ function Renderer({ children }: PropsWithChildren) {
   // consumers stay bound to the OWNING scope even under a nested Router's
   // StoreContext (see ScreenContextProps.navigateStore).
   const stores = useStores();
-  // The screen ENCLOSING this Router, when it is nested. While any enclosing
-  // screen rests deep in ITS stack, this Router's whole subtree is covered —
-  // its own top included — so the resting flag composes down. Without this, a
-  // deep outer screen's inner-active decorator and parts kept following the
-  // outer navigation's status flips: measured in the playground, one push at
-  // depth ~10 flipped ten covered decorators through PUSHING→COMPLETED.
-  // At the root there is no enclosing screen and the default context's
-  // isPrev=false leaves the selection untouched.
+  // The screen ENCLOSING this Router, when it is nested. At the root the default
+  // context's isPrev=false leaves the selection untouched.
   const enclosing = useContext(ScreenContext);
   // This Renderer's Router identity — every screen it mounts is OWNED by it.
   const routerId = useContext(RouterIdContext);
@@ -36,7 +30,7 @@ function Renderer({ children }: PropsWithChildren) {
   // declared path; React only mounts the Route child that declared it.
   const routes = getDeclaredRoutes(children);
   const declaredPaths = routes.map((route) => route.props.path);
-  return createScreenSelector(histories, index).map((selection) => {
+  return createScreenSelector(histories, index, enclosing.isPrev).map((selection) => {
     const match = matchRoute(declaredPaths, selection.pathname);
     if (!match) return null;
 
@@ -47,7 +41,6 @@ function Renderer({ children }: PropsWithChildren) {
         key={selection.renderKey ?? selection.id}
         value={{
           ...selection,
-          isPrev: selection.isPrev || enclosing.isPrev,
           navigateStore: stores.navigate,
           routerId: routerId ?? undefined,
           routePath: match.routePath

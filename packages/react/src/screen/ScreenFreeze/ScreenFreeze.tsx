@@ -1,6 +1,6 @@
-import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, useEffect, useState, type ReactNode } from "react";
 
-import { resolveFreezeRestDelay, type ScreenFreezeMode } from "@flemo/core";
+import { scheduleHide, settleHidden, type ScreenFreezeMode } from "@flemo/core";
 
 interface ScreenFreezeProps {
   freeze: boolean;
@@ -29,10 +29,10 @@ interface ScreenFreezeProps {
 // expensive:
 //
 //   1. stop PAINTING the screen — cheap, and the only one that is visible;
-//   2. RELEASE it — unmount its effect tree, drop its boxes, let the raster go.
+//   2. HIDE it — unmount its effect tree, drop its boxes, let the raster go.
 //
 // They were one commit, so the delay that job 2 needs was also delaying job 1:
-// a covered screen went on painting for as long as the release was deferred,
+// a covered screen went on painting for as long as the hide was deferred,
 // which on a desktop is three seconds. Nothing above it is obliged to be
 // opaque, so that was three seconds of a stack showing through itself.
 //
@@ -54,31 +54,16 @@ interface ScreenFreezeProps {
  * for a pop that might re-reveal this screen.
  */
 function ScreenFreeze({ freeze, mode = "deferred", children }: ScreenFreezeProps) {
-  const [applied, setApplied] = useState(freeze);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // UNFREEZE is instant, in this very commit: the returning screen must be
-  // visible in the same paint as its status flip (render-phase adjustment,
-  // same pattern as ScreenMotion's hold release).
-  if (!freeze && applied) setApplied(false);
-  useEffect(() => {
-    if (!freeze || applied) return undefined;
-    const delay = resolveFreezeRestDelay(mode);
-    if (delay === 0) {
-      setApplied(true);
-      return undefined;
-    }
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setApplied(true);
-    }, delay);
-    return () => {
-      if (timer.current !== null) {
-        clearTimeout(timer.current);
-        timer.current = null;
-      }
-    };
-  }, [freeze, applied, mode]);
-  return <Activity mode={freeze && applied ? "hidden" : "visible"}>{children}</Activity>;
+  const [hidden, setHidden] = useState(() => settleHidden(freeze));
+  // Adjusted in render, so the returning screen wakes in this very commit (same
+  // pattern as ScreenMotion's hold release).
+  const settled = settleHidden(freeze, hidden);
+  if (settled !== hidden) setHidden(settled);
+  useEffect(
+    () => scheduleHide({ freeze, hidden, mode }, () => setHidden(true)),
+    [freeze, hidden, mode]
+  );
+  return <Activity mode={settled ? "hidden" : "visible"}>{children}</Activity>;
 }
 
 export default ScreenFreeze;

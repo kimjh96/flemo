@@ -12,8 +12,8 @@ Import public APIs from `@flemo/core`; the barrel's internal aliases are impleme
 | --- | --- |
 | History | `createHistoryStore`, `seedInitialHistory`, `currentPathname`, `ensureWindowHistoryState`, `resolveInitialLocation`, `seedRouterEntry`, `createHistorySync`, `ensureScopeHistorySync`, `releaseScopeHistorySync`, `createBrowserHistoryDriver`, `createMemoryHistoryDriver` |
 | Navigation | `createNavigateStore`, `pinRestingStatus`, `markSelfInducedPop`, `consumeSelfInducedPop`, `createSelfPopGuard`, `createNavigationController` |
-| Step navigation | `createStepController`, `readStepParams`, `appendParamsQuery`, `subscribeStepParamsRestore` |
-| Router and screen state | `createRouterScope`, `createHostedScope`, `resolveRouterIdentity`, `adoptEntryIdentity`, `resolveNavigationRouter`, `findDuplicateNamedAncestor`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `FREEZE_DEFER_MS`, `resolveFreezeRestDelay`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
+| Step navigation | `createStepController`, `readStepParams`, `appendParamsQuery`, `buildStepPathname`, `subscribeStepParamsRestore` |
+| Router and screen state | `createRouterScope`, `createHostedScope`, `resolveRouterIdentity`, `adoptEntryIdentity`, `resolveNavigationRouter`, `findDuplicateNamedAncestor`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `settleFrozen`, `scheduleFreeze`, `settleHidden`, `scheduleHide`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
 | Transition definitions | `createTransition`, `createRawTransition`, `transitionMap`, `resolveTransition`, `createTransitionStore` |
 | Decorator definitions | `createDecorator`, `createRawDecorator`, `decoratorMap`, `resolveDecoratorTiming` |
 | Part definitions | `createPartTransition`, `createRawPartTransition`, `partTransitionMap` |

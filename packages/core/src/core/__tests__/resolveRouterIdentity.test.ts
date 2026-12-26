@@ -1,48 +1,72 @@
 import { describe, expect, it } from "vitest";
 
+import type { FlemoStores } from "@core/createRouterScope";
 import resolveRouterIdentity from "@core/resolveRouterIdentity";
 
-const nested = (
-  rootKey: string,
-  parentRouterKey: string | undefined,
-  enclosingEntry: Parameters<typeof resolveRouterIdentity>[0]["enclosingEntry"]
-) => resolveRouterIdentity({ nested: true, rootKey, parentRouterKey, enclosingEntry });
+import type { RouterIdentityInput } from "@core/resolveRouterIdentity";
+
+const scopeWithKey = (routerKey: string | undefined) => ({ routerKey }) as FlemoStores;
+
+const identify = (over: Partial<RouterIdentityInput>) =>
+  resolveRouterIdentity({
+    nested: true,
+    memory: false,
+    rootKey: "mount-1",
+    enclosingScope: scopeWithKey("outer"),
+    enclosingEntry: { id: "entry" },
+    ...over
+  });
 
 describe("resolveRouterIdentity", () => {
   it("gives a remounted nested Router the key its previous mount wrote frames under", () => {
-    expect(nested("mount-1", "outer", { id: "entry" })).toEqual(
-      nested("mount-2", "outer", { id: "entry" })
-    );
+    expect(identify({ rootKey: "mount-2" })).toEqual(identify({ rootKey: "mount-1" }));
   });
 
   it("separates two nesting levels that both rest on their first entry", () => {
-    const middle = nested("m", undefined, { id: "root" });
-    const inner = nested("i", middle.routerKey, { id: "root" });
+    const enclosingEntry = { id: "root" };
+    const middle = identify({ enclosingScope: scopeWithKey(undefined), enclosingEntry });
+    const inner = identify({ enclosingScope: scopeWithKey(middle.routerKey), enclosingEntry });
 
     expect(inner.routerKey).not.toBe(middle.routerKey);
   });
 
   it("uses the id a hydrating screen is about to have", () => {
     const pendingIdentity = { id: "entry" } as NonNullable<
-      Parameters<typeof resolveRouterIdentity>[0]["enclosingEntry"]["pendingIdentity"]
+      RouterIdentityInput["enclosingEntry"]["pendingIdentity"]
     >;
 
-    expect(nested("m", "outer", { id: "root", pendingIdentity })).toEqual(
-      nested("m", "outer", { id: "entry" })
+    expect(identify({ enclosingEntry: { id: "root", pendingIdentity } })).toEqual(
+      identify({ enclosingEntry: { id: "entry" } })
     );
   });
 
   it("keeps the per-mount key for a root Router and for one outside every screen", () => {
     const perMount = { routerKey: "mount-1", zoneEntryId: undefined };
 
-    expect(
-      resolveRouterIdentity({
-        nested: false,
-        rootKey: "mount-1",
-        parentRouterKey: undefined,
-        enclosingEntry: { id: "entry" }
-      })
-    ).toEqual(perMount);
-    expect(nested("mount-1", "outer", { id: "" })).toEqual(perMount);
+    expect(identify({ nested: false, enclosingScope: null })).toMatchObject(perMount);
+    expect(identify({ enclosingEntry: { id: "" } })).toMatchObject(perMount);
+  });
+
+  it("lets only a nested browser Router's scope outlive it, under its own key", () => {
+    const nested = identify({});
+
+    expect(nested.persistKey).toBe(nested.routerKey);
+    expect(identify({ memory: true }).persistKey).toBeUndefined();
+    expect(identify({ nested: false, enclosingScope: null }).persistKey).toBeUndefined();
+  });
+
+  it("has a root Router adopt the bundle hosted above it, without a key", () => {
+    const enclosingScope = scopeWithKey(undefined);
+
+    expect(identify({ nested: false, enclosingScope })).toEqual({
+      hostedScope: enclosingScope,
+      routerKey: undefined,
+      zoneEntryId: undefined,
+      persistKey: undefined
+    });
+  });
+
+  it("never has a nested Router adopt its parent's bundle", () => {
+    expect(identify({}).hostedScope).toBeNull();
   });
 });
