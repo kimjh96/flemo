@@ -23,7 +23,7 @@ export default [
     // "." is every file directly under src/ that is not named here.
     layers: [".", "panel", "noop", "react", "reactNoop", "index"],
     ceilings: {
-      "panel/index.ts": { functions: [300] },
+      "panel/index.ts": { functions: [250] },
       "recorder.ts": { file: 650, functions: [550] }
     }
   }),
