@@ -29,7 +29,7 @@ Associated store, controller, history, transition, registration, option, and lif
 | Styles | `compileTransitionStyles`, `applyTransitionStyles`, `registerTransitionDefinitions`, `enteringInitialStyle` |
 | Compiler helpers | `animationName`, `variantHasAnimation`, `targetToDecls`, `collectAnimatedProperties`, `easingToCss`, `HEAD_ANIMATION_SUFFIXES`, type `CssDecl` |
 | Imperative animation | `animateInline`, `clearInlineAnimation` |
-| Engine and swipe | `createTransitionEngine` and its lifecycle types; `createSwipeController` and its configuration and element types; `guardSwipeTouch`, `swipeTouchAction` |
+| Engine and swipe | `createTransitionEngine` and its lifecycle types; `createSwipeController` and its configuration and element types; `guardSwipeTouch`, `swipeTouchAction`, `setDecoratorFollower`, `followDrag` |
 | Shared elements | `attachMorph`, `AttachMorphOptions`, `registerMorphLayer`, `beginMorphSwipe`, `MorphSwipe`, `createMorphDragHandlers`, `MorphDragHandlers` |
 | Part layers | `registerPartLayer`, `resolvePartLayer` |
 | Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `getScopeAnimHoldCoordinator`, `animHoldGroupKey`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `createScreenHold`, `startAnimRelease`, `completeAnimRelease`, `resolveAnimHold`, `parkSurvivesRelease`, `releaseAnimHold`, `resolveContentSettle`, `computeBarRiding`, `sharedBarsMatch`, `sharedBarKey`, `reservedBarHeight`, `measuredBarMetadata`, `nextBarMeasurement`, `commitSharedBarHeight` |

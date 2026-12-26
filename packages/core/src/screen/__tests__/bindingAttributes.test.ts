@@ -150,7 +150,7 @@ describe("bindingAttributes", () => {
 
     for (const attributes of [
       partAttributes({ ...covered, name: "title", routerId: "r" }),
-      decoratorAttributes({ ...covered, name: "overlay", ownerId: "a" })
+      decoratorAttributes({ ...covered, name: "overlay", ownerId: "a", routerId: "r" })
     ]) {
       expect(attributes).toMatchObject({
         [TRANSITION_ATTR]: "cupertino",
