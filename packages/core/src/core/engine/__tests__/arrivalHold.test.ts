@@ -654,6 +654,39 @@ describe("createArrivalHold", () => {
     scope.remove();
   });
 
+  it("reads back a write made earlier in the same task", async () => {
+    const { scope, box } = buildBox("color: red;");
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    // A listing reports what is on screen, and its count and entries agree.
+    expect(box.style.length).toBe(1);
+    expect(box.style.item(0)).toBe("color");
+    box.style.width = "10px";
+    expect(box.style.width).toBe("10px");
+    expect(box.style.getPropertyValue("opacity")).toBe("0.5");
+
+    release();
+    scope.remove();
+  });
+
+  it("drops the whole style removed right after a write", async () => {
+    const { scope, box } = buildBox("color: red;");
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    box.style.width = "10px";
+    box.removeAttribute("style");
+    await observerFlush();
+    expect(box.getAttribute("style")).toBe("color: red;");
+
+    release();
+    expect(box.hasAttribute("style")).toBe(false);
+    scope.remove();
+  });
+
   it("holds a whole-declaration assignment and lands on it", async () => {
     const { scope, box } = buildBox("color: red;");
     const release = createArrivalHold(scope);
