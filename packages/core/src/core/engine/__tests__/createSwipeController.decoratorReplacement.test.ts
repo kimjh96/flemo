@@ -306,6 +306,40 @@ describe("createSwipeController decorator replacement", () => {
     expect(staged).toContain(hostDim);
   });
 
+  it("leaves one animation on the covered dim when the dragged screen's dim is replaced", async () => {
+    // Both dims are staged together, so replacing one stages the other again.
+    // The covered dim outlives the navigation, and an animation left on it held
+    // it at the drag's value for good: 0.91 of its strength after a cupertino
+    // commit, read in Chromium and WebKit.
+    const mountTopDim = () => {
+      const dim = document.createElement("div");
+      stubAnimateInto(dim, []);
+      dom.screenContainer.appendChild(dim);
+      return dim;
+    };
+    let topDim = mountTopDim();
+    const covered = stubAnimateInto(dom.containerDim, []);
+    const { getElements } = buildConfig();
+    const controller = createSwipeController(
+      buildConfig({
+        getDecorator: poseDecorator,
+        getElements: () => ({ ...getElements(), decorator: topDim })
+      })
+    );
+    controller.pointerDown(event({ target: dom.scope, clientX: 0, clientY: 100 }));
+    controller.pointerMove(event({ clientX: 40, clientY: 100 }));
+    await flush();
+
+    topDim.remove();
+    topDim = mountTopDim();
+    controller.pointerMove(event({ clientX: 120, clientY: 100 }));
+    await flush();
+
+    const live = covered.filter(({ cancel }) => vi.mocked(cancel).mock.calls.length === 0);
+    expect(covered).toHaveLength(2);
+    expect(live).toEqual([covered[1]]);
+  });
+
   // A Layer can open or close while the finger rests. The dim it replaces used
   // to show its rest value until the next move: 0.100 where the drag had 0.083,
   // read in Chromium and WebKit under cupertino.

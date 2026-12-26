@@ -20,6 +20,7 @@ import findScrollable from "@utils/findScrollable";
 
 import { stageBarParts, type StagedBarParts } from "@core/engine/barPartStaging";
 import { decoratorRiders, decoratorsOf } from "@core/engine/decoratorRiders";
+import keepRidersStaged from "@core/engine/keepRidersStaged";
 import { collectLayerRiders } from "@core/engine/layerRiders";
 import { holdScopeLayer, releaseScopeLayerAfterSettle } from "@core/engine/layerSettleHold";
 import { beginRiderSwipe, type RiderMotion, type RiderSwipe } from "@core/engine/riderSwipe";
@@ -724,19 +725,17 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     // animations do not follow a node out (see resolvePrevDecorator). The
     // replacement is staged at zero and the caller scrubs it in the same tick,
     // so the dim picks up where the finger is rather than where it was.
-    if (!decoratorSwipe || decoratorSwipe.stale) {
+    decoratorSwipe = keepRidersStaged(decoratorSwipe, () => {
       const { scope, decorator } = config.getElements();
       // The handle first, the owner query as the fallback: a screen renders its
       // dim into the layer host when it has a `<Layer>` slot, and then it is not
       // where a position-based lookup would go looking.
       const current = decorator ?? decoratorsOf(scope)[0] ?? null;
-      decoratorSwipe = beginRiderSwipe(
-        decoratorRiders(config.getTransition(), config.getDecorator(), [
-          { element: current, active: true, phase: screenPhase(true) },
-          { element: resolvePrevDecorator(), active: false, phase: screenPhase(false) }
-        ])
-      );
-    }
+      return decoratorRiders(config.getTransition(), config.getDecorator(), [
+        { element: current, active: true, phase: screenPhase(true) },
+        { element: resolvePrevDecorator(), active: false, phase: screenPhase(false) }
+      ]);
+    });
   };
 
   // Lift and arm the covered side's riders, once the screen they belong to can
@@ -786,10 +785,10 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     // addition leaves nothing stale, and an element with no pose at the
     // gesture's zero has no travel this scrub can place it on. That one is
     // structural, not an omission.
-    if (!riderSwipe || riderSwipe.stale) {
+    riderSwipe = keepRidersStaged(riderSwipe, () => {
       capturePartTransitions(prevContainer);
-      riderSwipe = beginRiderSwipe(collectPartRiders());
-    }
+      return collectPartRiders();
+    });
   };
 
   // The riders this gesture drives ITSELF: the ones that declared a pose and no
