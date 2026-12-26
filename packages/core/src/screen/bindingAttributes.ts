@@ -91,12 +91,12 @@ export interface MorphAttributesInput {
   enclosingScreen: { transitionName: string; routerId: string | undefined } | null;
 }
 
-const flag = (value: boolean) => (value ? "true" : "false");
+const booleanAttributeValue = (value: boolean) => (value ? "true" : "false");
 
 const transitionAttributes = (input: TransitionAttributesInput): BindingAttributes => ({
   [TRANSITION_ATTR]: input.transitionName,
   [STATUS_ATTR]: input.status,
-  [ACTIVE_ATTR]: flag(input.isActive)
+  [ACTIVE_ATTR]: booleanAttributeValue(input.isActive)
 });
 
 const heldTransitionAttributes = (input: HeldTransitionAttributesInput): BindingAttributes => ({
@@ -119,8 +119,8 @@ export const sharedBarAttributes = (input: SharedBarAttributesInput): BindingAtt
   [ROUTER_ATTR]: input.routerId,
   [BAR_TRANSITION_ATTR]: input.transitionName,
   [BAR_STATUS_ATTR]: input.status,
-  [BAR_ACTIVE_ATTR]: flag(input.isActive),
-  [BAR_RIDING_ATTR]: flag(input.riding),
+  [BAR_ACTIVE_ATTR]: booleanAttributeValue(input.isActive),
+  [BAR_RIDING_ATTR]: booleanAttributeValue(input.riding),
   [ANIM_HOLD_ATTR]: input.animHold
 });
 

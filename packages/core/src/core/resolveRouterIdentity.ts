@@ -1,5 +1,13 @@
 import type { History } from "@history/store";
 
+/**
+ * A nested Router's frame is merged into the same `history.state` object as the
+ * root Router's, whose key is the binding's own id (`_R_0_` from React), and as
+ * whatever the app keeps there, so the key needs a prefix neither of them writes.
+ * It must not change: entries written before a reload are read back by this key.
+ */
+const NESTED_ROUTER_KEY_PREFIX = "_F_";
+
 export interface RouterIdentityInput {
   nested: boolean;
   /** The binding's hydration-stable id for this mount. */
@@ -48,5 +56,8 @@ export default function resolveRouterIdentity({
 }: RouterIdentityInput): RouterIdentity {
   const entryId = enclosingEntry.pendingIdentity?.id ?? enclosingEntry.id;
   if (!nested || !entryId) return { routerKey: rootKey, zoneEntryId: undefined };
-  return { routerKey: `_F_${parentRouterKey ?? ""}${entryId}_`, zoneEntryId: entryId };
+  return {
+    routerKey: `${NESTED_ROUTER_KEY_PREFIX}${parentRouterKey ?? ""}${entryId}_`,
+    zoneEntryId: entryId
+  };
 }

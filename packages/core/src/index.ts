@@ -280,7 +280,6 @@ export {
   TRANSITION_ATTR,
   type AnimHoldValue
 } from "@dom/attributes";
-// Which of those attributes each element a binding renders carries.
 export {
   decoratorAttributes,
   layerHostAttributes,

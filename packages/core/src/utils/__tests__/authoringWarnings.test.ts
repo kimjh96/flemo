@@ -43,7 +43,7 @@ const said = () => reported().mock.calls.map((call) => String(call[0]));
 
 const store = createNavigateStore();
 
-const rect = (element: HTMLElement, x: number, y: number, width: number, height: number) => {
+const stubRect = (element: HTMLElement, x: number, y: number, width: number, height: number) => {
   element.getBoundingClientRect = () =>
     ({
       x,
@@ -64,7 +64,7 @@ const screenOf = (active: boolean) => {
   screen.setAttribute(TRANSITION_ATTR, "cupertino");
   screen.setAttribute(STATUS_ATTR, "COMPLETED");
   screen.setAttribute(ACTIVE_ATTR, active ? "true" : "false");
-  rect(screen, 0, 0, 400, 800);
+  stubRect(screen, 0, 0, 400, 800);
   document.body.appendChild(screen);
   return screen;
 };
@@ -72,7 +72,7 @@ const screenOf = (active: boolean) => {
 const morphIn = (screen: HTMLElement) => {
   const element = document.createElement("div");
   screen.appendChild(element);
-  rect(element, 10, 20, 80, 80);
+  stubRect(element, 10, 20, 80, 80);
   return element;
 };
 
