@@ -1,4 +1,4 @@
-import { type ComponentPropsWithRef, useImperativeHandle, useRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 import {
   decoratorAttributes,
@@ -19,11 +19,7 @@ import useNavigateStore from "@stores/useNavigateStore";
  * by an element, so this component takes no name of its own.
  */
 function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">) {
-  const { id, isActive, isPrev, transitionName } = useScreen();
-
-  const scopeRef = useRef<HTMLDivElement | null>(null);
-
-  useImperativeHandle(ref, () => scopeRef.current!);
+  const { id, isActive, isPrev, transitionName, routerId } = useScreen();
 
   const status = useNavigateStore((state) => pinRestingStatus(state.status, isPrev));
 
@@ -37,10 +33,11 @@ function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">)
 
   return (
     <div
-      ref={scopeRef}
+      ref={ref}
       {...decoratorAttributes({
         name: decorator.name,
         ownerId: id,
+        routerId,
         transitionName: currentTransition.name,
         status,
         isActive
