@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import createLayerSlotRegistry from "@screen/createLayerSlotRegistry";
 import resolveLayerHost from "@screen/resolveLayerHost";
@@ -25,9 +25,12 @@ describe("the layer host", () => {
 
   it("holds an overlay from the first slot until the last one leaves", () => {
     let hasLayerSlot = false;
-    const slots = createLayerSlotRegistry((next) => {
-      hasLayerSlot = next;
-    });
+    const slots = createLayerSlotRegistry(
+      (next) => {
+        hasLayerSlot = next;
+      },
+      { current: null }
+    );
 
     const removeSheet = slots.register(document.createElement("div"));
     const removeDialog = slots.register(document.createElement("div"));
@@ -36,5 +39,53 @@ describe("the layer host", () => {
     expect(hasLayerSlot).toBe(true);
     removeSheet();
     expect(hasLayerSlot).toBe(false);
+  });
+
+  describe("a decorator that is animating", () => {
+    afterEach(() => {
+      Reflect.deleteProperty(document, "getAnimations");
+    });
+
+    const REACHED_MS = 400;
+
+    // jsdom runs no CSS animations, so each element's one is stood in for. A new
+    // element's animation starts from zero, as in a browser.
+    function setup() {
+      const animate = (currentTime: number) => {
+        const element = document.createElement("div");
+        return {
+          element,
+          animation: { animationName: "dim", currentTime, effect: { target: element } }
+        };
+      };
+      const replaced = animate(REACHED_MS);
+      const arrived = animate(0);
+      Object.assign(document, {
+        getAnimations: () => [replaced.animation, arrived.animation]
+      });
+      const slots = createLayerSlotRegistry(() => {}, { current: null });
+      slots.attachDecorator(replaced.element);
+      const replace = () => {
+        slots.attachDecorator(null);
+        slots.attachDecorator(arrived.element);
+        return arrived.animation.currentTime;
+      };
+      return { slots, replace };
+    }
+
+    it("hands its progress to the element that replaces it for the first slot", () => {
+      const { slots, replace } = setup();
+      slots.register(document.createElement("div"));
+      expect(replace()).toBe(REACHED_MS);
+    });
+
+    it("does not hand an old clock to a decorator that mounts later", async () => {
+      // A hidden screen's slots leave while its decorator stays for the next
+      // transition, whose dim has to start from its own beginning.
+      const { slots, replace } = setup();
+      slots.register(document.createElement("div"));
+      await Promise.resolve();
+      expect(replace()).toBe(0);
+    });
   });
 });
