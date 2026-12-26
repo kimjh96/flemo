@@ -10,8 +10,12 @@ export interface TransitionSpec {
 
 type Ease = [number, number, number, number];
 
-type VariantLike = { options?: { duration?: number; ease?: unknown } };
-type DefinitionLike = { variants: Record<string, VariantLike> };
+interface VariantLike {
+  options?: { duration?: number; ease?: unknown };
+}
+interface DefinitionLike {
+  variants: Record<string, VariantLike>;
+}
 
 const NAMED: Record<string, Ease> = {
   linear: [0, 0, 1, 1],
