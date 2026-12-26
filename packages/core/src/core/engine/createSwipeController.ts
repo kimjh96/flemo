@@ -51,10 +51,10 @@ import type { Decorator } from "@transition/decorator/typing";
 // A release ceiling borrowed from another participant: the span to scale
 // against, and the curve to read the remaining distance off. Only the DECORATOR
 // takes one, and it takes the screens'.
-type CeilingOverride = {
+interface CeilingOverride {
   seconds: number;
   ease: readonly [number, number, number, number] | null;
-};
+}
 
 // Presence of a partner screen's shared bars — owned by the pure decision
 // module (computeBarRiding); re-exported here for the controller's config
