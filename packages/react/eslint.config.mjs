@@ -48,11 +48,10 @@ export default [
       "index"
     ],
     knownReversals: {
-      "stores/RouterScopeProvider/RouterScopeProvider.tsx": ["screen/store"],
       "stores/useScreenStore.ts": ["screen/store"]
     },
     ceilings: {
-      "screen/ScreenMotion/ScreenMotion.tsx": { file: 700, functions: [650] }
+      "screen/ScreenMotion/ScreenMotion.tsx": { file: 700, functions: [600] }
     }
   }),
   {
@@ -61,10 +60,5 @@ export default [
     rules: {
       "@typescript-eslint/no-empty-object-type": ["error", { allowWithName: "^Register[A-Z]" }]
     }
-  },
-  {
-    // Reports a consumer's own mistake, in development only.
-    files: ["src/utils/devDiagnostics.ts"],
-    rules: { "no-console": ["error", { allow: ["error"] }] }
   }
 ];

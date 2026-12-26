@@ -3,6 +3,8 @@
 | Module | Responsibility |
 | --- | --- |
 | `screen/animStartAnchor.ts` | `animHoldKey`, `scheduleAnimHoldRelease`, decode readiness, render-settle gating, and `createAnimHoldCoordinator`. |
+| `screen/getScopeAnimHoldCoordinator.ts` | One hold coordinator per Router scope, and the release group a held screen joins. |
+| `screen/bindingAttributes.ts` | Which `data-flemo-*` attributes each element a binding renders carries, and how each value is written. |
 | `screen/transitionPartner.ts` | Which screens take part in a transition, and which screen is the other side of the pair. |
 | `screen/createScreenHold.ts` | One screen's hold from render to render: whether it is held, its park head, its decode wait, and whether it is still mounting. |
 | `screen/resolveAnimHold.ts` | Which form a hold takes (`true`, `park`, `park-under`, `park-over`) and whether its park pose may continue into the head. |

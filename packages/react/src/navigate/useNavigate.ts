@@ -2,6 +2,8 @@ import { useContext } from "react";
 
 import {
   createNavigationController,
+  devFail,
+  devWarn,
   resolveNavigationRouter,
   type NavigateOptions,
   type PopOptions,
@@ -10,7 +12,6 @@ import {
 } from "@flemo/core";
 
 import buildRoutePath from "@utils/buildRoutePath";
-import { devFail, devWarn } from "@utils/devDiagnostics";
 
 import useStores from "@stores/useStores";
 

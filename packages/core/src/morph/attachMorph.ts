@@ -7,7 +7,7 @@ import {
 import type { AnimationOptions, TransitionTarget } from "@transition/cssTypes";
 import type { TransitionVariant } from "@transition/typing";
 
-import { warnCameraOverridesScreen, warnUnregistered } from "@utils/devWarn";
+import { warnCameraOverridesScreen, warnUnregistered } from "@utils/authoringWarnings";
 
 import {
   ACTIVE_ATTR,

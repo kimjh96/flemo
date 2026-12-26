@@ -1,6 +1,6 @@
 import type { BaseTransition, Transition } from "@transition/typing";
 
-import { warnUnregistered } from "@utils/devWarn";
+import { warnUnregistered } from "@utils/authoringWarnings";
 
 import { resolvePartTiming } from "@transition/partTransition/resolvePartTiming";
 

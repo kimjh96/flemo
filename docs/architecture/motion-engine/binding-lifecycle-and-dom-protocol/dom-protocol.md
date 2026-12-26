@@ -1,6 +1,6 @@
 # DOM attribute ownership protocol
 
-`packages/core/src/dom/attributes.ts` declares public names used by bindings, compiled selectors, the engine, consumers, tests, and devtools. Renaming them is a breaking protocol change. Import constants for imperative operations; construct selectors with `attrSelector` or `attrValueSelector`. JSX names remain literal under the existing canonical validation rule. Each new attribute must identify its writer and readers. `FLEMO_ATTRIBUTES` enumerates declarations; it does not verify runtime use.
+`packages/core/src/dom/attributes.ts` declares public names used by bindings, compiled selectors, the engine, consumers, tests, and devtools. Renaming them is a breaking protocol change. Import constants for imperative operations; construct selectors with `attrSelector` or `attrValueSelector`. A binding spreads the sets from `screen/bindingAttributes.ts` (`screenAttributes`, `partAttributes` and the rest) instead of listing names on its elements: compiled selectors match on the whole set, so one missing attribute stops the motion with no error. Each new attribute must identify its writer and readers. `FLEMO_ATTRIBUTES` enumerates declarations; it does not verify runtime use.
 
 The module explicitly permits devtools to retain its own observed names without a runtime core dependency and describes a test comparing those names with the table. This assessment did not execute that test.
 

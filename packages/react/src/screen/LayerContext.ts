@@ -1,5 +1,7 @@
 import { createContext, useContext } from "react";
 
+import type { AnimHoldValue, NavigateStatus } from "@flemo/core";
+
 // The two halves of a <Layer>, kept apart because they come from two different
 // screens.
 //
@@ -48,14 +50,14 @@ export interface LayerOwner {
   paintHidden: boolean;
   /** The transition, status and active flags the compiled slot rule selects on. */
   transitionName: string;
-  status: string;
+  status: NavigateStatus;
   isActive: boolean;
   /**
    * The owner's animation hold. The slot pauses at the same from-pose as the
    * screen, so a transition that is held opens with its overlay rather than after
    * it.
    */
-  animHold: string;
+  animHold: AnimHoldValue;
   /**
    * Whether this owner is ALSO the screen that renders the host.
    *

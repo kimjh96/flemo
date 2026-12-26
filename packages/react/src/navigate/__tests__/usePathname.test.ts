@@ -35,13 +35,4 @@ describe("usePathname", () => {
 
     expect(result.current).toBe("/");
   });
-
-  it("falls back to / when there is no active entry", () => {
-    const stores = createTestStores();
-    stores.history.setState({ index: -1, pendingIndex: -1, histories: [] });
-
-    const { result } = renderHook(() => usePathname(), { wrapper: storesWrapper(stores) });
-
-    expect(result.current).toBe("/");
-  });
 });

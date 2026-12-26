@@ -10,10 +10,10 @@ Import public APIs from `@flemo/core`; the barrel's internal aliases are impleme
 
 | Area | Exported entrypoints |
 | --- | --- |
-| History | `createHistoryStore`, `seedInitialHistory`, `ensureWindowHistoryState`, `resolveInitialLocation`, `seedRouterEntry`, `createHistorySync`, `ensureScopeHistorySync`, `releaseScopeHistorySync`, `createBrowserHistoryDriver`, `createMemoryHistoryDriver` |
-| Navigation | `createNavigateStore`, `markSelfInducedPop`, `consumeSelfInducedPop`, `createSelfPopGuard`, `createNavigationController` |
+| History | `createHistoryStore`, `seedInitialHistory`, `currentPathname`, `ensureWindowHistoryState`, `resolveInitialLocation`, `seedRouterEntry`, `createHistorySync`, `ensureScopeHistorySync`, `releaseScopeHistorySync`, `createBrowserHistoryDriver`, `createMemoryHistoryDriver` |
+| Navigation | `createNavigateStore`, `pinRestingStatus`, `markSelfInducedPop`, `consumeSelfInducedPop`, `createSelfPopGuard`, `createNavigationController` |
 | Step navigation | `createStepController`, `readStepParams`, `appendParamsQuery`, `subscribeStepParamsRestore` |
-| Router and screen state | `createRouterScope`, `adoptEntryIdentity`, `resolveNavigationRouter`, `findDuplicateNamedAncestor`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `FREEZE_DEFER_MS`, `resolveFreezeRestDelay`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
+| Router and screen state | `createRouterScope`, `createHostedScope`, `resolveRouterIdentity`, `adoptEntryIdentity`, `resolveNavigationRouter`, `findDuplicateNamedAncestor`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `FREEZE_DEFER_MS`, `resolveFreezeRestDelay`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
 | Transition definitions | `createTransition`, `createRawTransition`, `transitionMap`, `resolveTransition`, `createTransitionStore` |
 | Decorator definitions | `createDecorator`, `createRawDecorator`, `decoratorMap`, `resolveDecoratorTiming` |
 | Part definitions | `createPartTransition`, `createRawPartTransition`, `partTransitionMap` |
@@ -32,7 +32,7 @@ Associated store, controller, history, transition, registration, option, and lif
 | Engine and swipe | `createTransitionEngine` and its lifecycle types; `createSwipeController` and its configuration and element types; `guardSwipeTouch`, `swipeTouchAction` |
 | Shared elements | `attachMorph`, `AttachMorphOptions`, `registerMorphLayer`, `beginMorphSwipe`, `MorphSwipe`, `createMorphDragHandlers`, `MorphDragHandlers` |
 | Part layers | `registerPartLayer`, `resolvePartLayer` |
-| Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `createScreenHold`, `startAnimRelease`, `completeAnimRelease`, `resolveAnimHold`, `parkSurvivesRelease`, `releaseAnimHold`, `resolveContentSettle`, `computeBarRiding`, `sharedBarsMatch`, `sharedBarKey`, `reservedBarHeight`, `measuredBarMetadata`, `nextBarMeasurement`, `commitSharedBarHeight` |
+| Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `getScopeAnimHoldCoordinator`, `animHoldGroupKey`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `createScreenHold`, `startAnimRelease`, `completeAnimRelease`, `resolveAnimHold`, `parkSurvivesRelease`, `releaseAnimHold`, `resolveContentSettle`, `computeBarRiding`, `sharedBarsMatch`, `sharedBarKey`, `reservedBarHeight`, `measuredBarMetadata`, `nextBarMeasurement`, `commitSharedBarHeight` |
 | Measurement and geometry | `observeBarHeight`, `readBarHeight`, `publishRideBox`, `percentRatio`, `resolveRideTarget`, `rideLength`, `RIDE_HEIGHT_VAR`, `observeViewportScrollHeight`, `isKeyboardVisible`, `measureScreenSurface` |
 | Swipe options and settlement | `resolveSwipeOptions`, `DEFAULT_COMMIT_FRACTION`, `DEFAULT_COMMIT_VELOCITY`, `swipeSettleSeconds`, `MIN_SETTLE_SECONDS`, and associated input and result types |
 
@@ -48,6 +48,8 @@ These declarations establish public core access, not public React component expo
 
 Protocol exports include `FLEMO_ATTR_PREFIX`, `FLEMO_ATTRIBUTES`, `attrSelector`, `attrValueSelector`, hold names and paused values, and selected screen, bar, decorator, layer, morph, Part, Router, runtime, and tooling constants. `SKIP_ANIMATION_ATTR` is exported through engine types. Declaration in the attribute module does not automatically establish export from the public barrel; these are separate boundaries.
 
+The attribute sets a binding spreads onto its elements are `screenAttributes`, `sharedBarAttributes`, `sharedBarSpacerAttributes`, `partAttributes`, `decoratorAttributes`, `layerHostAttributes`, `layerSlotAttributes`, and `morphAttributes`, with their input types.
+
 Stacking exports are `OVERLAY_LEVEL`, `SCREEN_STACKING_ORDER`, `UNNUMBERED_LEVEL`, `screenLevel`, `heldScreenLevel`, `layerSlotLevel`, and `layerDimLevel`. `TRANSITIONAL_STATUS_VALUES` is also public. See [binding lifecycle and DOM protocol](../../motion-engine/binding-lifecycle-and-dom-protocol.md) for ownership contracts.
 
-Utility exports are `isServer`, `getParams`, `getMatchedPathPattern`, `matchesPathname`, `isOpaqueColor`, `buildRoutePath`, `findScrollable`, `overflowsAxis`, and `canProgrammaticallyScroll`.
+Utility exports are `isServer`, `getParams`, `getMatchedPathPattern`, `matchesPathname`, `matchRoute`, `devWarn`, `devFail`, `isOpaqueColor`, `buildRoutePath`, `findScrollable`, `overflowsAxis`, and `canProgrammaticallyScroll`.

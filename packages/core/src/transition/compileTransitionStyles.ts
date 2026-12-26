@@ -10,7 +10,7 @@ import {
   variantDuration
 } from "@transition/variantMotion";
 
-import { warnUnknownEasing, warnUnregistered } from "@utils/devWarn";
+import { warnUnknownEasing, warnUnregistered } from "@utils/authoringWarnings";
 
 import {
   ACTIVE_ATTR,

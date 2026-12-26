@@ -84,7 +84,8 @@ export default [
     rules: { "no-console": ["error", { allow: ["warn"] }] }
   },
   {
-    files: ["src/utils/devWarn.ts"],
+    // Reports a consumer's own mistake, in development only.
+    files: ["src/utils/devDiagnostics.ts"],
     rules: { "no-console": ["error", { allow: ["error"] }] }
   }
 ];

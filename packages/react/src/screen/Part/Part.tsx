@@ -2,7 +2,7 @@ import { useContext, type ComponentPropsWithRef, type PropsWithChildren } from "
 
 import { useStore } from "zustand";
 
-import type { PartTransitionName } from "@flemo/core";
+import { partAttributes, pinRestingStatus, type PartTransitionName } from "@flemo/core";
 
 import useScreen from "@screen/useScreen";
 
@@ -48,31 +48,17 @@ function Part({ ref, name, style, children, ...props }: PartProps) {
   // Part there would otherwise follow the wrong scope's transitions. The
   // nearest bundle stays as the fallback for a Part outside any screen.
   //
-  // A part inside a RESTING deep screen (isPrev: below the direct prev) pins
-  // its status to a constant, exactly like the screen scope itself does —
-  // without the pin every navigation flipped every stacked screen's parts
-  // through PUSHING→COMPLETED (measured: an O(depth) attribute-write storm on
-  // elements nothing can see). Role changes arrive through the screen
-  // context, which re-renders and re-evaluates the pin.
+  // `isPrev` is a screen resting below the direct previous one. Role changes
+  // arrive through the screen context, which re-evaluates the pin.
   const stores = useStores();
   const status = useStore(navigateStore ?? stores.navigate, (state) =>
-    isPrev ? "COMPLETED" : state.status
+    pinRestingStatus(state.status, isPrev)
   );
 
   return (
     <div
       ref={ref}
-      data-flemo-part-name={name}
-      // The running transition's definition, so the compiled rule can hand this part the
-      // clock that transition runs at rather than the zero an omitted duration
-      // resolves to (see resolvePartTiming). It is the ENCLOSING screen's, for
-      // the same reason the status below is: a part in a nested Router's chrome
-      // belongs to the outer transition. Absent outside any screen, where there is
-      // no transition to inherit from and the by-name rule keeps what was authored.
-      data-flemo-transition={transitionName}
-      data-flemo-router={ownerRouterId}
-      data-flemo-status={status}
-      data-flemo-active={isActive ? "true" : "false"}
+      {...partAttributes({ name, routerId: ownerRouterId, transitionName, status, isActive })}
       style={style}
       {...props}
     >

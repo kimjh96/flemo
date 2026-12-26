@@ -15,6 +15,7 @@ export {
   type HistoryStoreApi
 } from "@history/store";
 export { default as seedInitialHistory } from "@history/seedInitialHistory";
+export { default as currentPathname } from "@history/currentPathname";
 export { default as ensureWindowHistoryState } from "@history/ensureWindowHistoryState";
 export {
   default as resolveInitialLocation,
@@ -42,6 +43,7 @@ export {
   type NavigateStore,
   type NavigateStoreApi
 } from "@navigate/store";
+export { default as pinRestingStatus } from "@navigate/pinRestingStatus";
 export {
   markSelfInducedPop,
   consumeSelfInducedPop,
@@ -71,6 +73,12 @@ export {
   type FlemoStores,
   type CreateRouterScopeInput
 } from "@core/createRouterScope";
+export { default as createHostedScope } from "@core/createHostedScope";
+export {
+  default as resolveRouterIdentity,
+  type RouterIdentity,
+  type RouterIdentityInput
+} from "@core/resolveRouterIdentity";
 export { findDuplicateNamedAncestor, type RouterScopeNode } from "@core/routerScopeChain";
 export {
   default as resolveNavigationRouter,
@@ -272,6 +280,26 @@ export {
   TRANSITION_ATTR,
   type AnimHoldValue
 } from "@dom/attributes";
+export {
+  decoratorAttributes,
+  layerHostAttributes,
+  layerSlotAttributes,
+  morphAttributes,
+  partAttributes,
+  screenAttributes,
+  sharedBarAttributes,
+  sharedBarSpacerAttributes,
+  type BindingAttributes,
+  type DecoratorAttributesInput,
+  type HeldTransitionAttributesInput,
+  type LayerSlotAttributesInput,
+  type MorphAttributesInput,
+  type PartAttributesInput,
+  type ScreenAttributesInput,
+  type SharedBarAttributesInput,
+  type SharedBarSlot,
+  type TransitionAttributesInput
+} from "@screen/bindingAttributes";
 // The STACKING CONTRACT a screen keeps inside its own box: content under its
 // chrome, chrome under an overlay that exists to cover it, and the dim over
 // all three. See @dom/stacking.
@@ -314,6 +342,10 @@ export {
   type AnimHoldCoordinator,
   type ContentSettleOptions
 } from "@screen/animStartAnchor";
+export {
+  default as getScopeAnimHoldCoordinator,
+  animHoldGroupKey
+} from "@screen/getScopeAnimHoldCoordinator";
 export {
   default as resolveAnimHold,
   parkSurvivesRelease,
@@ -440,7 +472,9 @@ export type {
 export { default as isServer } from "@utils/isServer";
 export { default as getParams } from "@utils/getParams";
 export { default as getMatchedPathPattern } from "@utils/getMatchedPathPattern";
+export { default as matchRoute, type RouteMatch } from "@utils/matchRoute";
 export { default as matchesPathname } from "@utils/matchesPathname";
+export { devFail, devWarn } from "@utils/devDiagnostics";
 export { default as isOpaqueColor } from "@utils/isOpaqueColor";
 export { default as buildRoutePath } from "@utils/buildRoutePath";
 export {
