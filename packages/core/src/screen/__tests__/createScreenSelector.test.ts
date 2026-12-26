@@ -25,6 +25,11 @@ describe("createScreenSelector", () => {
     expect(sel.map((s) => s.isPrev)).toEqual([true, true, false, false]);
   });
 
+  it("marks every screen of a covered Router as prev, its own top included", () => {
+    const sel = createScreenSelector([h("a"), h("b")], 1, true);
+    expect(sel.map((s) => s.isPrev)).toEqual([true, true]);
+  });
+
   it("gives every screen the active top's transitionName and the one below as prev", () => {
     const sel = createScreenSelector([h("a", "none"), h("b", "material"), h("c", "slide")], 2);
     expect(sel.map((s) => s.transitionName)).toEqual(["slide", "slide", "slide"]);

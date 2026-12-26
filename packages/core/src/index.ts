@@ -65,6 +65,7 @@ export {
   subscribeStepParamsRestore,
   type StepControllerDeps
 } from "@navigate/createStepController";
+export { default as buildStepPathname, type StepPathnameInput } from "@navigate/buildStepPathname";
 
 // Router-scope store bundle (one per Router mount; adopted when hosted above).
 export {
@@ -110,7 +111,13 @@ export {
   type ScreenFreezeInput,
   type ScreenFreezeMode
 } from "@screen/computeScreenFreeze";
-export { FREEZE_DEFER_MS, resolveFreezeRestDelay } from "@screen/freezeDelays";
+export {
+  scheduleFreeze,
+  scheduleRelease,
+  settleFrozen,
+  settleReleased,
+  type ScheduleReleaseInput
+} from "@screen/freezeSchedule";
 export {
   participatesInTransition,
   findTransitionPartnerId,

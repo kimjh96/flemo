@@ -126,6 +126,8 @@ describe("useStep: pushStep", () => {
     // History entry state at the top of the stack carries step:true + params.
     expect(window.history.state?.step).toBe(true);
     expect(window.history.state?.params).toEqual({ id: "1", tab: "comments" });
+    // The route takes the params it names; only the rest becomes the query.
+    expect(window.location.pathname + window.location.search).toBe("/posts/1?tab=comments");
     // Dispatch fired with the new params.
     expect(dispatches).toContainEqual({ type: "SET", params: { id: "1", tab: "comments" } });
   });

@@ -60,6 +60,26 @@ describe("RouterScopeProvider", () => {
     expect(probe.getAttribute("data-drag")).toBe("IDLE");
   });
 
+  // The hosted driver has no key, so an entry stamped under one is an entry it
+  // cannot recognise when Back returns to it.
+  it("stamps the browser entry where the hosted driver reads it", () => {
+    window.history.replaceState(null, "", "/");
+    const outside = adopts();
+    render(
+      <RouterScopeProvider>
+        <Router>
+          <Route path="/" element={<div>root</div>} />
+        </Router>
+        <outside.Capture />
+      </RouterScopeProvider>
+    );
+    const stores = outside.get()!;
+
+    expect(stores.driver.readState()).toMatchObject({
+      id: stores.history.getState().histories[0].id
+    });
+  });
+
   it("throws when a store hook is used with no Router or scope above it", () => {
     function Bare() {
       useStores();

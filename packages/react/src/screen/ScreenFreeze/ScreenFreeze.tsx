@@ -1,6 +1,6 @@
-import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, useEffect, useState, type ReactNode } from "react";
 
-import { resolveFreezeRestDelay, type ScreenFreezeMode } from "@flemo/core";
+import { scheduleRelease, settleReleased, type ScreenFreezeMode } from "@flemo/core";
 
 interface ScreenFreezeProps {
   freeze: boolean;
@@ -54,31 +54,16 @@ interface ScreenFreezeProps {
  * for a pop that might re-reveal this screen.
  */
 function ScreenFreeze({ freeze, mode = "deferred", children }: ScreenFreezeProps) {
-  const [applied, setApplied] = useState(freeze);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // UNFREEZE is instant, in this very commit: the returning screen must be
-  // visible in the same paint as its status flip (render-phase adjustment,
-  // same pattern as ScreenMotion's hold release).
-  if (!freeze && applied) setApplied(false);
-  useEffect(() => {
-    if (!freeze || applied) return undefined;
-    const delay = resolveFreezeRestDelay(mode);
-    if (delay === 0) {
-      setApplied(true);
-      return undefined;
-    }
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setApplied(true);
-    }, delay);
-    return () => {
-      if (timer.current !== null) {
-        clearTimeout(timer.current);
-        timer.current = null;
-      }
-    };
-  }, [freeze, applied, mode]);
-  return <Activity mode={freeze && applied ? "hidden" : "visible"}>{children}</Activity>;
+  const [released, setReleased] = useState(() => settleReleased(freeze));
+  // Adjusted in render, so the returning screen wakes in this very commit (same
+  // pattern as ScreenMotion's hold release).
+  const settled = settleReleased(freeze, released);
+  if (settled !== released) setReleased(settled);
+  useEffect(
+    () => scheduleRelease({ freeze, released, mode }, () => setReleased(true)),
+    [freeze, released, mode]
+  );
+  return <Activity mode={settled ? "hidden" : "visible"}>{children}</Activity>;
 }
 
 export default ScreenFreeze;

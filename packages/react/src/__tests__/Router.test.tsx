@@ -119,6 +119,31 @@ describe("nested Router key stability", () => {
 
     expect(keys[0]).toBe("_F__F_outer-key_entry-abc_");
   });
+
+  // The zone's entries stay in the browser after its Router is gone, so Back into
+  // them needs the stack that wrote them.
+  it("resumes the same stack when its screen is re-entered", () => {
+    const scopes: ReturnType<typeof useStores>[] = [];
+    function Panel() {
+      scopes.push(useStores());
+      return null;
+    }
+    const zone = () => (
+      <ScreenContext.Provider value={{ ...screenValue, id: "entry-resumed" }}>
+        <RouterDepthContext.Provider value={1}>
+          <Router initPath="/nested">
+            <Route path="/nested" element={<Panel />} />
+          </Router>
+        </RouterDepthContext.Provider>
+      </ScreenContext.Provider>
+    );
+    render(zone()).unmount();
+    const left = scopes.at(-1);
+    render(zone());
+
+    expect(left).toBeDefined();
+    expect(scopes.at(-1)).toBe(left);
+  });
 });
 
 describe("Router", () => {

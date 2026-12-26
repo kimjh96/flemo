@@ -1,3 +1,5 @@
+import type { FlemoStores } from "@core/createRouterScope";
+
 import type { History } from "@history/store";
 
 /**
@@ -10,16 +12,26 @@ const NESTED_ROUTER_KEY_PREFIX = "_F_";
 
 export interface RouterIdentityInput {
   nested: boolean;
+  memory: boolean;
   /** The binding's hydration-stable id for this mount. */
   rootKey: string;
-  parentRouterKey: string | undefined;
+  /** The nearest bundle above: the parent Router's, or one hosted for this Router. */
+  enclosingScope: FlemoStores | null;
   /** The entry of the screen this Router is rendered in. Its id is empty outside a screen. */
   enclosingEntry: Pick<History, "id" | "pendingIdentity">;
 }
 
 export interface RouterIdentity {
-  routerKey: string;
+  /** The bundle this Router adopts instead of creating its own. */
+  hostedScope: FlemoStores | null;
+  /**
+   * Absent for a hosted Router. The hosted bundle's driver was created without a
+   * key, so frames written under one would be invisible to it.
+   */
+  routerKey: string | undefined;
   zoneEntryId: string | undefined;
+  /** The key the scope outlives its Router under. See `persistKey` in createRouterScope. */
+  persistKey: string | undefined;
 }
 
 /**
@@ -46,18 +58,37 @@ export interface RouterIdentity {
  * None of them reaches the markup, so the server's render still matches.
  *
  * The root Router keeps its per-mount id: remounting it is an app teardown, not
- * a traversal.
+ * a traversal. For the same reason only a nested Router's scope persists, and
+ * only on the browser history: leaving its zone destroys the Router while the
+ * browser keeps the zone's entries, and Back into them has to resume the stack.
+ * A memory stack has no entry anyone can come back through.
+ *
+ * Only a root Router can be hosted. The bundle above a nested one belongs to its
+ * parent Router, and adopting it would merge the two stacks.
  */
 export default function resolveRouterIdentity({
   nested,
+  memory,
   rootKey,
-  parentRouterKey,
+  enclosingScope,
   enclosingEntry
 }: RouterIdentityInput): RouterIdentity {
+  if (!nested) {
+    return {
+      hostedScope: enclosingScope,
+      routerKey: enclosingScope ? undefined : rootKey,
+      zoneEntryId: undefined,
+      persistKey: undefined
+    };
+  }
   const entryId = enclosingEntry.pendingIdentity?.id ?? enclosingEntry.id;
-  if (!nested || !entryId) return { routerKey: rootKey, zoneEntryId: undefined };
+  const routerKey = entryId
+    ? `${NESTED_ROUTER_KEY_PREFIX}${enclosingScope?.routerKey ?? ""}${entryId}_`
+    : rootKey;
   return {
-    routerKey: `${NESTED_ROUTER_KEY_PREFIX}${parentRouterKey ?? ""}${entryId}_`,
-    zoneEntryId: entryId
+    hostedScope: null,
+    routerKey,
+    zoneEntryId: entryId || undefined,
+    persistKey: memory ? undefined : routerKey
   };
 }

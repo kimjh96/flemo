@@ -17,15 +17,23 @@ export interface ScreenSelection extends History {
 // stack + current index. Framework-neutral: a binding maps the result to its
 // own screen elements. `transitionName` is the active top's (every screen in a
 // transition shares it), `prevTransitionName` the screen below the top's.
+//
+// `covered` is the `isPrev` of the screen ENCLOSING this Router, when it is
+// nested. While that screen rests deep in its own stack, this Router's whole
+// subtree is covered, its own top included, so the resting flag composes down.
+// Without this, a deep outer screen's inner-active decorator and parts kept
+// following the outer navigation's status flips: measured in the playground, one
+// push at depth ~10 flipped ten covered decorators through PUSHING→COMPLETED.
 export default function createScreenSelector(
   histories: History[],
-  index: number
+  index: number,
+  covered = false
 ): ScreenSelection[] {
   return histories.map((history, zIndex) => ({
     ...history,
     isActive: zIndex === index,
     isRoot: zIndex === 0,
-    isPrev: zIndex < index - 1,
+    isPrev: covered || zIndex < index - 1,
     zIndex,
     transitionName: histories[index].transitionName,
     prevTransitionName: histories[index - 1]?.transitionName

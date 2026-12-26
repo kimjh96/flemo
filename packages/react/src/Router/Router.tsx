@@ -276,12 +276,14 @@ function Router({
 
   const reactId = useId();
   const parentScreen = useContext(ScreenContext);
-  // The parent Router's bundle (also read below for the hosted-adoption path).
+  // The parent Router's bundle, or the one a <RouterScopeProvider> above hosts so
+  // siblings outside the Router (an inspector/devtools panel) can read it.
   const parentStores = useContext(StoreContext);
-  const { routerKey, zoneEntryId } = resolveRouterIdentity({
+  const { hostedScope, routerKey, zoneEntryId, persistKey } = resolveRouterIdentity({
     nested: isNested,
+    memory: useMemory,
     rootKey: reactId,
-    parentRouterKey: parentStores?.routerKey,
+    enclosingScope: parentStores,
     enclosingEntry: parentScreen
   });
 
@@ -323,19 +325,13 @@ function Router({
     }
   }
 
-  // A <RouterScopeProvider> above the Router hosts the bundle so siblings outside the Router (an
-  // inspector/devtools panel) can read it. Adopt it when present; otherwise own the bundle here.
-  // Ignored when nested: a nested Router always owns its own (local) bundle.
-  const hostedStores = isNested ? null : parentStores;
-  const isHosted = hostedStores !== null;
-
   // One driver per Router, created eagerly for every browser Router so the seed
   // pathname is read THROUGH the driver (never window.location directly). A
   // custom factory (e.g. a locale-aware wrapper) then owns the whole URL surface.
   // Memory builds its driver in the store init (it needs the seeded root frame).
   const createBrowserDriver = createDriver ?? createBrowserHistoryDriver;
   const [browserDriver] = useState<HistoryDriver | null>(() =>
-    useMemory ? null : createBrowserDriver(isHosted ? undefined : routerKey)
+    useMemory ? null : createBrowserDriver(routerKey)
   );
 
   const { pathname, search } = resolveInitialLocation({
@@ -368,21 +364,16 @@ function Router({
       defaultTransitionName,
       memory: useMemory,
       browserDriver,
-      hostedScope: hostedStores,
+      hostedScope,
       // The entry's identity comes from `history.state`, which the server
       // cannot see. Adopting it during a hydration render puts a generated id
       // where the server wrote "root", and React does not patch a mismatched
       // attribute — so it is taken one commit later instead (see the effect
       // below).
       deferEntryAdoption: hydrating,
-      routerKey: isHosted ? undefined : routerKey,
+      routerKey,
       zoneEntryId,
-      // A NESTED browser Router persists its scope across destroy/re-create,
-      // keyed by its (entry-id-derived, re-entry-stable) router key: leaving
-      // its zone with browser Back destroys the Router, but the zone's history
-      // entries survive in the browser — traversing back into them must resume
-      // the same stack (animated pops), not reseed a blank one (silent adopts).
-      persistKey: isNested && !useMemory && !isHosted ? routerKey : undefined
+      persistKey
     })
   );
 
@@ -499,15 +490,14 @@ function Router({
     if (useMemory || !browserDriver) return;
     seedRouterEntry({
       driver: browserDriver,
-      routerKey: isHosted ? null : routerKey,
-      nested: isNested && !isHosted,
+      routerKey: routerKey ?? null,
+      nested: isNested,
       seedPathname: pathname,
       defaultTransitionName,
       rootParams: stores.history.getState().histories[0]?.params ?? {}
     });
   }, [
     useMemory,
-    isHosted,
     isNested,
     routerKey,
     pathname,

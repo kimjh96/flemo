@@ -1,7 +1,11 @@
+import { useContext } from "react";
+
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import Renderer from "@renderer/Renderer";
+
+import ScreenContext from "@screen/ScreenContext";
 
 import Route from "@Route";
 import { createTestStores, storesWrapper } from "@stores/__tests__/testUtils";
@@ -87,5 +91,28 @@ describe("Renderer", () => {
       </Renderer>
     );
     expect(getByTestId("home")).toBe(first);
+  });
+
+  it("covers a nested Router's screens while the screen enclosing it is covered", () => {
+    seed([{ id: "inner", pathname: "/" }]);
+    const covered: boolean[] = [];
+    function Inner() {
+      const screen = useContext(ScreenContext);
+      covered.push(screen.isPrev);
+      return null;
+    }
+    function CoveredScreen() {
+      const screen = useContext(ScreenContext);
+      return (
+        <ScreenContext.Provider value={{ ...screen, isPrev: true }}>
+          <Renderer>
+            <Route path="/" element={<Inner />} />
+          </Renderer>
+        </ScreenContext.Provider>
+      );
+    }
+    render(<CoveredScreen />, { wrapper });
+
+    expect(covered).toEqual([true]);
   });
 });

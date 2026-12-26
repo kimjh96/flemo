@@ -12,7 +12,7 @@ A `useSyncExternalStore` probe returns true for server and hydration snapshots a
 
 The separate `data-flemo-router` identity remains withheld until a passive effect exposes it, as described in the hydration guide. Entry adoption and Router-marker exposure are distinct operations.
 
-A passive effect stamps browser entries through `seedRouterEntry`; memory mode skips this. Nested browser scope persistence is requested only for a non-hosted nested browser Router. Root hosting and nested persistence are separate paths.
+A passive effect stamps browser entries through `seedRouterEntry`; memory mode skips this. Core's `resolveRouterIdentity` requests scope persistence only for a nested browser Router, and hosting only for a root Router, so the two never meet.
 
 ## History synchronization and committed configuration
 

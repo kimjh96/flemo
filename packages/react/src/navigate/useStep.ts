@@ -1,10 +1,8 @@
 import { useContext, useEffect, useState } from "react";
 
-import { appendParamsQuery, createStepController, readStepParams } from "@flemo/core";
+import { buildStepPathname, createStepController, readStepParams } from "@flemo/core";
 
 import useScreen from "@screen/useScreen";
-
-import buildRoutePath from "@utils/buildRoutePath";
 
 import ScreenParamsDispatchContext from "@screen/ParamsProvider/ParamsDispatchContext";
 import useStores from "@stores/useStores";
@@ -64,13 +62,6 @@ export default function useStep<T extends keyof RegisterRoute | object = never>(
     return driver.subscribe((event) => setStep(readStepParams<StepParams<T>>(event.state)));
   }, [routePath, driver]);
 
-  // A screen builds the step URL from its route (unchanged); chrome appends the
-  // params as a query on the current pathname.
-  const buildStepPathname = (params: object) =>
-    routePath
-      ? buildRoutePath(routePath, params as RegisterRoute[keyof RegisterRoute]).pathname
-      : appendParamsQuery(driver.readPathname(), params);
-
   // Surface the params: a screen dispatches to its ParamsProvider (unchanged);
   // chrome, which has no provider and gets no popstate from a push, sets `step`.
   const applyParams = (params: object) => {
@@ -83,7 +74,7 @@ export default function useStep<T extends keyof RegisterRoute | object = never>(
     stores,
     driver,
     markSelfInduced,
-    buildStepPathname,
+    buildStepPathname: (params) => buildStepPathname({ routePath, driver, params }),
     applyParams
   });
 
