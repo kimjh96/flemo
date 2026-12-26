@@ -1,5 +1,15 @@
 # @flemo/web
 
+## 0.12.8
+
+### Patch Changes
+
+- [`473bbc4`](https://github.com/kimjh96/flemo/commit/473bbc42e4249e92ad04a6de70e9b5539f4c46c7) Place a `sharedBottomBar` at the bottom of the screen when `systemNavigationBarHeight` is not set. It used to appear at the top. Correct the Screen docs, which said that `Screen` reserves the safe areas without a height.
+- Updated dependencies ([`0f2818f`](https://github.com/kimjh96/flemo/commit/0f2818f0f5702fedda0fdff52eebaf15d3f17ac3), [`85aefce`](https://github.com/kimjh96/flemo/commit/85aefce30622984520293d9774685129b828b45c), [`9f018a1`](https://github.com/kimjh96/flemo/commit/9f018a1e9d49562b0276cbab32fc53f6fb8dc7cc), [`ba001e7`](https://github.com/kimjh96/flemo/commit/ba001e75aca712c091e67680e80e1d3780a73d52), [`1149c6c`](https://github.com/kimjh96/flemo/commit/1149c6c0098ab169d55672841fd74ba3c24bbfc3), [`5d0206b`](https://github.com/kimjh96/flemo/commit/5d0206bc866d5069a491c355fbfcae5577fcd4a5), [`2b70847`](https://github.com/kimjh96/flemo/commit/2b70847ce19432daf2741174b673f87513b6c820), [`8ef8d11`](https://github.com/kimjh96/flemo/commit/8ef8d11075ca5f6cc7b42cfc33ca0982f125167e), [`473bbc4`](https://github.com/kimjh96/flemo/commit/473bbc42e4249e92ad04a6de70e9b5539f4c46c7), [`521d519`](https://github.com/kimjh96/flemo/commit/521d5192614a6e9f658bb7cece2ff096c442afd5), [`73c0863`](https://github.com/kimjh96/flemo/commit/73c0863dc95b66165804f960a600e62e990bff8b)):
+  - @flemo/core@2.8.6
+  - @flemo/react@2.6.5
+  - @flemo/devtools@0.10.3
+
 ## 0.12.7
 
 ### Patch Changes
