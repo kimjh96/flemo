@@ -83,6 +83,7 @@ import useNavigateStore from "@stores/useNavigateStore";
 import useScreenStore from "@stores/useScreenStore";
 import useStores from "@stores/useStores";
 
+import SystemBarArea from "./SystemBarArea";
 import RouterIdContext from "../../RouterIdContext";
 
 // This file asks and renders; it does not derive per-browser policy. Core's
@@ -799,19 +800,12 @@ function ScreenMotion({
           ...props.style
         }}
       >
-        {layout.reservedStatusBarHeight && (
-          <div style={{ minHeight: layout.reservedStatusBarHeight }}>
-            <div
-              style={{
-                position: layout.position,
-                top: 0,
-                width: "100%",
-                minHeight: layout.reservedStatusBarHeight,
-                backgroundColor: statusBarColor
-              }}
-            />
-          </div>
-        )}
+        <SystemBarArea
+          edge="top"
+          height={layout.reservedStatusBarHeight}
+          color={statusBarColor}
+          position={layout.position}
+        />
         {sharedTopBar && (
           <div
             ref={sharedTopBarSpacerRef}
@@ -856,24 +850,13 @@ function ScreenMotion({
             }}
           />
         )}
-        {layout.reservedSystemNavigationBarHeight && (
-          <div
-            style={{
-              display: layout.bottomDisplay,
-              minHeight: layout.reservedSystemNavigationBarHeight
-            }}
-          >
-            <div
-              style={{
-                position: layout.position,
-                bottom: 0,
-                width: "100%",
-                minHeight: layout.reservedSystemNavigationBarHeight,
-                backgroundColor: systemNavigationBarColor
-              }}
-            />
-          </div>
-        )}
+        <SystemBarArea
+          edge="bottom"
+          height={layout.reservedSystemNavigationBarHeight}
+          color={systemNavigationBarColor}
+          position={layout.position}
+          display={layout.bottomDisplay}
+        />
       </div>
       {sharedTopBar && (
         <div

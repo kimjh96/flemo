@@ -10,7 +10,8 @@ export interface RouterDriverInput {
   createDriver?: (routerKey?: string) => HistoryDriver;
 }
 
-// A Router that names no mode is a browser one, nested or not.
+// Memory has to be asked for, by a nested Router too: a screen kept out of the
+// URL is lost on a reload and cannot be linked to.
 export const usesMemoryHistory = (mode: RouterHistoryMode | undefined): boolean =>
   mode === "memory";
 

@@ -37,7 +37,6 @@ export interface ScreenLayout {
   sharedBottomBarBottom: string | 0 | undefined;
 }
 
-/** Where a screen's areas and bars sit, and which of its boxes scrolls. */
 export default function resolveScreenLayout({
   viewport,
   viewportScrollHeight,

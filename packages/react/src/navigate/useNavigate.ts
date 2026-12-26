@@ -14,8 +14,6 @@ import RouterScopeContext from "../RouterScopeContext";
 import type { RouterTarget } from "../RouterTarget";
 import type { RegisterRoute } from "@Route";
 
-// Core's createRouterNavigator decides where a call goes and runs it; this hook
-// hands it the stores and gives its calls route-typed signatures.
 interface DistanceOptions {
   /**
    * How far into the existing stack the call reaches: the target is the screen
