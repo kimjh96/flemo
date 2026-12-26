@@ -204,6 +204,14 @@ describe("resolveNavigationRouter: a path the Router does not declare", () => {
     expect(resolveNavigationRouter({ from: members, path: "/members/:id" }).diagnostic).toBeNull();
   });
 
+  it("still reports a path that can neither be compiled nor found by its pattern", () => {
+    const region = node("region", ["/region"], null);
+
+    expect(
+      resolveNavigationRouter({ from: region, path: "/members/:id" }).diagnostic?.message
+    ).toMatch(/"\/members\/:id" is not declared/);
+  });
+
   it("does not report a Router with no declared routes", () => {
     // A bare StoreContext host (custom embedder, test bundle) publishes no
     // patterns: the check must never block a setup it cannot see into.
