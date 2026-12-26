@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import createNavigateStore from "@navigate/store";
+
 import type { Transition } from "@transition/typing";
 
 import createSwipeController, {
@@ -7,6 +9,8 @@ import createSwipeController, {
 } from "@core/engine/createSwipeController";
 
 import { DECORATOR_ATTR, DECORATOR_OWNER_ATTR, SCREEN_ATTR } from "@dom/attributes";
+
+import { followDrag, setDecoratorFollower } from "@screen/decoratorFollower";
 
 import { fullVariants } from "./variantStub";
 
@@ -105,8 +109,7 @@ const flush = () =>
 
 describe("createSwipeController decorator replacement", () => {
   let dom: ReturnType<typeof buildDom>;
-  // What the binding calls once a decorator has mounted (see decoratorFollower).
-  let follower: (() => void) | null = null;
+  let navigate: ReturnType<typeof createNavigateStore>;
 
   // A dim written the way `overlay` is: the author owns the element and moves
   // it from the hooks, so the controller drives nothing of its own.
@@ -173,15 +176,13 @@ describe("createSwipeController decorator replacement", () => {
     getPartnerBars: () => undefined,
     setDragStatus: vi.fn(),
     back: vi.fn(),
-    setDecoratorFollower: (next) => {
-      follower = next;
-    },
+    setDecoratorFollower: (follower) => setDecoratorFollower(navigate, follower),
     ...overrides
   });
 
   beforeEach(() => {
     dom = buildDom();
-    follower = null;
+    navigate = createNavigateStore();
   });
 
   afterEach(() => {
@@ -325,7 +326,7 @@ describe("createSwipeController decorator replacement", () => {
       expect(Number(shown)).toBeLessThan(1);
 
       const hostDim = rehomeDim(dom);
-      follower?.();
+      followDrag(navigate);
 
       expect(hostDim.style.opacity).toBe(shown);
     });
@@ -338,19 +339,21 @@ describe("createSwipeController decorator replacement", () => {
 
       const hostDim = rehomeDim(dom);
       const after = stubAnimateInto(hostDim, []);
-      follower?.();
+      followDrag(navigate);
 
       expect(after.at(-1)?.currentTime).toBe(shown);
     });
 
     it("leaves a dim that arrives after the release to its own rules", async () => {
       const controller = await dragAndRest(hookDecorator);
-      expect(follower).not.toBeNull();
-
       controller.pointerUp(event({ clientX: 200, clientY: 100 }));
       await flush();
 
-      expect(follower).toBeNull();
+      const hostDim = rehomeDim(dom);
+      hostDim.style.opacity = "";
+      followDrag(navigate);
+
+      expect(hostDim.style.opacity).toBe("");
     });
   });
 });

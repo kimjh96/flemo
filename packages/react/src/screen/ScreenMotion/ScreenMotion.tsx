@@ -20,7 +20,6 @@ import {
   completeAnimRelease,
   computeBarRiding,
   computeScreenFreeze,
-  createLayerSlotRegistry,
   createScreenHold,
   createSwipeController,
   createMorphDragHandlers,
@@ -29,7 +28,6 @@ import {
   eagerlyDecodeImages,
   enteringInitialStyle,
   findTransitionPartnerId,
-  followDrag,
   getScopeAnimHoldCoordinator,
   guardSwipeTouch,
   heldScreenLevel,
@@ -47,7 +45,6 @@ import {
   releaseAnimHold,
   reservedBarHeight,
   resolveContentSettle,
-  resolveDecoratorPlacement,
   resolveLayerHost,
   resolvePartLayer,
   resolveScreenLayout,
@@ -86,6 +83,7 @@ import useScreenStore from "@stores/useScreenStore";
 import useStores from "@stores/useStores";
 
 import SystemBarArea from "./SystemBarArea";
+import useDecoratorPlacement from "./useDecoratorPlacement";
 import RouterIdContext from "../../RouterIdContext";
 
 // This file asks and renders; it does not derive per-browser policy. Core's
@@ -216,19 +214,8 @@ function ScreenMotion({
     inherited: useLayerHost(),
     own: ownLayerHost
   });
-  // Whether this screen currently HAS an escaped overlay. The dim has to
-  // follow one out (see below), and a dim rendered unconditionally would paint
-  // over the shared bars on every transition whether an overlay exists or not.
-  const [hasLayerSlot, setHasLayerSlot] = useState(false);
   const decoratorRef = useRef<HTMLElement | null>(null);
-  const [layerSlots] = useState(() =>
-    createLayerSlotRegistry(setHasLayerSlot, decoratorRef, () => followDrag(stores.navigate))
-  );
-  const decoratorPlacement = resolveDecoratorPlacement({
-    hasLayerSlot,
-    layerHost,
-    stackPosition: zIndex
-  });
+  const { layerSlots, decoratorPlacement } = useDecoratorPlacement(decoratorRef, layerHost, zIndex);
 
   const hasSharedTopBar = !!sharedTopBar;
   const hasSharedBottomBar = !!sharedBottomBar;
