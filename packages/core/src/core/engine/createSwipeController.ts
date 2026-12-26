@@ -116,6 +116,12 @@ export interface SwipeControllerConfig {
    * that renders no layer; the drag then behaves as it did before.
    */
   getPartLayer?: () => HTMLElement | null;
+  /**
+   * Take what puts this drag's decorators where the finger last was, or null at
+   * the release. The binding calls it when a decorator mounts during the drag,
+   * which no pointer event reports (see @screen/decoratorFollower).
+   */
+  setDecoratorFollower?: (follower: (() => void) | null) => void;
 }
 
 export interface SwipeController {
@@ -877,6 +883,13 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     return prevDecorator;
   };
 
+  // Read per call: either screen can replace its decorator during the drag.
+  const decoratorHookOptions = () => ({
+    animate: animateInline,
+    currentDecorator: config.getElements().decorator as HTMLDivElement,
+    prevDecorator: resolvePrevDecorator() as HTMLDivElement
+  });
+
   const capturePartTransitions = (prevScreenContainer: HTMLElement | null) => {
     const { screenContainer, sharedTopBar, sharedBottomBar } = config.getElements();
     // Reached only after beginSwipe's guards resolve the scope + prev screen, so
@@ -968,7 +981,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
       return;
     }
 
-    const { scope, screenContainer, decorator } = config.getElements();
+    const { scope, screenContainer } = config.getElements();
     if (!scope) {
       isTouchPrevented = false;
       return;
@@ -1025,11 +1038,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
           currentScreen: scope as HTMLDivElement,
           prevScreen: prevScreen as HTMLDivElement,
           onStart: (triggered) => {
-            decoratorDef?.onSwipeStart?.(triggered, {
-              animate: animateInline,
-              currentDecorator: decorator as HTMLDivElement,
-              prevDecorator: resolvePrevDecorator() as HTMLDivElement
-            });
+            decoratorDef?.onSwipeStart?.(triggered, decoratorHookOptions());
             drivePartTransitions("start", triggered, 0);
           }
         });
@@ -1253,7 +1262,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     const swipe = swipeOf();
     if (!swipe || !swipeActive || swipeStartPromise || isViewportScrolled()) return;
 
-    const { scope, decorator } = config.getElements();
+    const { scope } = config.getElements();
     const decoratorDef = config.getDecorator();
     const info = buildSwipeInfo(event);
     // THE GESTURE'S OWN PROGRESS, not the handler's.
@@ -1309,11 +1318,9 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     let followed = false;
     const follow = (triggered: boolean) => {
       followed = true;
-      decoratorDef?.onSwipe?.(triggered, gestureProgress, {
-        animate: animateInline,
-        currentDecorator: decorator as HTMLDivElement,
-        prevDecorator: resolvePrevDecorator() as HTMLDivElement
-      });
+      const runDecoratorHook = () =>
+        decoratorDef?.onSwipe?.(triggered, gestureProgress, decoratorHookOptions());
+      runDecoratorHook();
       const screens = swipe.progress(info, dragSpan, dragged);
       screenScrub?.current?.scrub(screens.current);
       screenScrub?.prev?.scrub(screens.prev);
@@ -1332,6 +1339,12 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
       // this is the same number `gestureProgress` is, on both sides.
       riderSwipe?.scrub(screens);
       decoratorSwipe?.scrub(screens);
+      // The same values again for a decorator replaced before the next move.
+      config.setDecoratorFollower?.(() => {
+        runDecoratorHook();
+        armDecoratorRiders();
+        decoratorSwipe?.scrub(screens);
+      });
     };
 
     if (swipe.onMove) {
@@ -1389,6 +1402,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     // info below.
     if (!forceCancel) updateSwipeVelocity(event);
     swipeActive = false;
+    config.setDecoratorFollower?.(null);
     releaseNativeDrag();
     const { scope, decorator } = config.getElements();
     releasePointerCapture(event);

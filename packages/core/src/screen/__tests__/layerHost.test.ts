@@ -29,7 +29,8 @@ describe("the layer host", () => {
       (next) => {
         hasLayerSlot = next;
       },
-      { current: null }
+      { current: null },
+      () => {}
     );
 
     const removeSheet = slots.register(document.createElement("div"));
@@ -63,7 +64,11 @@ describe("the layer host", () => {
       Object.assign(document, {
         getAnimations: () => [replaced.animation, arrived.animation]
       });
-      const slots = createLayerSlotRegistry(() => {}, { current: null });
+      const slots = createLayerSlotRegistry(
+        () => {},
+        { current: null },
+        () => {}
+      );
       slots.attachDecorator(replaced.element);
       const replace = () => {
         slots.attachDecorator(null);

@@ -20,11 +20,13 @@ export interface LayerSlotRegistry {
  * another element in the other place, and a CSS animation starts over on a new
  * element: a dim at full strength would drop to clear and fade in again. The
  * element that arrives takes over the clock of the one it replaces. `decorator`
- * is where the binding keeps that element for the rest of the engine.
+ * is where the binding keeps that element for the rest of the engine, and
+ * `onDecoratorMount` runs once it is there.
  */
 export default function createLayerSlotRegistry(
   onChange: (hasLayerSlot: boolean) => void,
-  decorator: { current: HTMLElement | null }
+  decorator: { current: HTMLElement | null },
+  onDecoratorMount: () => void
 ): LayerSlotRegistry {
   const slots = new Set<HTMLElement>();
   let replacedClocks: AnimationClocks | null = null;
@@ -54,6 +56,7 @@ export default function createLayerSlotRegistry(
       if (!element) return;
       replacedClocks?.restore(element);
       replacedClocks = null;
+      onDecoratorMount();
     }
   };
 }

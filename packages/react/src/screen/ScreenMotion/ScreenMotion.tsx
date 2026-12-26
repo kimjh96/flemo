@@ -52,6 +52,7 @@ import {
   resolveTransition,
   screenAttributes,
   screenLevel,
+  setDecoratorFollower,
   sharedBarAttributes,
   sharedBarKey,
   sharedBarSpacerAttributes,
@@ -374,6 +375,7 @@ function ScreenMotion({
       // Resolved from this Router's scope, exactly as the transition path does: the
       // layer is the Router's, and a screen holds no ref to it.
       getPartLayer: () => resolvePartLayer(stores.navigate),
+      setDecoratorFollower: (follower) => setDecoratorFollower(stores.navigate, follower),
       getSharedTopBarId: () => swipeEnvRef.current.sharedTopBarId,
       getSharedBottomBarId: () => swipeEnvRef.current.sharedBottomBarId,
       getViewportScrollHeight: () => swipeEnvRef.current.viewportScrollHeight,
