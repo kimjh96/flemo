@@ -217,17 +217,13 @@ function ScreenMotion({
   // Whether this screen currently HAS an escaped overlay. The dim has to
   // follow one out (see below), and a dim rendered unconditionally would paint
   // over the shared bars on every transition whether an overlay exists or not.
-  const [layerSlots] = useState(createLayerSlotRegistry);
   const [hasLayerSlot, setHasLayerSlot] = useState(false);
+  const [layerSlots] = useState(() => createLayerSlotRegistry(setHasLayerSlot));
   const decoratorPlacement = resolveDecoratorPlacement({
     hasLayerSlot,
     layerHost,
     stackPosition: zIndex
   });
-  const registerSlot = useCallback(
-    (element: HTMLElement | null) => setHasLayerSlot(layerSlots.register(element)),
-    [layerSlots]
-  );
 
   const hasSharedTopBar = !!sharedTopBar;
   const hasSharedBottomBar = !!sharedBottomBar;
@@ -640,7 +636,7 @@ function ScreenMotion({
     animHold: holdAttr,
     rendersHost: rendersLayerHost,
     screenId: id,
-    registerSlot
+    registerSlot: layerSlots.register
   };
 
   // Drive the navigation-task lifecycle through the framework-neutral engine.

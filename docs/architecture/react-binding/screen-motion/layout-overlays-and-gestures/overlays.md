@@ -4,7 +4,7 @@ Core's `resolveLayerHost` lets only screens without an inherited layer host rend
 
 The host is an absolute, full-size sibling of the animated scope with `OVERLAY_LEVEL` and `pointerEvents: none`. It carries the screen's transition, status, active, and hold attributes, with no explicit containment or promotion.
 
-Each owner value supplies stack position, paint-hidden state, transition name, status, active state, hold value, screen ID, whether the screen renders the host, and `registerSlot`. The supplied callback goes through core's `createLayerSlotRegistry`, which adds non-null slots to a Set; a null registration clears the entire Set. `hasLayerSlot` reflects whether the Set is nonempty. The unseen Layer consumer's registration behavior is unverified here.
+Each owner value supplies stack position, paint-hidden state, transition name, status, active state, hold value, screen ID, whether the screen renders the host, and `registerSlot`. `registerSlot` is the `register` of core's `createLayerSlotRegistry`. `Layer` passes it as its slot's ref, and the function it returns is that ref's cleanup, which removes only that slot. `hasLayerSlot` stays true until the last slot leaves, so closing one of several overlays keeps the decorator above the others.
 
 Core's `resolveDecoratorPlacement` decides where the decorator is drawn. It renders locally without a registered slot, or through a portal at core's `layerDimLevel(zIndex)`, directly above the owner's own overlays (`layerSlotLevel`), with a registered slot and available host. These branches are exclusive, preventing simultaneous dims. If a slot registers before a host is available, neither branch renders. Both branches use the same decorator ref and hold attribute.
 
