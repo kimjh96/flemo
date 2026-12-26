@@ -8,7 +8,7 @@ import createSwipeController, {
   type SwipeControllerConfig
 } from "@core/engine/createSwipeController";
 
-import { DECORATOR_ATTR, DECORATOR_OWNER_ATTR, SCREEN_ATTR } from "@dom/attributes";
+import { DECORATOR_ATTR, DECORATOR_OWNER_ATTR, ROUTER_ATTR, SCREEN_ATTR } from "@dom/attributes";
 
 import { followDrag, setDecoratorFollower } from "@screen/decoratorFollower";
 
@@ -213,6 +213,30 @@ describe("createSwipeController decorator replacement", () => {
     expect(Number(hostDim.style.opacity)).toBeLessThan(Number(before));
     // ...and wrote nothing more into the one that left.
     expect(dom.containerDim.style.opacity).toBe(before);
+  });
+
+  it("leaves an outer Router's dim alone when both screens have the same id", async () => {
+    // Every Router's first screen is "root", and a nested screen's dim sits in
+    // the outer screen's layer host, after the outer screen's own dim.
+    const covered = dom.prevScreenContainer.querySelector(`[${SCREEN_ATTR}]`)!;
+    covered.setAttribute(ROUTER_ATTR, "inner");
+    const outerDim = document.createElement("div");
+    outerDim.setAttribute(DECORATOR_ATTR, "");
+    outerDim.setAttribute(DECORATOR_OWNER_ATTR, DIM_OWNER);
+    outerDim.setAttribute(ROUTER_ATTR, "outer");
+    dom.root.prepend(outerDim);
+    const hostDim = rehomeDim(dom);
+    hostDim.setAttribute(ROUTER_ATTR, "inner");
+
+    const controller = createSwipeController(buildConfig());
+    controller.pointerDown(event({ target: dom.scope, clientX: 0, clientY: 100 }));
+    controller.pointerMove(event({ clientX: 40, clientY: 100 }));
+    await flush();
+    controller.pointerMove(event({ clientX: 80, clientY: 100 }));
+    await flush();
+
+    expect(hostDim.style.opacity).not.toBe("");
+    expect(outerDim.style.opacity).toBe("");
   });
 
   it("hands the release the replacement, so the settle is not written into a ghost", async () => {

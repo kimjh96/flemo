@@ -6,6 +6,7 @@ import {
   attrValueSelector,
   DECORATOR_ATTR,
   DECORATOR_OWNER_ATTR,
+  ROUTER_ATTR,
   SCREEN_ATTR
 } from "@dom/attributes";
 import { resolveDecoratorTiming } from "@transition/decorator/resolveDecoratorTiming";
@@ -23,15 +24,19 @@ import type { Decorator } from "@transition/decorator/typing";
  * read on a consumer's swipe back: the ridden dim tracked the finger
  * perfectly at 0.90 → 0.64 while the copy on top of it held still, so every
  * number said healthy and the glass showed nothing.
+ *
+ * The screen id alone does not name an owner: it is unique only within its
+ * Router, and every Router's first screen is "root".
  */
 export const decoratorsOf = (screen: HTMLElement | null): HTMLElement[] => {
   const owner = screen?.getAttribute(SCREEN_ATTR);
-  if (!owner) return [];
+  if (!screen || !owner) return [];
+  const router = screen.getAttribute(ROUTER_ATTR);
   return Array.from(
     document.querySelectorAll<HTMLElement>(
       attrSelector(DECORATOR_ATTR) + attrValueSelector(DECORATOR_OWNER_ATTR, owner)
     )
-  );
+  ).filter((decorator) => decorator.getAttribute(ROUTER_ATTR) === router);
 };
 
 interface DecoratorSide {
