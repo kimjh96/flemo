@@ -64,7 +64,7 @@ const page: LocalizedDocPage = {
       { type: "h", text: "Safe areas" },
       {
         type: "p",
-        text: "`Screen` reserves the top and bottom safe areas itself. In a hybrid WebView, turn off native safe-area handling and let the web handle the insets."
+        text: "`Screen` reserves a safe area only when you give its height: `statusBarHeight` for the top, `systemNavigationBarHeight` for the bottom. A height you leave out reserves nothing. In a hybrid WebView, turn off native safe-area handling and let the web handle the insets."
       },
       { type: "code", lang: "tsx", code: safeAreaCode, highlight: [2, 3] },
       {
@@ -167,7 +167,7 @@ const page: LocalizedDocPage = {
       { type: "h", text: "세이프 에어리어" },
       {
         type: "p",
-        text: "`Screen`이 위아래 세이프 에어리어 공간을 직접 확보해요. 하이브리드 WebView라면 네이티브 쪽 세이프 에어리어 처리는 끄고, 여백은 웹에서 처리하세요."
+        text: "위쪽은 `statusBarHeight`, 아래쪽은 `systemNavigationBarHeight`로 높이를 지정하면 `Screen`이 그만큼 세이프 에어리어 공간을 확보해요. 지정하지 않은 쪽은 공간을 확보하지 않아요. 하이브리드 WebView라면 네이티브 쪽 세이프 에어리어 처리는 끄고, 여백은 웹에서 처리하세요."
       },
       { type: "code", lang: "tsx", code: safeAreaCode, highlight: [2, 3] },
       {

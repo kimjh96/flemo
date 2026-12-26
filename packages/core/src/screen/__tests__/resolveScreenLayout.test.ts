@@ -54,6 +54,13 @@ describe("resolveScreenLayout", () => {
     });
   });
 
+  it("puts the shared bottom bar at the bottom when no height is given", () => {
+    expect(layout({ systemNavigationBarHeight: undefined })).toMatchObject({
+      reservedSystemNavigationBarHeight: undefined,
+      sharedBottomBarBottom: 0
+    });
+  });
+
   it("takes the bottom edge away while the keyboard covers it", () => {
     expect(layout().bottomDisplay).toBeUndefined();
     expect(layout({ viewportScrollHeight: KEYBOARD_OPEN }).bottomDisplay).toBe("none");
