@@ -22,6 +22,8 @@ Core's `resolveContentSettle` returns the render-settle options, and the binding
 
 ## Release and reconciliation
 
-At release, read the authored native-driver flag from the latest transition ref and pass it to `resolvePlatformProfile`. If `atomicReleaseFlip` is enabled, directly write `data-flemo-anim-hold="false"` on connected scope, shared-bar, and decorator refs that already carry the attribute. Restore the outer container to `zIndex + 1` and record the released key. Exclude the overlay host from this direct loop.
+Core's `releaseAnimHold` owns the order. The binding calls it from the coordinator's release callback with the element refs, the transition read from the latest ref, the container's ordinary z-index, and three callbacks: `markReleased` records the released key, `reconcile` updates state only if its key still matches the released hold, and `commitSync` is `flushSync`.
 
-If the direct flip occurred, `deferReleaseCommit` is enabled, and rAF exists, schedule state reconciliation in the next rAF. Otherwise use `flushSync`. Reconciliation updates state only if its key still matches the released hold. The implementation therefore does not synchronously flush every release path; the imperative-release ref prevents the deferred path from restoring a paused attribute.
+If the live profile enables `atomicReleaseFlip` for the transition, core writes `data-flemo-anim-hold="false"` on the connected scope, shared bars, and decorator that already carry the attribute, restores the container's z-index, and calls `markReleased`. The overlay host is not part of this direct write.
+
+If the direct write occurred, `deferReleaseCommit` is enabled, and rAF exists, core calls `reconcile` in the next rAF. Otherwise it commits through `commitSync` in the same task. Not every release path flushes synchronously: on the deferred path, the released key keeps a commit in between from restoring a paused attribute.
