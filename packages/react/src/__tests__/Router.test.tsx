@@ -318,4 +318,34 @@ describe("Router", () => {
     // The chrome persisted across the region's navigation (same DOM node).
     expect(getByTestId("to-library")).toBe(sidebarButton);
   });
+
+  it("without a Slot, elements beside the Routes are reported and left out of the stack", () => {
+    // A root Router starts at the page's URL, which the tests above moved.
+    window.history.replaceState(null, "", "/");
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { getByTestId, queryByText } = render(
+      <Router initPath="/">
+        <header>header</header>
+        <Route
+          path="/"
+          element={
+            <Screen>
+              <div data-testid="home">home</div>
+            </Screen>
+          }
+        />
+        <footer>footer</footer>
+      </Router>
+    );
+
+    expect(getByTestId("home")).toBeDefined();
+    expect(queryByText("header")).toBeNull();
+    expect(queryByText("footer")).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("Wrap the routes in a <Slot>")
+    );
+
+    consoleError.mockRestore();
+  });
 });

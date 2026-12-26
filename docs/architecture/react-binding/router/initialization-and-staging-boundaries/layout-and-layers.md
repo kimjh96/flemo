@@ -4,7 +4,7 @@ These observations cover the supplied `packages/react/src/Router/Router.tsx` and
 
 ## Static Slots and nested regions
 
-`findSlotRoutes` recursively inspects static React element children supplied to Router and selects the first Slot found. It does not execute child components to discover Slots in their rendered output. With a Slot, Router renders the supplied layout; otherwise, it passes children to Renderer. Valid non-Route children without a Slot trigger a development warning to separate routes from persistent layout.
+`findSlotRoutes` recursively inspects static React element children supplied to Router and selects the first Slot found. It does not execute child components to discover Slots in their rendered output. With a Slot, Router renders the supplied layout; otherwise, it passes children to Renderer. Both take the routes through `getDeclaredRoutes`, which keeps the children that declare a `path`, so a header beside the Routes is never matched and never rendered. Valid non-Route children without a Slot trigger a development warning to separate routes from persistent layout.
 
 Router depth determines nesting independently of history mode. A nested Router provides a stable contained-viewport context and renders a wrapper defaulting to `position: relative`, `overflow: hidden`, and `isolation: isolate`. Consumer `style` is spread afterward and can override these defaults. Isolation keeps the region's high stacking layers from competing with surrounding page overlays. Root Routers render no wrapper, so this component does not apply their `className` or `style` props.
 

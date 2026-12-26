@@ -46,6 +46,8 @@ import ScreenViewportContext from "@screen/ScreenViewportContext";
 
 import useTransitionStyles from "@transition/styles";
 
+import getDeclaredRoutes from "@utils/getDeclaredRoutes";
+
 import Route, { type RouteProps } from "@Route";
 import StoreContext, { type FlemoStores } from "@stores/StoreContext";
 
@@ -66,9 +68,7 @@ function findSlotRoutes(node: ReactNode): ReactElement<RouteProps>[] | null {
   Children.forEach(node, (child) => {
     if (routes || !isValidElement(child)) return;
     if (child.type === Slot) {
-      routes = Children.toArray((child.props as PropsWithChildren).children).filter(
-        isValidElement
-      ) as ReactElement<RouteProps>[];
+      routes = getDeclaredRoutes((child.props as PropsWithChildren).children);
       return;
     }
     const nested = (child.props as PropsWithChildren).children;
@@ -295,22 +295,20 @@ function Router({
   // The route patterns this Router declares. Read in RENDER (not just in the
   // store initializer, as before) because the scope node publishes them for
   // cross-Router target resolution: "does the Router you named actually own
-  // this path?". Non-<Route> children are skipped — without a <Slot> they are
-  // indistinguishable from routes, and a pathless child would otherwise reach
-  // path-to-regexp as `undefined`.
-  const routeChildren =
-    slotRoutes ?? (Children.toArray(children).filter(isValidElement) as ReactElement<RouteProps>[]);
+  // this path?".
+  const routePaths: Path[] = (slotRoutes ?? getDeclaredRoutes(children)).flatMap(
+    (route) => route.props.path
+  );
 
   // NO SLOT, AND SOMETHING HERE IS NOT A ROUTE.
   //
   // Without a Slot the children ARE the routes, so a header, a provider or a
-  // devtools element beside them is skipped silently: it renders, it just is
-  // not a screen and does not stop the Router treating the rest as the whole
-  // stack. The docs state the remedy ("If a Router has children that are not
-  // Routes ... wrap the routes in a Slot so flemo can tell screens from the
-  // surrounding layout") and nothing said when it was needed. Reported in
-  // render, which is where the shape is known, and once per Router by the
-  // message's own key.
+  // devtools element beside them is left out silently: no history entry mounts
+  // it, and the Router treats the rest as the whole stack. The docs state the
+  // remedy ("If a Router has children that are not Routes ... wrap the routes in
+  // a Slot so flemo can tell screens from the surrounding layout") and nothing
+  // said when it was needed. Reported in render, which is where the shape is
+  // known, and once per Router by the message's own key.
   if (!hasSlot) {
     const strays = Children.toArray(children).filter(
       (child) => isValidElement(child) && child.type !== Route
@@ -324,9 +322,6 @@ function Router({
       );
     }
   }
-  const routePaths: Path[] = routeChildren.flatMap((child) =>
-    child.props?.path ? ([child.props.path].flat() as Path[]) : []
-  );
 
   // A <RouterScopeProvider> above the Router hosts the bundle so siblings outside the Router (an
   // inspector/devtools panel) can read it. Adopt it when present; otherwise own the bundle here.
