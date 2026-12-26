@@ -133,6 +133,23 @@ describe("useStep: pushStep", () => {
   });
 });
 
+describe("useStep: step", () => {
+  it("stays null in a screen, before and after a push", async () => {
+    window.history.replaceState({ step: true, params: { id: "1" } }, "", "/posts/1");
+    const { result } = renderHook(() => useStep<"/posts/:id">(), {
+      wrapper: buildHarness("/posts/:id", undefined)
+    });
+    expect(result.current.step).toBeNull();
+
+    await act(async () => {
+      await result.current.pushStep({ id: "1", tab: "comments" });
+    });
+
+    expect(window.history.state?.params).toEqual({ id: "1", tab: "comments" });
+    expect(result.current.step).toBeNull();
+  });
+});
+
 describe("useStep: replaceStep", () => {
   it("mutates the current entry's params in place (no new history entry)", async () => {
     const dispatches: ParamsDispatchContextType[] = [];

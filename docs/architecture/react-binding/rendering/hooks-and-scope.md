@@ -1,6 +1,7 @@
 # Hooks and scope coordination
 
 - Navigation: `useNavigate`, `usePathname`, `useStep`.
+  - Core decides who holds a step's params. `subscribeStepParamsRestore` restores them only for the active screen, and `subscribeOutsideScreenStep` reports them only to a `useStep` outside every screen.
 - Screen identity/role: `useScreen`.
 - Parameters: `useParams`.
 - Store hooks: `useHistoryStore` and others use zustand selectors over the scope bundle.

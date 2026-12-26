@@ -12,7 +12,7 @@ Import public APIs from `@flemo/core`; the barrel's internal aliases are impleme
 | --- | --- |
 | History | `createHistoryStore`, `seedInitialHistory`, `currentPathname`, `ensureWindowHistoryState`, `resolveInitialLocation`, `seedRouterEntry`, `createHistorySync`, `ensureScopeHistorySync`, `releaseScopeHistorySync`, `createBrowserHistoryDriver`, `createMemoryHistoryDriver` |
 | Navigation | `createNavigateStore`, `pinRestingStatus`, `markSelfInducedPop`, `consumeSelfInducedPop`, `createSelfPopGuard`, `createNavigationController` |
-| Step navigation | `createStepController`, `readStepParams`, `appendParamsQuery`, `buildStepPathname`, `subscribeStepParamsRestore` |
+| Step navigation | `createStepController`, `readStepParams`, `appendParamsQuery`, `buildStepPathname`, `subscribeStepParamsRestore`, `isOutsideScreen`, `subscribeOutsideScreenStep` |
 | Router and screen state | `createRouterScope`, `createHostedScope`, `resolveRouterIdentity`, `adoptEntryIdentity`, `resolveNavigationRouter`, `findDuplicateNamedAncestor`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `settleFrozen`, `scheduleFreeze`, `settleHidden`, `scheduleHide`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
 | Transition definitions | `createTransition`, `createRawTransition`, `transitionMap`, `resolveTransition`, `createTransitionStore` |
 | Decorator definitions | `createDecorator`, `createRawDecorator`, `decoratorMap`, `resolveDecoratorTiming` |
@@ -48,8 +48,10 @@ These declarations establish public core access, not public React component expo
 
 Protocol exports include `FLEMO_ATTR_PREFIX`, `FLEMO_ATTRIBUTES`, `attrSelector`, `attrValueSelector`, hold names and paused values, and selected screen, bar, decorator, layer, morph, Part, Router, runtime, and tooling constants. `SKIP_ANIMATION_ATTR` is exported through engine types. Declaration in the attribute module does not automatically establish export from the public barrel; these are separate boundaries.
 
+`packages/core/src/dom/index.ts` lists the protocol constants and the stacking exports, and the barrel re-exports that list.
+
 The attribute sets a binding spreads onto its elements are `screenAttributes`, `sharedBarAttributes`, `sharedBarSpacerAttributes`, `partAttributes`, `decoratorAttributes`, `layerHostAttributes`, `layerSlotAttributes`, and `morphAttributes`, with their input types.
 
-Stacking exports are `OVERLAY_LEVEL`, `SCREEN_STACKING_ORDER`, `UNNUMBERED_LEVEL`, `screenLevel`, `heldScreenLevel`, `layerSlotLevel`, and `layerDimLevel`. `TRANSITIONAL_STATUS_VALUES` is also public. See [binding lifecycle and DOM protocol](../../motion-engine/binding-lifecycle-and-dom-protocol.md) for ownership contracts.
+Stacking exports are `OVERLAY_LEVEL`, `SCREEN_STACKING_ORDER`, `UNNUMBERED_LEVEL`, `screenLevel`, `heldScreenLevel`, `layerSlotLevel`, and `layerDimLevel`. `resolveDecoratorPlacement` says whether a screen's decorator is drawn in the screen, in the layer host, or not yet. `TRANSITIONAL_STATUS_VALUES` is also public. See [binding lifecycle and DOM protocol](../../motion-engine/binding-lifecycle-and-dom-protocol.md) for ownership contracts.
 
 Utility exports are `isServer`, `getParams`, `getMatchedPathPattern`, `matchesPathname`, `matchRoute`, `devWarn`, `devFail`, `isOpaqueColor`, `buildRoutePath`, `findScrollable`, `overflowsAxis`, and `canProgrammaticallyScroll`.

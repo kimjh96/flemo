@@ -33,7 +33,6 @@ import {
   heldScreenLevel,
   isKeyboardVisible,
   isReadyForDrag,
-  layerDimLevel,
   layerHostAttributes,
   measuredBarMetadata,
   measureScreenSurface,
@@ -47,6 +46,7 @@ import {
   releaseAnimHold,
   reservedBarHeight,
   resolveContentSettle,
+  resolveDecoratorPlacement,
   resolvePartLayer,
   resolveSwipeOptions,
   resolveTransition,
@@ -216,10 +216,11 @@ function ScreenMotion({
   // over the shared bars on every transition whether an overlay exists or not.
   const layerSlotsRef = useRef<Set<HTMLElement>>(new Set());
   const [hasLayerSlot, setHasLayerSlot] = useState(false);
-  // Whether this screen's dim is rendered out in the layer host rather than in
-  // its own container. Exactly one of the two, never both (see the note beside
-  // the render).
-  const decoratorGoesOut = hasLayerSlot;
+  const decoratorPlacement = resolveDecoratorPlacement({
+    hasLayerSlot,
+    layerHost: layerHostTarget,
+    stackPosition: zIndex
+  });
   const registerSlot = useCallback((element: HTMLElement | null) => {
     const slots = layerSlotsRef.current;
     if (element) slots.add(element);
@@ -930,7 +931,7 @@ function ScreenMotion({
         query, a decorator hook's single argument — reaches one. So there is one
         element, and it is rendered where it is needed.
       */}
-      {decorator && !decoratorGoesOut && (
+      {decorator && decoratorPlacement.place === "screen" && (
         <ScreenDecorator ref={decoratorRef} {...{ [ANIM_HOLD_ATTR]: holdAttr }} />
       )}
       {/*
@@ -950,16 +951,16 @@ function ScreenMotion({
 
         So the overlay carries the dim out, the same way it carries the screen's
         transition: one copy per owner, sitting immediately above that owner's own
-        slots and below any screen above it (see layerDimLevel).
+        slots and below any screen above it (see resolveDecoratorPlacement).
       */}
-      {decorator && decoratorGoesOut && layerHostTarget
+      {decorator && decoratorPlacement.place === "layer"
         ? createPortal(
             <ScreenDecorator
               ref={decoratorRef}
               {...{ [ANIM_HOLD_ATTR]: holdAttr }}
-              style={{ zIndex: layerDimLevel(zIndex) }}
+              style={{ zIndex: decoratorPlacement.level }}
             />,
-            layerHostTarget
+            decoratorPlacement.host
           )
         : null}
       {/*

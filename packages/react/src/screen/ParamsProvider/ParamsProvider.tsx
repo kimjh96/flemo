@@ -23,14 +23,13 @@ function ParamsProvider({ children }: PropsWithChildren) {
     dispatch({ type: "SET", params });
   }
 
-  useEffect(() => {
-    if (!isActive) return;
-
-    // Subscribe through this Router's driver so the frame is keyed-extracted
-    // (nested / multi-Router) and a memory Router works too. The step-frame
-    // filtering + task-queued apply is @flemo/core's subscribeStepParamsRestore.
-    return subscribeStepParamsRestore(driver, (params) => dispatch({ type: "SET", params }));
-  }, [isActive, dispatch, driver]);
+  // Subscribe through this Router's driver so the frame is keyed-extracted
+  // (nested / multi-Router) and a memory Router works too.
+  useEffect(
+    () =>
+      subscribeStepParamsRestore(driver, (params) => dispatch({ type: "SET", params }), isActive),
+    [isActive, dispatch, driver]
+  );
 
   return (
     <ParamsDispatchContext.Provider value={dispatch}>
