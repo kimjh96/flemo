@@ -1,6 +1,11 @@
 import { type ComponentPropsWithRef, useImperativeHandle, useRef } from "react";
 
-import { decoratorMap, resolveTransition } from "@flemo/core";
+import {
+  decoratorAttributes,
+  decoratorMap,
+  pinRestingStatus,
+  resolveTransition
+} from "@flemo/core";
 
 import useScreen from "@screen/useScreen";
 
@@ -20,12 +25,7 @@ function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">)
 
   useImperativeHandle(ref, () => scopeRef.current!);
 
-  // A RESTING deep screen's decorator pins its status subscription to a
-  // constant (see Part / ScreenMotion): without the pin every navigation
-  // flipped every stacked screen's decorator overlay through
-  // PUSHING→COMPLETED — an O(depth) attribute-write storm that also
-  // re-triggered their compiled decorator keyframes.
-  const status = useNavigateStore((state) => (isPrev ? "COMPLETED" : state.status));
+  const status = useNavigateStore((state) => pinRestingStatus(state.status, isPrev));
 
   // Quiet: ScreenMotion, beside it, reports an unregistered name after its
   // commit (see resolveTransition).
@@ -38,20 +38,13 @@ function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">)
   return (
     <div
       ref={scopeRef}
-      data-flemo-decorator
-      data-flemo-decorator-name={decorator.name}
-      // Both copies of a screen's dim carry the same owner, so anything that
-      // has to reach "this screen's decorator" reaches all of it (see
-      // DECORATOR_OWNER_ATTR).
-      data-flemo-decorator-owner={id}
-      // The transition too, because a decorator's compiled rules belong to the
-      // PAIR: its clock is this transition's, so the same decorator named by a
-      // second transition of a different length compiles to a second rule set
-      // that this element must not match. `currentTransition.name` rather than
-      // the raw `transitionName` is the key the compiler used.
-      data-flemo-transition={currentTransition.name}
-      data-flemo-status={status}
-      data-flemo-active={isActive ? "true" : "false"}
+      {...decoratorAttributes({
+        name: decorator.name,
+        ownerId: id,
+        transitionName: currentTransition.name,
+        status,
+        isActive
+      })}
       style={{
         position: "absolute",
         top: 0,

@@ -6,4 +6,4 @@
 - Store hooks: `useHistoryStore` and others use zustand selectors over the scope bundle.
 - Keyboard detection: `useViewportScrollHeight` hides bottom chrome.
 
-`scopeAnimHoldCoordinator.ts` provides a per-scope coordinator singleton in a WeakMap keyed by the navigate store. Nested Routers must never share a pop pair-release group.
+Core's `getScopeAnimHoldCoordinator` provides a per-scope coordinator singleton in a WeakMap keyed by the navigate store. Nested Routers must never share a pop pair-release group. `animHoldGroupKey` adds the navigation's task id, so two pops in a row do not share a group either.

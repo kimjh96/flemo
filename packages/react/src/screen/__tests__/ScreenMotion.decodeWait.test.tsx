@@ -1,9 +1,8 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type History, type TransitionName } from "@flemo/core";
+import { getScopeAnimHoldCoordinator, type History, type TransitionName } from "@flemo/core";
 
-import getScopeAnimHoldCoordinator from "@screen/scopeAnimHoldCoordinator";
 import ScreenContext, { type ScreenContextProps } from "@screen/ScreenContext";
 import ScreenMotion from "@screen/ScreenMotion";
 

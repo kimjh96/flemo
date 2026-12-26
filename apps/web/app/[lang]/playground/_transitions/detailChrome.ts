@@ -21,7 +21,7 @@ import "./detailChrome.types";
 // transition's length written into it as a literal delay — eight rows,
 // hand-copied from six sources, and a case with no row got no part at all: the
 // name resolved to nothing and the header simply appeared, which is the
-// `chrome-tether` incident devWarn.ts was written for. A consumer's own
+// `chrome-tether` incident authoringWarnings.ts was written for. A consumer's own
 // transition was in exactly that position, always.
 //
 // `after: "transition"` is the length nobody has to know. The part waits for

@@ -1,6 +1,6 @@
 import { Children, useContext, type PropsWithChildren, type ReactElement } from "react";
 
-import { createScreenSelector, getMatchedPathPattern, matchesPathname } from "@flemo/core";
+import { createScreenSelector, matchRoute } from "@flemo/core";
 
 import ParamsProvider from "@screen/ParamsProvider";
 import ScreenContext from "@screen/ScreenContext";
@@ -32,18 +32,13 @@ function Renderer({ children }: PropsWithChildren) {
   const routerId = useContext(RouterIdContext);
 
   // Selection (which screens stack, active/prev/zIndex, transition names) is a
-  // pure derivation in @flemo/core; React only matches each screen to its Route
-  // child for `routePath` and mounts it.
+  // pure derivation in @flemo/core, and so is the match of each screen to a
+  // declared path; React only mounts the Route child that declared it.
+  const routes = Children.toArray(children) as ReactElement<RouteProps>[];
+  const declaredPaths = routes.map((route) => route.props.path);
   return createScreenSelector(histories, index).map((selection) => {
-    const [child] = Children.toArray(children).filter((routeChild) =>
-      matchesPathname((routeChild as ReactElement<RouteProps>).props.path, selection.pathname)
-    );
-
-    // An entry no declared Route matches cannot mount a screen. It should not
-    // exist (the sync fences traversals to the Router's route space), but a
-    // corrupted or foreign entry must degrade to "not rendered", never crash
-    // the whole stack on `child.props` of undefined.
-    if (!child) return null;
+    const match = matchRoute(declaredPaths, selection.pathname);
+    if (!match) return null;
 
     return (
       <ScreenContext.Provider
@@ -55,13 +50,10 @@ function Renderer({ children }: PropsWithChildren) {
           isPrev: selection.isPrev || enclosing.isPrev,
           navigateStore: stores.navigate,
           routerId: routerId ?? undefined,
-          routePath: getMatchedPathPattern(
-            (child as ReactElement<RouteProps>).props.path,
-            selection.pathname
-          )
+          routePath: match.routePath
         }}
       >
-        <ParamsProvider>{child}</ParamsProvider>
+        <ParamsProvider>{routes[match.index]}</ParamsProvider>
       </ScreenContext.Provider>
     );
   });

@@ -18,8 +18,10 @@ import {
   adoptEntryIdentity,
   createBrowserHistoryDriver,
   createRouterScope,
+  devWarn,
   findDuplicateNamedAncestor,
   resolveInitialLocation,
+  resolveRouterIdentity,
   seedRouterEntry,
   startFlemoRuntime,
   type HistoryDriver,
@@ -43,8 +45,6 @@ import ScreenContext from "@screen/ScreenContext";
 import ScreenViewportContext from "@screen/ScreenViewportContext";
 
 import useTransitionStyles from "@transition/styles";
-
-import { devWarn } from "@utils/devDiagnostics";
 
 import Route, { type RouteProps } from "@Route";
 import StoreContext, { type FlemoStores } from "@stores/StoreContext";
@@ -274,35 +274,16 @@ function Router({
   // in `window.history`; "memory" runs an isolated in-memory stack.
   const useMemory = history === "memory";
 
-  // A stable per-Router id. The browser driver namespaces its `history.state`
-  // under this key so multiple browser Routers on one page don't clobber each
-  // other's frame or mis-handle each other's popstate.
-  //
-  // A NESTED Router derives the key from its OWNING chain — the parent Router's
-  // key plus its enclosing screen's history-entry id — instead of useId: both
-  // halves are restored verbatim across traversals (the root's useId is
-  // hydration-stable; entry ids ride the browser frames), so a remounted Router
-  // reads the frames its previous incarnation wrote. useId's client counter
-  // changes on every remount, which orphaned those frames — after a rapid
-  // back-across-the-boundary-then-forward, the reborn Router classified every
-  // traversal as foreign and the URL walked away from the screen. The parent
-  // key half matters because entry ids are only unique WITHIN one Router —
-  // every stack's first entry is "root", so two nesting LEVELS both sitting on
-  // their root entries would otherwise share one key, and the scope-persistence
-  // registry would hand the inner Router the outer Router's stores. The root
-  // Router keeps bare useId (a root remount is an app teardown, not a
-  // traversal).
   const reactId = useId();
   const parentScreen = useContext(ScreenContext);
   // The parent Router's bundle (also read below for the hosted-adoption path).
   const parentStores = useContext(StoreContext);
-  // While the page hydrates, the enclosing screen still renders as "root" and is
-  // renamed one commit later, in place. This Router's driver, scope and zone are
-  // created once, here, so they take the id the screen is about to have. None of
-  // them reaches the markup, so the server's render still matches.
-  const parentEntryId = parentScreen.pendingIdentity?.id ?? parentScreen.id;
-  const routerKey =
-    isNested && parentEntryId ? `_F_${parentStores?.routerKey ?? ""}${parentEntryId}_` : reactId;
+  const { routerKey, zoneEntryId } = resolveRouterIdentity({
+    nested: isNested,
+    rootKey: reactId,
+    parentRouterKey: parentStores?.routerKey,
+    enclosingEntry: parentScreen
+  });
 
   // When the layout marks a content region with <Slot>, the routes live inside
   // it and the rest of `children` is persistent chrome (rendered as-is, with the
@@ -400,7 +381,7 @@ function Router({
       // below).
       deferEntryAdoption: hydrating,
       routerKey: isHosted ? undefined : routerKey,
-      zoneEntryId: isNested && !isHosted ? parentEntryId || undefined : undefined,
+      zoneEntryId,
       // A NESTED browser Router persists its scope across destroy/re-create,
       // keyed by its (entry-id-derived, re-entry-stable) router key: leaving
       // its zone with browser Back destroys the Router, but the zone's history

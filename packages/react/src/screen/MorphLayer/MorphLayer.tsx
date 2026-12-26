@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { registerMorphLayer, type FlemoStores } from "@flemo/core";
+import { MORPH_LAYER_ATTR, registerMorphLayer, type FlemoStores } from "@flemo/core";
 
 export interface MorphLayerProps {
   stores: FlemoStores;
@@ -34,7 +34,7 @@ function MorphLayer({ stores }: MorphLayerProps) {
   return (
     <div
       ref={ref}
-      data-flemo-morph-layer=""
+      {...{ [MORPH_LAYER_ATTR]: "" }}
       aria-hidden="true"
       style={{
         position: "absolute",

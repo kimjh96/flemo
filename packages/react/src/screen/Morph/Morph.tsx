@@ -11,7 +11,13 @@ import {
 
 import { useStore } from "zustand";
 
-import { attachMorph, type MorphTransitionName } from "@flemo/core";
+import {
+  attachMorph,
+  MORPH_SLOT_ATTR,
+  morphAttributes,
+  pinRestingStatus,
+  type MorphTransitionName
+} from "@flemo/core";
 
 import useScreen from "@screen/useScreen";
 
@@ -85,11 +91,8 @@ function Morph({ ref, layoutId, name, as = "div", style, children, ...props }: M
   const stores = useStores();
   const store = navigateStore ?? stores.navigate;
 
-  // A morph inside a RESTING deep screen pins its status, exactly like <Part>:
-  // without the pin every navigation would flip every stacked screen's morphs
-  // through PUSHING→COMPLETED, re-running their registration on elements
-  // nothing can see.
-  const status = useStore(store, (state) => (isPrev ? "COMPLETED" : state.status));
+  // Pinned here too: each status change re-runs the registration effect below.
+  const status = useStore(store, (state) => pinRestingStatus(state.status, isPrev));
 
   const elementRef = useRef<HTMLDivElement | null>(null);
   const setRef = useCallback(
@@ -110,7 +113,7 @@ function Morph({ ref, layoutId, name, as = "div", style, children, ...props }: M
   // lets a screen that was never frozen (a shallow-freeze session, a live
   // previous screen) still take its side of a pop, since nothing else would
   // tell the runtime the transition had begun.
-  // Whether this element is inside a screen at all — see the note below.
+  // Whether this element is inside a screen at all (see core's morphAttributes).
   const owns = !!navigateStore;
 
   useLayoutEffect(() => {
@@ -129,44 +132,19 @@ function Morph({ ref, layoutId, name, as = "div", style, children, ...props }: M
     });
   }, [layoutId, name, owns, store, status, isActive]);
 
-  // WHICH TRANSITION THIS ELEMENT IS ON, said out loud.
-  //
-  // The runtime used to infer it from the nearest `[data-flemo-screen]`
-  // ancestor, which is right for anything written inside a screen and wrong for
-  // SHARED CHROME: a shared bar is rendered as a sibling of the screen scope it
-  // belongs to, so the walk leaves the screen entirely (root Router) or lands on
-  // some enclosing Router's screen (nested). Both ends of a bar-to-bar pair then
-  // resolved to the same non-transitional screen and the pair never moved.
-  //
-  // Structure cannot answer it, so the binding does — it is standing in the
-  // enclosing Screen and simply knows. Same protocol `<Part>` already renders,
-  // for the same reason: the enclosing screen's owner wins inside a screen, the
-  // nearest Router outside one.
-  //
-  // ONLY INSIDE A SCREEN. `navigateStore` is absent in the default screen
-  // context, which is exactly the case of persistent chrome that lives outside
-  // every screen — a mini player beside the <Slot>. That element has no side of
-  // a transition to be on, and the runtime's "no screen at all is a real partner"
-  // rule is what pairs it today. Stamping a status and an active flag there
-  // would answer a question it does not have, and on a pop the answer would be
-  // "arriving".
-  const ownership = owns
-    ? {
-        "data-flemo-transition": transitionName,
-        "data-flemo-router": screenRouterId ?? nearestRouterId ?? undefined
-      }
-    : null;
-
   return createElement(
     as,
-    { "data-flemo-morph-slot": "", style: { display: "contents" } },
+    { [MORPH_SLOT_ATTR]: "", style: { display: "contents" } },
     createElement(
       as,
       {
         ref: setRef,
-        "data-flemo-morph": "",
-        "data-flemo-morph-name": name,
-        ...ownership,
+        ...morphAttributes({
+          name,
+          enclosingScreen: owns
+            ? { transitionName, routerId: screenRouterId ?? nearestRouterId ?? undefined }
+            : null
+        }),
         style,
         ...props
       },

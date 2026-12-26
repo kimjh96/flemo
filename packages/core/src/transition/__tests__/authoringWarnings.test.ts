@@ -8,7 +8,7 @@ import none from "@transition/none";
 import registerTransitionDefinitions from "@transition/registerTransitionDefinitions";
 import { transitionMap } from "@transition/transition";
 
-import { resetDevWarningsForTesting } from "@utils/devWarn";
+import { resetDevWarningsForTesting } from "@utils/authoringWarnings";
 
 import { ACTIVE_ATTR, SCREEN_ATTR, STATUS_ATTR, TRANSITION_ATTR } from "@dom/attributes";
 import attachMorph from "@morph/attachMorph";

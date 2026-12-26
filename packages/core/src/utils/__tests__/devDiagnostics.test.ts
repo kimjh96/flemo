@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import { ModuleKind, ScriptTarget, transpileModule } from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { devWarn } from "@utils/devDiagnostics";
+import { devFail, devWarn } from "@utils/devDiagnostics";
 
 const MESSAGE = "a consumer mistake";
 
@@ -44,5 +44,18 @@ describe("the development gate in a browser, which has no `process`", () => {
 
     expect(() => devWarn(MESSAGE)).not.toThrow();
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe("devFail", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("throws at the call site in development, and lets production carry on", () => {
+    expect(() => devFail(MESSAGE)).toThrow(MESSAGE);
+
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => devFail(MESSAGE)).not.toThrow();
   });
 });

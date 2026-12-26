@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { registerPartLayer, type FlemoStores } from "@flemo/core";
+import { PART_LAYER_ATTR, registerPartLayer, type FlemoStores } from "@flemo/core";
 
 export interface PartLayerProps {
   stores: FlemoStores;
@@ -32,7 +32,7 @@ function PartLayer({ stores }: PartLayerProps) {
   return (
     <div
       ref={ref}
-      data-flemo-part-layer=""
+      {...{ [PART_LAYER_ATTR]: "" }}
       // What is staged here is the COVERED side's copy: the outgoing close icon
       // while its partner's back chevron takes over. The bar the user is left
       // with is the other screen's, and it is in the tree unchanged — so the

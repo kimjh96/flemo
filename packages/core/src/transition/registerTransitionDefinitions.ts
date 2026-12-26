@@ -3,7 +3,7 @@ import { transitionMap } from "@transition/transition";
 
 import type { Transition } from "@transition/typing";
 
-import { warnDepartureNotHidden } from "@utils/devWarn";
+import { warnDepartureNotHidden } from "@utils/authoringWarnings";
 
 import { decoratorMap } from "@transition/decorator/decorator";
 import { morphTransitionMap } from "@transition/morphTransition/morphTransition";

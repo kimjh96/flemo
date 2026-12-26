@@ -2,7 +2,7 @@ import { transitionMap } from "@transition/transition";
 
 import type { Transition, TransitionName } from "@transition/typing";
 
-import { warnUnregistered } from "@utils/devWarn";
+import { warnUnregistered } from "@utils/authoringWarnings";
 
 // The registered transition for a name, falling back to the built-in "none"
 // when the name isn't registered (a consumer referencing a transition it

@@ -1,33 +1,12 @@
 import { type PropsWithChildren } from "react";
 
-import {
-  consumeSelfInducedPop,
-  createBrowserHistoryDriver,
-  createHistoryStore,
-  createNavigateStore,
-  createTransitionStore,
-  markSelfInducedPop
-} from "@flemo/core";
-
-import createScreenStore from "@screen/store";
+import { createHostedScope } from "@flemo/core";
 
 import StoreContext, { type FlemoStores } from "@stores/StoreContext";
 
-// Test helper: a fresh, isolated request-scoped store bundle plus a Provider wrapper, so hooks
-// and components under test resolve the same per-test instances they would inside <Router>.
-export function createTestStores(): FlemoStores {
-  return {
-    history: createHistoryStore(),
-    navigate: createNavigateStore(),
-    transition: createTransitionStore(),
-    screen: createScreenStore(),
-    driver: createBrowserHistoryDriver(),
-    memory: false,
-    markSelfInduced: markSelfInducedPop,
-    consume: consumeSelfInducedPop,
-    life: { alive: true }
-  };
-}
+// A fresh bundle per test, so hooks and components under test resolve the instances they would
+// inside a Router and no state leaks from one test to the next.
+export const createTestStores = createHostedScope;
 
 export function storesWrapper(stores: FlemoStores) {
   return function StoresWrapper({ children }: PropsWithChildren) {

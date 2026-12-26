@@ -13,7 +13,7 @@ import { createPortal, flushSync } from "react-dom";
 
 import {
   animHoldKey,
-  ACTIVE_ATTR,
+  animHoldGroupKey,
   ANIM_HOLD_ATTR,
   blocksActivation,
   commitSharedBarHeight,
@@ -28,18 +28,20 @@ import {
   eagerlyDecodeImages,
   enteringInitialStyle,
   findTransitionPartnerId,
+  getScopeAnimHoldCoordinator,
   guardSwipeTouch,
   heldScreenLevel,
   isKeyboardVisible,
   isReadyForDrag,
-  LAYER_HOST_ATTR,
   layerDimLevel,
+  layerHostAttributes,
   measuredBarMetadata,
   measureScreenSurface,
   nextBarMeasurement,
   observeBarHeight,
   OVERLAY_LEVEL,
   participatesInTransition,
+  pinRestingStatus,
   publishRideBox,
   readBarHeight,
   releaseAnimHold,
@@ -48,12 +50,13 @@ import {
   resolvePartLayer,
   resolveSwipeOptions,
   resolveTransition,
+  screenAttributes,
   screenLevel,
+  sharedBarAttributes,
   sharedBarKey,
+  sharedBarSpacerAttributes,
   startAnimRelease,
-  STATUS_ATTR,
   swipeTouchAction,
-  TRANSITION_ATTR,
   type AnimHoldCoordinator,
   type ScreenHold
 } from "@flemo/core";
@@ -64,7 +67,6 @@ import {
   useLayerHost,
   type LayerOwner
 } from "@screen/LayerContext";
-import getScopeAnimHoldCoordinator from "@screen/scopeAnimHoldCoordinator";
 
 import type { ScreenProps } from "@screen/Screen";
 import ScreenDecorator from "@screen/ScreenDecorator";
@@ -126,17 +128,15 @@ function ScreenMotion({
   // The owning Router's boundary marker (see RouterIdContext) — stamped on
   // the screen and both shared bars so the engine can scope choreography
   // participants to this Router's transition.
-  const routerId = useContext(RouterIdContext);
+  const routerId = useContext(RouterIdContext) ?? undefined;
 
   const index = useHistoryStore((state) => state.index);
   const histories = useHistoryStore((state) => state.histories);
 
-  // A RESTING screen deeper in the stack pins its status subscription to a
-  // constant, so the store's transitional flips never re-render it. Role
-  // changes (a pop making this screen top again) arrive through the history
-  // subscription above, which re-renders and re-evaluates the pin.
+  // Role changes (a pop making this screen top again) arrive through the
+  // history subscription above, which re-renders and re-evaluates the pin.
   const isTopOrTopPrev = participatesInTransition({ isActive, zIndex, index });
-  const status = useNavigateStore((state) => (isTopOrTopPrev ? state.status : "COMPLETED"));
+  const status = useNavigateStore((state) => pinRestingStatus(state.status, !isTopOrTopPrev));
   const dragStatus = useScreenStore((state) => state.dragStatus);
   const replaceTransitionStatus = useScreenStore((state) => state.replaceTransitionStatus);
   const setDragStatus = stores.screen.getState().setDragStatus;
@@ -684,16 +684,8 @@ function ScreenMotion({
     // createAnimHoldCoordinator); for push/replace it delegates straight to
     // scheduleAnimHoldRelease, so their timing is unchanged. The release
     // callback and the decode-wait scope are exactly as before.
-    //
-    // The group key appends the transition task id so consecutive pops reusing
-    // the same hold key can never blend into one group. Safe to read
-    // imperatively: the controller sets the status and the task id in the same
-    // synchronous block (see createNavigationController), so when this effect
-    // observes the transition both participants read the same id.
-    const transitionTaskId = stores.navigate.getState().transitionTaskId;
-    const groupKey = transitionTaskId === null ? key : `${key}#${transitionTaskId}`;
     return coordinatorRef.current!.join(
-      groupKey,
+      animHoldGroupKey(key, stores.navigate.getState().transitionTaskId),
       () =>
         releaseAnimHold({
           elements: {
@@ -734,6 +726,7 @@ function ScreenMotion({
     zIndex
   ]);
 
+  const heldTransition = { transitionName, status, isActive, animHold: holdAttr };
   const initialStyle = enteringInitialStyle({ initial, isActive, status, hold: holdAttr });
 
   return (
@@ -780,13 +773,7 @@ function ScreenMotion({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
         onLostPointerCapture={handleLostPointerCapture}
-        data-flemo-screen={id}
-        data-flemo-router={routerId ?? undefined}
-        data-flemo-transition={transitionName}
-        data-flemo-status={status}
-        data-flemo-active={isActive ? "true" : "false"}
-        data-flemo-anim-hold={holdAttr}
-        data-flemo-park-head={parkHead ? "true" : undefined}
+        {...screenAttributes({ ...heldTransition, id, routerId, parkHead })}
         style={{
           display: "flex",
           flexDirection: "column",
@@ -827,7 +814,7 @@ function ScreenMotion({
         {sharedTopBar && (
           <div
             ref={sharedTopBarSpacerRef}
-            data-flemo-bar-spacer="app"
+            {...sharedBarSpacerAttributes("app")}
             style={{
               width: "100%",
               minHeight: sharedTopBarHeight
@@ -860,7 +847,7 @@ function ScreenMotion({
         {sharedBottomBar && (
           <div
             ref={sharedBottomBarSpacerRef}
-            data-flemo-bar-spacer="nav"
+            {...sharedBarSpacerAttributes("nav")}
             style={{
               display: keyboardVisible ? "none" : undefined,
               width: "100%",
@@ -890,15 +877,13 @@ function ScreenMotion({
       {sharedTopBar && (
         <div
           ref={attachSharedTopBar}
-          data-flemo-bar="app"
-          data-flemo-bar-id={sharedTopBarId}
-          data-flemo-bar-id-type={sharedTopBarId === undefined ? undefined : typeof sharedTopBarId}
-          data-flemo-router={routerId ?? undefined}
-          data-flemo-bar-transition={transitionName}
-          data-flemo-bar-status={status}
-          data-flemo-bar-active={isActive ? "true" : "false"}
-          data-flemo-bar-riding={rideTopBar ? "true" : "false"}
-          data-flemo-anim-hold={holdAttr}
+          {...sharedBarAttributes({
+            ...heldTransition,
+            slot: "app",
+            id: sharedTopBarId,
+            routerId,
+            riding: rideTopBar
+          })}
           style={{
             position: screenPosition,
             top: !hideStatusBar ? statusBarHeight : 0,
@@ -912,17 +897,13 @@ function ScreenMotion({
       {sharedBottomBar && (
         <div
           ref={attachSharedBottomBar}
-          data-flemo-bar="nav"
-          data-flemo-bar-id={sharedBottomBarId}
-          data-flemo-bar-id-type={
-            sharedBottomBarId === undefined ? undefined : typeof sharedBottomBarId
-          }
-          data-flemo-router={routerId ?? undefined}
-          data-flemo-bar-transition={transitionName}
-          data-flemo-bar-status={status}
-          data-flemo-bar-active={isActive ? "true" : "false"}
-          data-flemo-bar-riding={rideBottomBar ? "true" : "false"}
-          data-flemo-anim-hold={holdAttr}
+          {...sharedBarAttributes({
+            ...heldTransition,
+            slot: "nav",
+            id: sharedBottomBarId,
+            routerId,
+            riding: rideBottomBar
+          })}
           style={{
             display: keyboardVisible ? "none" : undefined,
             position: screenPosition,
@@ -950,7 +931,7 @@ function ScreenMotion({
         element, and it is rendered where it is needed.
       */}
       {decorator && !decoratorGoesOut && (
-        <ScreenDecorator ref={decoratorRef} data-flemo-anim-hold={holdAttr} />
+        <ScreenDecorator ref={decoratorRef} {...{ [ANIM_HOLD_ATTR]: holdAttr }} />
       )}
       {/*
         THE DIM, FOLLOWED OUT.
@@ -975,7 +956,7 @@ function ScreenMotion({
         ? createPortal(
             <ScreenDecorator
               ref={decoratorRef}
-              data-flemo-anim-hold={holdAttr}
+              {...{ [ANIM_HOLD_ATTR]: holdAttr }}
               style={{ zIndex: layerDimLevel(zIndex) }}
             />,
             layerHostTarget
@@ -1006,13 +987,7 @@ function ScreenMotion({
       {!inheritedLayerHost && (
         <div
           ref={setLayerHost}
-          {...{
-            [LAYER_HOST_ATTR]: "",
-            [TRANSITION_ATTR]: transitionName,
-            [STATUS_ATTR]: status,
-            [ACTIVE_ATTR]: isActive ? "true" : "false",
-            [ANIM_HOLD_ATTR]: holdAttr
-          }}
+          {...layerHostAttributes(heldTransition)}
           style={{
             position: "absolute",
             inset: 0,

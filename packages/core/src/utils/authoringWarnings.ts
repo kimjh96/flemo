@@ -13,24 +13,8 @@
 // for it, and the detail's header simply appeared instead of animating. The
 // attribute was on the element, the name was spelled right, and nothing in any
 // build said a word.
-//
-// The library's own build preserves `process.env.NODE_ENV` (see the `define` in
-// vite.config.mts), so the CONSUMER's bundler decides, exactly as
-// `@flemo/react`'s devDiagnostics does.
-declare const process: { env: { NODE_ENV?: string } };
 
-// Read the expression itself, never `typeof process` first. Vite and webpack
-// replace `process.env.NODE_ENV` with a string but provide no `process`, so a
-// `typeof` guard is false in their dev servers and silences every warning. The
-// read throws only where nothing replaced it and no `process` exists (a page
-// loading the module unbundled), and that page counts as production.
-const isDevEnvironment = (): boolean => {
-  try {
-    return process.env.NODE_ENV !== "production";
-  } catch {
-    return false;
-  }
-};
+import { devWarn } from "@utils/devDiagnostics";
 
 /**
  * Names already reported, so a lookup on every frame of every transition cannot
@@ -43,21 +27,10 @@ export const resetDevWarningsForTesting = (): void => {
   said.clear();
 };
 
-/**
- * The gate, the dedupe and the destination, in one place.
- *
- * Every report below used to carry its own copy of these four lines, which is
- * one copy per report to keep in step: a warning that forgot the environment
- * check would ship to production, and one that forgot the set would fire on
- * every frame of every transition. The console IS the destination for all of them,
- * because each fires only on a consumer's own misconfiguration, which flemo
- * cannot fix for them, and only in development.
- */
 const sayOnce = (key: string, message: string): void => {
-  if (!isDevEnvironment() || typeof console === "undefined") return;
   if (said.has(key)) return;
   said.add(key);
-  console.error(message);
+  devWarn(message);
 };
 
 /**
@@ -70,7 +43,7 @@ const sayOnce = (key: string, message: string): void => {
 export const warnUnregistered = (kind: string, name: string, remedy: string): void =>
   sayOnce(
     `${kind}:${name}`,
-    `[flemo] No ${kind} is registered under "${name}", so nothing was applied. ${remedy}`
+    `No ${kind} is registered under "${name}", so nothing was applied. ${remedy}`
   );
 
 /**
@@ -87,7 +60,7 @@ export const warnUnregistered = (kind: string, name: string, remedy: string): vo
 export const warnUnknownEasing = (value: string): void =>
   sayOnce(
     `easing:${value}`,
-    `[flemo] "${value}" is not an easing flemo or CSS knows, so \`ease\` was used instead. ` +
+    `"${value}" is not an easing flemo or CSS knows, so \`ease\` was used instead. ` +
       "Pass a cubic-bezier tuple, one of flemo's named eases, or any CSS easing " +
       "(`ease-out`, `cubic-bezier(...)`, `steps(...)`, `linear(...)`)."
   );
@@ -112,7 +85,7 @@ export const warnUnknownEasing = (value: string): void =>
 export const warnDepartureNotHidden = (name: string, opacity: unknown): void =>
   sayOnce(
     `morph-exit:${name}`,
-    `[flemo] The morph "${name}" keeps the element on the old screen visible: its \`exit\` variant ends with ` +
+    `The morph "${name}" keeps the element on the old screen visible: its \`exit\` variant ends with ` +
       `${opacity === undefined ? "no opacity" : `opacity ${String(opacity)}`}, and the element on the old screen ` +
       "stays at that style for the whole transition. Every preset ends `exit` at `opacity: 0`. Any other " +
       "value keeps rendering the element you are moving away from, which a push usually covers and a pop reveals."
@@ -131,10 +104,8 @@ export const warnDepartureNotHidden = (name: string, opacity: unknown): void =>
 export const warnCameraOverridesScreen = (name: string, transitionName: string): void =>
   sayOnce(
     `morph-camera:${name}:${transitionName}`,
-    `[flemo] The morph "${name}" sets \`carry: "screen"\`, and the screen transition ` +
+    `The morph "${name}" sets \`carry: "screen"\`, and the screen transition ` +
       `"${transitionName}" moves the screen itself. While the morph runs, \`carry: "screen"\` replaces ` +
       "that movement instead of adding to it, so the transition's own movement is lost. Use " +
       '`carry: "screen"` with a transition that keeps the screen still (`none`, or one that only fades).'
   );
-
-export default warnUnregistered;

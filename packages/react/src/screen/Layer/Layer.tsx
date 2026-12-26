@@ -2,15 +2,7 @@ import { type PropsWithChildren } from "react";
 
 import { createPortal } from "react-dom";
 
-import {
-  ACTIVE_ATTR,
-  ANIM_HOLD_ATTR,
-  LAYER_OWNER_ATTR,
-  LAYER_SLOT_ATTR,
-  layerSlotLevel,
-  STATUS_ATTR,
-  TRANSITION_ATTR
-} from "@flemo/core";
+import { layerSlotAttributes, layerSlotLevel } from "@flemo/core";
 
 import { useLayerHost, useLayerOwner } from "@screen/LayerContext";
 
@@ -61,18 +53,14 @@ function Layer({ children }: LayerProps) {
   return createPortal(
     <div
       ref={owner.registerSlot}
-      {...{ [LAYER_SLOT_ATTR]: "", [LAYER_OWNER_ATTR]: owner.screenId }}
-      {...(owner.rendersHost
-        ? // The host is this screen's own and already rides this transition. Riding
-          // here too would compose the two transforms and send the overlay
-          // twice as far as the screen it belongs to.
-          {}
-        : {
-            [TRANSITION_ATTR]: owner.transitionName,
-            [STATUS_ATTR]: owner.status,
-            [ACTIVE_ATTR]: owner.isActive ? "true" : "false",
-            [ANIM_HOLD_ATTR]: owner.animHold
-          })}
+      {...layerSlotAttributes({
+        ownerId: owner.screenId,
+        ownerRendersHost: owner.rendersHost,
+        transitionName: owner.transitionName,
+        status: owner.status,
+        isActive: owner.isActive,
+        animHold: owner.animHold
+      })}
       style={{
         // A box, deliberately. The slot animates, and an animating box is a
         // containing block for `position: fixed` children — which would be a

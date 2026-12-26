@@ -9,7 +9,7 @@ import {
   namedEasePoints
 } from "@transition/easing";
 
-import { resetDevWarningsForTesting } from "@utils/devWarn";
+import { resetDevWarningsForTesting } from "@utils/authoringWarnings";
 
 // AN AUTHORED EASING IS EITHER UNDERSTOOD OR REPORTED, never quietly replaced.
 //
