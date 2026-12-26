@@ -1,17 +1,23 @@
 // Development-only diagnostics for consumer mistakes flemo can detect but must
 // never crash a production app over.
 //
-// The gate is the bundler-substituted `process.env.NODE_ENV`, guarded by a
-// `typeof` check so an unbundled browser context (no `process`) reads as
-// production instead of throwing a ReferenceError. The library's own build
-// preserves the expression rather than folding it to "production" (see the
-// `define` in vite.config.mts), so the CONSUMER's bundler decides.
-// `process` is not in the DOM lib and this package pulls no node types into
-// its published typings, so declare the single field the gate reads.
-declare const process: { env?: { NODE_ENV?: string } } | undefined;
+// The library's own build preserves `process.env.NODE_ENV` rather than folding
+// it to "production" (see the `define` in vite.config.mts), so the CONSUMER's
+// bundler decides. `process` is not in the DOM lib and this package pulls no
+// node types into its published typings, so declare the single field it reads.
+declare const process: { env: { NODE_ENV?: string } };
 
+// Read the expression itself, never `typeof process` first. Vite and webpack
+// replace `process.env.NODE_ENV` with a string but provide no `process`, so a
+// `typeof` guard is false in their dev servers and silences every diagnostic.
+// The read throws only where nothing replaced it and no `process` exists (a
+// page loading the module unbundled), and that page counts as production.
 function isDevEnvironment(): boolean {
-  return typeof process !== "undefined" && process?.env?.NODE_ENV !== "production";
+  try {
+    return process.env.NODE_ENV !== "production";
+  } catch {
+    return false;
+  }
 }
 
 // A recoverable mistake: report it loudly in development, then carry on. Used
