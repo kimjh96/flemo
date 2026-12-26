@@ -238,7 +238,12 @@ describe("the trace across a page load", () => {
 
   it("writes the trace when the page goes away, and not while a transition runs", async () => {
     const a = mountScreen("a");
+    // Only the page going away may write here. The periodic save is armed on a
+    // clock that never moves, because a slow machine can take longer than its
+    // 4 s interval to get through the two transitions below.
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     attach();
+    vi.useRealTimers();
     await settle();
     await move([a]);
 
