@@ -37,6 +37,7 @@ import {
 } from "@dom/attributes";
 
 import { sharedBarsMatch, type SharedBarPresenceLike } from "@screen/computeBarRiding";
+import { SWIPE_SCROLL_LIMIT_PX } from "@screen/isReadyForDrag";
 
 import { resolveDecoratorTiming } from "@transition/decorator/resolveDecoratorTiming";
 import {
@@ -1010,9 +1011,11 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
     partEls = { current: [], prev: [] };
   };
 
+  const isViewportScrolled = () => config.getViewportScrollHeight() > SWIPE_SCROLL_LIMIT_PX;
+
   const beginSwipe = async (event: PointerEvent) => {
     const swipe = swipeOf();
-    if (!swipe || config.getViewportScrollHeight() > 10) {
+    if (!swipe || isViewportScrolled()) {
       isTouchPrevented = false;
       return;
     }
@@ -1300,8 +1303,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
 
   const continueSwipe = (event: PointerEvent) => {
     const swipe = swipeOf();
-    if (!swipe || !swipeActive || swipeStartPromise || config.getViewportScrollHeight() > 10)
-      return;
+    if (!swipe || !swipeActive || swipeStartPromise || isViewportScrolled()) return;
 
     const { scope, decorator } = config.getElements();
     const decoratorDef = config.getDecorator();
@@ -1860,7 +1862,7 @@ export default function createSwipeController(config: SwipeControllerConfig): Sw
 
   const pointerMove = (event: PointerEvent) => {
     if (event.pointerId !== activePointerId) return;
-    if (config.getViewportScrollHeight() > 10) return;
+    if (isViewportScrolled()) return;
 
     if (swipeActive) {
       updateSwipeVelocity(event);

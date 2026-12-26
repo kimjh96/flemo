@@ -13,7 +13,7 @@ Import public APIs from `@flemo/core`; the barrel's internal aliases are impleme
 | History | `createHistoryStore`, `seedInitialHistory`, `ensureWindowHistoryState`, `seedRouterEntry`, `createHistorySync`, `ensureScopeHistorySync`, `releaseScopeHistorySync`, `createBrowserHistoryDriver`, `createMemoryHistoryDriver` |
 | Navigation | `createNavigateStore`, `markSelfInducedPop`, `consumeSelfInducedPop`, `createSelfPopGuard`, `createNavigationController` |
 | Step navigation | `createStepController`, `readStepParams`, `appendParamsQuery`, `subscribeStepParamsRestore` |
-| Router and screen state | `createRouterScope`, `adoptEntryIdentity`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode` |
+| Router and screen state | `createRouterScope`, `adoptEntryIdentity`, `createScreenStore`, `createScreenSelector`, `computeScreenFreeze`, `computeScreenFreezeMode`, `participatesInTransition`, `findTransitionPartnerId`, `blocksActivation`, `isReadyForDrag` |
 | Transition definitions | `createTransition`, `createRawTransition`, `transitionMap`, `resolveTransition`, `createTransitionStore` |
 | Decorator definitions | `createDecorator`, `createRawDecorator`, `decoratorMap`, `resolveDecoratorTiming` |
 | Part definitions | `createPartTransition`, `createRawPartTransition`, `partTransitionMap` |
@@ -32,7 +32,7 @@ Associated store, controller, history, transition, registration, option, and lif
 | Engine and swipe | `createTransitionEngine` and its lifecycle types; `createSwipeController` and its configuration and element types |
 | Shared elements | `attachMorph`, `AttachMorphOptions`, `registerMorphLayer`, `beginMorphSwipe`, `MorphSwipe` |
 | Part layers | `registerPartLayer`, `resolvePartLayer` |
-| Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `computeBarRiding`, `sharedBarsMatch` |
+| Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `resolveAnimHold`, `parkSurvivesRelease`, `resolveContentSettle`, `computeBarRiding`, `sharedBarsMatch` |
 | Measurement and geometry | `observeBarHeight`, `readBarHeight`, `publishRideBox`, `percentRatio`, `resolveRideTarget`, `rideLength`, `RIDE_HEIGHT_VAR`, `observeViewportScrollHeight` |
 | Swipe options and settlement | `resolveSwipeOptions`, `DEFAULT_COMMIT_FRACTION`, `DEFAULT_COMMIT_VELOCITY`, `swipeSettleSeconds`, `MIN_SETTLE_SECONDS`, and associated input and result types |
 

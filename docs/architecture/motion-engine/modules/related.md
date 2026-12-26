@@ -3,6 +3,11 @@
 | Module | Responsibility |
 | --- | --- |
 | `screen/animStartAnchor.ts` | `animHoldKey`, `scheduleAnimHoldRelease`, decode readiness, render-settle gating, and `createAnimHoldCoordinator`. |
+| `screen/transitionPartner.ts` | Which screens take part in a transition, and which screen is the other side of the pair. |
+| `screen/resolveAnimHold.ts` | Which form a hold takes (`true`, `park`, `park-under`, `park-over`) and whether its park pose may continue into the head. |
+| `screen/resolveContentSettle.ts` | When the render-settle gate applies to a screen, and its waits and thresholds. |
+| `screen/isReadyForDrag.ts` | Whether a screen may start a swipe, and the viewport scroll limit shared with the swipe controller. |
+| `screen/blocksActivation.ts` | Whether a click on a moving screen is swallowed. |
 | `screen/pendingNetwork.ts` | Running request accounting that distinguishes loading from completed work without consumer declarations. |
 | `transition/gestureScrub.ts` | Stages, scrubs, and settles paused gesture-driven animations for screens, bars, dim, and parts. |
 | `transition/variantMotion.ts` | `resolveVariantMotion`: the single source for variant `{from, to, via, duration, delay, ease}` values. |

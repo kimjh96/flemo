@@ -75,6 +75,30 @@ export function eagerlyDecodeImages(scope: HTMLElement | null): void {
   }
 }
 
+export interface ContentSettleOptions {
+  // How long to wait for a CONTENT wave to show up at all before giving up
+  // and starting the motion (a screen with nothing pending must not pay).
+  firstWaitMs: number;
+  // Hard bound on the whole wait.
+  capMs: number;
+  // How long to give this screen's mount effects to issue their requests
+  // before concluding that nothing is loading.
+  graceMs: number;
+  // Added nodes that make a batch count as content rather than the shell's
+  // own skeleton commits, which land immediately and would otherwise satisfy
+  // the gate before any data exists.
+  minNodes: number;
+  // RENDER-settle mode: wait only for the mount RENDER to quiesce (the
+  // commit storm to stop), NOT for running data. The original gate waited
+  // for requests to land — a ~300ms-plus floor (React throttles suspense
+  // reveals to fallback+300ms) that read as a dead tap. The device-measured
+  // jank, though, is the RENDER blocking the opening, not the data (async,
+  // deferred to rest anyway). So this mode releases as soon as the render
+  // settles: a light screen releases in ~1 frame (no felt delay), a heavy
+  // one after its render finishes (adaptive), and neither waits on the wire.
+  renderSettleOnly?: boolean;
+}
+
 export interface AnimHoldReleaseOptions {
   // Extra vsyncs to hold beyond the standard two-frame anchor. A PARKED screen
   // (pre-rasterizing at its destination under a cover) needs more than one
@@ -109,29 +133,7 @@ export interface AnimHoldReleaseOptions {
   // destination arrives complete instead of assembling under the eye.
   // Bounded twice: `contentWaitMs` for the first mutation to show up at all,
   // and `contentCapMs` for the whole wait.
-  contentSettle?: {
-    // How long to wait for a CONTENT wave to show up at all before giving up
-    // and starting the motion (a screen with nothing pending must not pay).
-    firstWaitMs: number;
-    // Hard bound on the whole wait.
-    capMs: number;
-    // How long to give this screen's mount effects to issue their requests
-    // before concluding that nothing is loading.
-    graceMs: number;
-    // Added nodes that make a batch count as content rather than the shell's
-    // own skeleton commits, which land immediately and would otherwise satisfy
-    // the gate before any data exists.
-    minNodes: number;
-    // RENDER-settle mode: wait only for the mount RENDER to quiesce (the
-    // commit storm to stop), NOT for running data. The original gate waited
-    // for requests to land — a ~300ms-plus floor (React throttles suspense
-    // reveals to fallback+300ms) that read as a dead tap. The device-measured
-    // jank, though, is the RENDER blocking the opening, not the data (async,
-    // deferred to rest anyway). So this mode releases as soon as the render
-    // settles: a light screen releases in ~1 frame (no felt delay), a heavy
-    // one after its render finishes (adaptive), and neither waits on the wire.
-    renderSettleOnly?: boolean;
-  };
+  contentSettle?: ContentSettleOptions;
 }
 
 // Schedules the READINESS of a held animation after the screen's first painted
