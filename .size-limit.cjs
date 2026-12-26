@@ -64,7 +64,17 @@ module.exports = [
     // which is not cheaper: every property left out of it is a transition that
     // lays its contents out on every frame instead. This entry buys frames
     // with bytes on purpose.
-    limit: "64 KB",
+    //
+    // 64.28 kB on 2026-12-26, from moving the framework-neutral half of the
+    // React binding here. main was already at 62.00 kB, 97% of the budget. The
+    // bytes changed packages more than they grew: since main, core gained
+    // 2,278 bytes and @flemo/react lost 1,261, and the two bundled together,
+    // which is what an app downloads, went from 67.79 to 68.48 kB. The rest is
+    // the names and input objects a rule needs once another package calls it.
+    //
+    // Re-based to 69 KB, the ~7% headroom of the earlier steps. The React
+    // budget below goes down with it, so the binding cannot grow back unseen.
+    limit: "69 KB",
     gzip: true
   },
   // The morph runtime, measured as its own reachable graph. It is a real
@@ -109,7 +119,10 @@ module.exports = [
     // 8 KB to lock that shrink in. `<Morph>` and its transition layer put it at
     // 8.0 kB — twenty lines of binding plus the layer a Router renders, since
     // everything else about a morph is core's. Re-based to 9 KB.
-    limit: "9 KB",
+    //
+    // 7.65 kB on 2026-12-26, once its framework-neutral rules moved to core
+    // (see that entry). Tightened to 8 KB to lock that shrink in.
+    limit: "8 KB",
     gzip: true,
     // peers + workspace dep, already excluded by Vite externals, but list
     // them here too so size-limit doesn't try to resolve and bundle them
