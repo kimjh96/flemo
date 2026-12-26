@@ -1,5 +1,11 @@
 # @flemo/devtools
 
+## 0.10.3
+
+### Patch Changes
+
+- [`cfca8f0`](https://github.com/kimjh96/flemo/commit/cfca8f008dc53d2d9d30e57826ab302e1832476a) Keep the devtools panel's verdict and failed preconditions up to date while it is open. A tab that was hidden, or a transition recorded without a saved trace, used to leave the old text in place.
+
 ## 0.10.2
 
 ### Patch Changes
