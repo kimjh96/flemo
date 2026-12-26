@@ -568,6 +568,92 @@ describe("createArrivalHold", () => {
     scope.remove();
   });
 
+  it.each([
+    [
+      "setProperty",
+      (box: HTMLElement) => box.style.setProperty("width", "10px"),
+      "color: red; opacity: 0.5; width: 10px;"
+    ],
+    ["removeProperty", (box: HTMLElement) => box.style.removeProperty("opacity"), "color: red;"],
+    [
+      "a property after setAttribute in the same task",
+      (box: HTMLElement) => {
+        box.setAttribute("style", "top: 1px;");
+        box.style.width = "10px";
+      },
+      "top: 1px; width: 10px;"
+    ]
+  ])("writes on the app's own latest value through %s", async (_, write, landed) => {
+    const { scope, box } = buildBox("color: red;");
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+    write(box);
+    await observerFlush();
+    expect(box.getAttribute("style")).toBe("color: red;");
+
+    release();
+    expect(box.getAttribute("style")).toBe(landed);
+    scope.remove();
+  });
+
+  // An app's own style observer hears the hold's reverts too. Anything the
+  // hold writes in answer to that observer comes back to it, forever, inside
+  // one microtask checkpoint: the page freezes (#599).
+  it.each([
+    [
+      "reads the style",
+      (box: HTMLElement) => expect(box.style.getPropertyValue("--h")).toBe("2px")
+    ],
+    ["writes what is already there", (box: HTMLElement) => (box.style.color = "red")],
+    ["removes what is not there", (box: HTMLElement) => box.style.removeProperty("top")]
+  ])("notifies an app observer once when it %s", async (_, react) => {
+    const { scope, box } = buildBox("color: red; --h: 1px;");
+    const release = createArrivalHold(scope);
+    // Ends the loop so a failure reports instead of hanging the run. Any count
+    // above the expected one would do.
+    const LOOP_CAP = 20;
+    let calls = 0;
+    const observer = new MutationObserver(() => {
+      calls += 1;
+      if (calls === LOOP_CAP) observer.disconnect();
+      react(box);
+    });
+    observer.observe(box, { attributeFilter: ["style"] });
+
+    box.style.setProperty("--h", "2px");
+    await observerFlush();
+
+    expect(calls).toBe(1);
+    expect(box.getAttribute("style")).toBe("color: red; --h: 1px;");
+    observer.disconnect();
+    release();
+    expect(box.getAttribute("style")).toBe("color: red; --h: 2px;");
+    scope.remove();
+  });
+
+  it("keeps the style object the platform's own while it is held", async () => {
+    const { scope, box } = buildBox("color: red;");
+    const cached = box.style;
+    const release = createArrivalHold(scope);
+
+    box.style.opacity = "0.5";
+    await observerFlush();
+
+    expect(box.style).toBe(cached);
+    expect(box.style).toBeInstanceOf(CSSStyleDeclaration);
+    expect("color" in box.style).toBe(true);
+    const { getPropertyValue } = CSSStyleDeclaration.prototype;
+    expect(getPropertyValue.call(box.style, "color")).toBe("red");
+    // A reference from before the hold writes on the app's latest value too.
+    cached.width = "10px";
+    await observerFlush();
+    release();
+    expect(box.getAttribute("style")).toBe("color: red; opacity: 0.5; width: 10px;");
+    scope.remove();
+  });
+
   it("holds a whole-declaration assignment and lands on it", async () => {
     const { scope, box } = buildBox("color: red;");
     const release = createArrivalHold(scope);
@@ -628,13 +714,16 @@ describe("createArrivalHold", () => {
   it("hands the element back untouched at release", async () => {
     const { scope, box } = buildBox();
     const release = createArrivalHold(scope);
+    // Compared as booleans: printing the bare prototype on a failure throws.
+    const native = Object.getPrototypeOf(box.style);
+    const isNative = () => Object.getPrototypeOf(box.style) === native;
 
     box.style.opacity = "0.5";
     await observerFlush();
-    expect(Object.hasOwn(box, "style")).toBe(true);
+    expect(isNative()).toBe(false);
 
     release();
-    expect(Object.hasOwn(box, "style")).toBe(false);
+    expect(isNative()).toBe(true);
     expect(Object.hasOwn(box, "removeAttribute")).toBe(false);
     scope.remove();
   });
