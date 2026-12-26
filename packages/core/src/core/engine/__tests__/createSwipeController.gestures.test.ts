@@ -72,10 +72,12 @@ const flush = () =>
 describe("createSwipeController gesture paths", () => {
   let dom: ReturnType<typeof buildDom>;
   let onSwipeStart: ReturnType<typeof vi.fn>;
+  let onSwipe: ReturnType<typeof vi.fn>;
   let config: SwipeControllerConfig;
 
   const buildConfig = (direction: "x" | "y"): SwipeControllerConfig => {
     onSwipeStart = vi.fn(async () => true);
+    onSwipe = vi.fn(() => 0);
     return {
       getTransition: () =>
         ({
@@ -85,7 +87,7 @@ describe("createSwipeController gesture paths", () => {
           swipe: {
             direction: direction,
             onStart: onSwipeStart,
-            onMove: vi.fn(() => 0),
+            onMove: onSwipe,
             onEnd: vi.fn(async () => false)
           }
         }) as unknown as Transition,
@@ -161,6 +163,28 @@ describe("createSwipeController gesture paths", () => {
     c.pointerMove(event({ clientX: 40 }));
     await flush();
     expect(onSwipeStart).not.toHaveBeenCalled();
+  });
+
+  it("drops a move still waiting for its frame when the keyboard opens mid-swipe", async () => {
+    config = buildConfig("x");
+    let viewportShortfall = 0;
+    config.getViewportScrollHeight = () => viewportShortfall;
+    const c = createSwipeController(config);
+    c.pointerDown(event({ target: dom.scope }));
+    c.pointerMove(event({ clientX: 40 }));
+    await flush();
+    onSwipe.mockClear();
+
+    c.pointerMove(event({ clientX: 80 }));
+    viewportShortfall = 100;
+    await flush();
+    expect(onSwipe).not.toHaveBeenCalled();
+
+    // The swipe was live all along: the same move follows once the keyboard is gone.
+    viewportShortfall = 0;
+    c.pointerMove(event({ clientX: 80 }));
+    await flush();
+    expect(onSwipe).toHaveBeenCalledTimes(1);
   });
 
   it("begins a y-swipe from inside a scrollable only when it sits at its top edge", async () => {
