@@ -44,7 +44,7 @@ function buildHarness(overrides: Partial<ScreenContextProps> = {}) {
 }
 
 describe("ScreenMotion chrome rendering", () => {
-  it("reserves status-bar and system-navigation space with the configured colors", () => {
+  it("reserves status-bar and system-navigation space and paints each at its own edge", () => {
     const { container } = render(
       <Screen
         statusBarHeight="20px"
@@ -59,10 +59,18 @@ describe("ScreenMotion chrome rendering", () => {
 
     const statusBar = container.querySelector<HTMLElement>('div[style*="min-height: 20px"]');
     expect(statusBar).not.toBeNull();
-    expect((statusBar!.firstElementChild as HTMLElement).style.backgroundColor).toBe("red");
+    expect((statusBar!.firstElementChild as HTMLElement).style).toMatchObject({
+      backgroundColor: "red",
+      position: "fixed",
+      top: "0px"
+    });
     const systemBar = container.querySelector<HTMLElement>('div[style*="min-height: 10px"]');
     expect(systemBar).not.toBeNull();
-    expect((systemBar!.firstElementChild as HTMLElement).style.backgroundColor).toBe("blue");
+    expect((systemBar!.firstElementChild as HTMLElement).style).toMatchObject({
+      backgroundColor: "blue",
+      position: "fixed",
+      bottom: "0px"
+    });
   });
 
   it("hides the chrome when hideStatusBar / hideSystemNavigationBar are set", () => {
