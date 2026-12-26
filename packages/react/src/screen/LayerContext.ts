@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, type RefCallback } from "react";
 
 import type { AnimHoldValue, NavigateStatus } from "@flemo/core";
 
@@ -98,7 +98,7 @@ export interface LayerOwner {
    * The dim copy exists only while a slot does. Rendered unconditionally it
    * would paint over the shared bars for every transition, overlay or not.
    */
-  registerSlot: (element: HTMLElement | null) => void;
+  registerSlot: RefCallback<HTMLElement>;
 }
 
 const LayerOwnerContext = createContext<LayerOwner | null>(null);

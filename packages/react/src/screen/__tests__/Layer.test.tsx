@@ -323,6 +323,28 @@ describe("Layer", () => {
     expect(host(container)!.contains(decorators()[0]!)).toBe(false);
   });
 
+  it("keeps the decorator over the sheet still open when another one closes", () => {
+    const page = (dialogOpen: boolean) => (
+      <Screen>
+        <Layer>
+          <div data-testid="sheet" />
+        </Layer>
+        {dialogOpen && (
+          <Layer>
+            <div data-testid="dialog" />
+          </Layer>
+        )}
+      </Screen>
+    );
+    const { container, rerender } = render(page(true), { wrapper: harness({ zIndex: 2 }) });
+    expect(slots(container)).toHaveLength(2);
+
+    rerender(page(false));
+
+    expect(slots(container)).toHaveLength(1);
+    expect(container.querySelector("[data-flemo-decorator]")!.parentElement).toBe(host(container));
+  });
+
   it("orders two screens' overlays by their screens, not by which mounted first", () => {
     // Mounted deepest-first on purpose: portal insertion order would give the
     // opposite answer, which is exactly the bug a single shared host has.

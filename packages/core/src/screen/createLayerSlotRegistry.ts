@@ -1,9 +1,10 @@
 export interface LayerSlotRegistry {
   /**
-   * Take a slot that mounted, or null for one that left, and answer whether the
-   * screen still has an overlay in the layer host.
+   * Take a slot that mounted, and return what to call when that slot leaves. A
+   * screen can hold several overlays, so one leaving must not take the others
+   * with it.
    */
-  register: (element: HTMLElement | null) => boolean;
+  register: (element: HTMLElement) => () => void;
 }
 
 /**
@@ -11,13 +12,18 @@ export interface LayerSlotRegistry {
  * drawn there only while it does, because one drawn there without an overlay
  * would cover the shared bars on every transition.
  */
-export default function createLayerSlotRegistry(): LayerSlotRegistry {
+export default function createLayerSlotRegistry(
+  onChange: (hasLayerSlot: boolean) => void
+): LayerSlotRegistry {
   const slots = new Set<HTMLElement>();
   return {
     register: (element) => {
-      if (element) slots.add(element);
-      else slots.clear();
-      return slots.size > 0;
+      slots.add(element);
+      onChange(true);
+      return () => {
+        slots.delete(element);
+        onChange(slots.size > 0);
+      };
     }
   };
 }
