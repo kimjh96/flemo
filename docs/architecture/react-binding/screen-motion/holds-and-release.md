@@ -4,9 +4,9 @@
 
 Compute `holdKey = animHoldKey(...)` during render. Use render-phase `setAnimRelease` so hold and status attributes land in one commit, including for Activity-unfrozen screens. Reset the imperative-release and park-head refs when the hold key changes. `releasedKeyRef` preserves an imperatively released hold during interleaved renders, even before React state reconciles.
 
-`holdAttr` selects `true / park / park-under / park-over`. Park variants require the partner screen's registered opaque surface. An inactive participant uses `park`; an active PUSHING or REPLACING participant selects `park-over` or `park-under` through the live platform profile. `park-under` sinks the outer container to `zIndex - 1`; its ordinary stack position is `zIndex + 1`.
+Core's `resolveAnimHold` selects `holdAttr`: `true / park / park-under / park-over`. Park variants require the partner screen's registered opaque surface. An inactive participant uses `park`; an active PUSHING or REPLACING participant selects `park-over` or `park-under` through the live platform profile. `park-under` sinks the outer container to `zIndex - 1`; its ordinary stack position is `zIndex + 1`.
 
-Remember park-head eligibility for the current hold key when the hold uses `park` or `park-over`. Keep `data-flemo-park-head` through release while that key remains current. Do not grant it for `park-under`: restoring the container's stack position removes that variant's concealment.
+Remember park-head eligibility for the current hold key when core's `parkSurvivesRelease` accepts the hold (`park` or `park-over`). Keep `data-flemo-park-head` through release while that key remains current. Do not grant it for `park-under`: restoring the container's stack position removes that variant's concealment.
 
 ## Release coordination and settling
 
@@ -14,10 +14,10 @@ Release through the per-scope `AnimHoldCoordinator`, a pop-pair barrier stored i
 
 Apply `decodeWait` to wake-from-freeze holds. The mount initializer uses the current freeze state because no preceding commit exists.
 
-The render-settle gate follows the live profile's `renderSettleGate` decision. When enabled, it applies to the active side of PUSHING and both sides of POPPING. REPLACING receives no content-settle options. The binding does not establish the profile's platform defaults.
+Core's `resolveContentSettle` returns the render-settle options, and the binding only passes them to the coordinator. The gate follows the live profile's `renderSettleGate` decision. When enabled, it applies to the active side of PUSHING and both sides of POPPING. REPLACING receives no content-settle options. The binding does not establish the profile's platform defaults.
 
 - `firstWaitMs: 120`, `capMs: 700`, and `renderSettleOnly: true`.
-- `graceMs: 60` only while mounting into a transition; otherwise `0`. A render with no hold marks the screen as having rested.
+- `graceMs: 60` only while mounting into a transition; otherwise `0`. The binding tracks this: a render with no hold marks the screen as having rested.
 - `minNodes: 30` for the active side and `1` for the inactive returning side.
 
 ## Release and reconciliation

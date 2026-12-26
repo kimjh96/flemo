@@ -3,21 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type History, type TransitionName } from "@flemo/core";
 
-// The settle gate is a PLATFORM decision (touch WebKit, touch Blink, steady-60
-// desktop, desktop macOS Safari), and jsdom is none of them — without this the
-// binding passes no `contentSettle` at all and there is no grace to read. Only
-// that one field is overridden; every other profile value stays real.
-vi.mock("@flemo/core", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@flemo/core")>();
-  return {
-    ...actual,
-    resolvePlatformProfile: (...args: Parameters<typeof actual.resolvePlatformProfile>) => ({
-      ...actual.resolvePlatformProfile(...args),
-      renderSettleGate: true
-    })
-  };
-});
-
 import getScopeAnimHoldCoordinator from "@screen/scopeAnimHoldCoordinator";
 import ScreenContext, { type ScreenContextProps } from "@screen/ScreenContext";
 import ScreenMotion from "@screen/ScreenMotion";
@@ -66,6 +51,10 @@ describe("ScreenMotion settle grace wiring", () => {
   let frames: FrameRequestCallback[];
 
   beforeEach(() => {
+    // The settle gate is a PLATFORM decision, and jsdom is none of the platforms
+    // it arms on: without this there is no `contentSettle` and no grace to read.
+    // jsdom has no userAgentData, so touch points alone make it touch WebKit.
+    Object.defineProperty(navigator, "maxTouchPoints", { value: 5, configurable: true });
     stores = createTestStores();
     frames = [];
     vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((frameCallback) => {
@@ -77,6 +66,7 @@ describe("ScreenMotion settle grace wiring", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, "maxTouchPoints");
   });
 
   const renderScreen = (screen: ScreenContextProps) =>

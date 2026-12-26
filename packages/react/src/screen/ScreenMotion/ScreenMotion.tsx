@@ -16,6 +16,7 @@ import {
   ACTIVE_ATTR,
   ANIM_HOLD_ATTR,
   beginMorphSwipe,
+  blocksActivation,
   computeBarRiding,
   computeScreenFreeze,
   eagerlyDecodeImages,
@@ -28,9 +29,15 @@ import {
   createTransitionEngine,
   decoratorMap,
   enteringInitialStyle,
+  findTransitionPartnerId,
+  isReadyForDrag,
   observeBarHeight,
+  parkSurvivesRelease,
+  participatesInTransition,
   publishRideBox,
   readBarHeight,
+  resolveAnimHold,
+  resolveContentSettle,
   resolvePartLayer,
   resolvePlatformProfile,
   resolveSwipeOptions,
@@ -118,28 +125,21 @@ function ScreenMotion({
   const index = useHistoryStore((state) => state.index);
   const histories = useHistoryStore((state) => state.histories);
 
-  // Only the top screen and the one beneath it ever take part in a
-  // transition. A RESTING screen deeper in the stack pins its status
-  // subscription to a constant, so the store's transitional flips never
-  // re-render it — measured at depth ~20, the un-pinned subscription turned
-  // every navigation's status flip into an O(depth) re-render plus an
-  // attribute-write storm landing exactly on the convergence frames. Role
-  // changes (a pop making this screen top again) arrive through the
-  // history subscription above, which re-renders and re-evaluates the pin.
-  const participatesInTransition = isActive || zIndex === index - 1;
-  const status = useNavigateStore((state) =>
-    participatesInTransition ? state.status : "COMPLETED"
-  );
+  // A RESTING screen deeper in the stack pins its status subscription to a
+  // constant, so the store's transitional flips never re-render it. Role
+  // changes (a pop making this screen top again) arrive through the history
+  // subscription above, which re-renders and re-evaluates the pin.
+  const isTopOrTopPrev = participatesInTransition({ isActive, zIndex, index });
+  const status = useNavigateStore((state) => (isTopOrTopPrev ? state.status : "COMPLETED"));
   const dragStatus = useScreenStore((state) => state.dragStatus);
   const replaceTransitionStatus = useScreenStore((state) => state.replaceTransitionStatus);
   const setDragStatus = stores.screen.getState().setDragStatus;
   const setReplaceTransitionStatus = stores.screen.getState().setReplaceTransitionStatus;
 
-  // The partner screen this one would hand its shared bars to (the active top
-  // looks one below; a prev looks at the top). Subscribe to JUST that entry so
-  // bar-riding recomputes when the partner registers/unregisters its bars,
-  // without re-rendering on unrelated screens' bars.
-  const partnerId = isActive ? histories[index - 1]?.id : histories[index]?.id;
+  // The partner screen this one would hand its shared bars to. Subscribe to JUST
+  // that entry so bar-riding recomputes when the partner registers/unregisters
+  // its bars, without re-rendering on unrelated screens' bars.
+  const partnerId = findTransitionPartnerId({ isActive, index, histories });
   const partnerBars = useScreenStore((state) =>
     partnerId ? state.sharedBars[partnerId] : undefined
   );
@@ -359,6 +359,14 @@ function ScreenMotion({
     index
   };
 
+  // Read live: the gesture outlives the render it started in.
+  const getLivePartnerId = () =>
+    findTransitionPartnerId({
+      isActive: swipeEnvRef.current.isActive,
+      index: swipeEnvRef.current.index,
+      histories: stores.history.getState().histories
+    });
+
   const swipeControllerRef = useRef<ReturnType<typeof createSwipeController> | null>(null);
   // The gesture's own morph transitions, alive only between a drag's start and its
   // release.
@@ -382,27 +390,13 @@ function ScreenMotion({
       getSharedTopBarId: () => swipeEnvRef.current.sharedTopBarId,
       getSharedBottomBarId: () => swipeEnvRef.current.sharedBottomBarId,
       getViewportScrollHeight: () => swipeEnvRef.current.viewportScrollHeight,
-      isReadyForDrag: () => {
-        const env = swipeEnvRef.current;
-        return (
-          !env.isRoot &&
-          env.isActive &&
-          env.status === "COMPLETED" &&
-          env.dragStatus === "IDLE" &&
-          !!resolveSwipeOptions(env.transition) &&
-          env.viewportScrollHeight < 10
-        );
-      },
+      isReadyForDrag: () => isReadyForDrag(swipeEnvRef.current),
       getPartnerBars: () => {
-        const env = swipeEnvRef.current;
-        const histories = stores.history.getState().histories;
-        const partnerId = env.isActive ? histories[env.index - 1]?.id : histories[env.index]?.id;
+        const partnerId = getLivePartnerId();
         return partnerId ? stores.screen.getState().sharedBars[partnerId] : undefined;
       },
       getPartnerBarMetadata: () => {
-        const env = swipeEnvRef.current;
-        const histories = stores.history.getState().histories;
-        const partnerId = env.isActive ? histories[env.index - 1]?.id : histories[env.index]?.id;
+        const partnerId = getLivePartnerId();
         return partnerId ? stores.screen.getState().sharedBarMetadata[partnerId] : undefined;
       },
       setDragStatus,
@@ -464,11 +458,7 @@ function ScreenMotion({
   const handleLostPointerCapture = (event: ReactPointerEvent) =>
     swipeController.lostPointerCapture(event.nativeEvent);
   const handleClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
-    // PUSHING / REPLACING used to apply pointer-events:none to the entire
-    // moving screen. That blocked activation, but also permanently targeted a
-    // transition-adjacent scroll at the covered screen. Keep the destination
-    // hit-testable for native scrolling and preserve only the activation gate.
-    if (status === "PUSHING" || status === "REPLACING") {
+    if (blocksActivation(status)) {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -632,8 +622,6 @@ function ScreenMotion({
   //    which mirrors every `animate(currentScreen, ...)` call to the riding
   //    bars in the SAME JS tick. No rAF loop, no `getComputedStyle` reads.
   //    The bars and the screen commit in the same paint pass.
-  const isTopOrTopPrev = participatesInTransition;
-
   const { app: rideTopBar, nav: rideBottomBar } = computeBarRiding({
     status,
     isTopOrTopPrev,
@@ -760,33 +748,12 @@ function ScreenMotion({
   // start instead of losing the window (the transition gate re-arms until the
   // hold releases — see TaskManager.armBackstop / setMotionAnchoredTaskId).
 
-  // Four-state hold attribute. "park" pre-positions a COVERED entering screen
-  // (pop) at its destination so its tiles rasterize during the hold;
-  // "park-under" is the push-side mirror — the ACTIVE ENTERING screen (push/
-  // replace only: on pop the active screen is the LEAVING top, and sinking it
-  // would expose the returning screen — a back-navigation flash) parks at its
-  // destination but z-ordered BENEATH the previous screen, which covers it
-  // for the hold window (gated on that screen's verifiably opaque surface).
-  // Everything else holds paused ("true"); variants without a matching park
-  // rule fall back to paused under either park value, so this can never
-  // flash.
-  const holdAttr = !animHold
-    ? ANIM_HOLD.RELEASED
-    : !isActive && partnerSurface?.opaqueBackground
-      ? ANIM_HOLD.PARK
-      : isActive &&
-          (status === "PUSHING" || status === "REPLACING") &&
-          partnerSurface?.opaqueBackground
-        ? resolvePlatformProfile().parkOver
-          ? // Touch WebKit parks the entering screen ON TOP at 0.02 opacity by
-            // default (2026-08-20/21 device round): park-under leaves the layer
-            // occluded, and the tiles the slide is about to reveal are then
-            // first rastered at the release — the ~100ms the head exists to
-            // cover. Painting them during the hold measurably steadied the
-            // motion (drops in the moving phase 2/19 → 1/19 on a real iPhone).
-            ANIM_HOLD.PARK_OVER
-          : ANIM_HOLD.PARK_UNDER
-        : ANIM_HOLD.HELD;
+  const holdAttr = resolveAnimHold({
+    held: animHold,
+    isActive,
+    status,
+    partnerOpaque: partnerSurface?.opaqueBackground === true
+  });
 
   // Whether the head that follows this hold should carry the park pose instead
   // of the authored from-pose (see PARK_HEAD_ATTR). Sticky across the release on
@@ -794,21 +761,7 @@ function ScreenMotion({
   // `holdAttr` has long since read RELEASED. Keyed on the transition's own hold key
   // so the next navigation starts from nothing — a stale mark would park a
   // screen whose cover was never measured opaque.
-  //
-  // THE TEST IS WHETHER THE CONCEALMENT SURVIVES THE RELEASE, and the three
-  // parks answer it differently:
-  //   - PARK_OVER hides the screen with its own near-zero opacity. An opacity is
-  //     part of the animation, so the head can keep applying it.
-  //   - PARK hides the covered screen under the one moving over it, which is
-  //     held on the SAME clock and so is still in its own head. Nothing has to
-  //     be re-applied for it to stay hidden.
-  //   - PARK_UNDER hides the entering screen under a z-index THIS COMPONENT
-  //     drops the moment the hold releases (see the outer container's zIndex).
-  //     Carrying that pose past the release would uncover the screen whole.
-  if (
-    parkHeadKeyRef.current !== holdKey &&
-    (holdAttr === ANIM_HOLD.PARK_OVER || holdAttr === ANIM_HOLD.PARK)
-  ) {
+  if (parkHeadKeyRef.current !== holdKey && parkSurvivesRelease(holdAttr)) {
     parkHeadKeyRef.current = holdKey;
   }
   const parkHead = holdKey !== null && parkHeadKeyRef.current === holdKey;
@@ -975,91 +928,11 @@ function ScreenMotion({
         // paired push/replace release free.
         scope: scopeRef.current,
         decodeWait: decodeWaitRef.current,
-        // RENDER-settle gate (the profile's renderSettleGate): hold the motion until the
-        // ENTERING screen's mount render quiesces, so the opening plays in a
-        // quiet window instead of losing frames to the screen's own commit
-        // storm (device-measured detail-push jank — driver-independent). Unlike
-        // the #226 gate this does NOT wait on data (renderSettleOnly): a light
-        // screen sees no qualifying commit and releases at firstWaitMs (no felt
-        // delay); a heavy one waits out its render (adaptive) then starts clean.
-        // PUSH and POP: a fresh push mounts a heavy screen; a pop returns to a
-        // screen that re-renders on arrival (device-measured: 46-commit pops
-        // with flip 288ms — a data refetch storm). Render-settle stays adaptive
-        // either way (a truly warm return pays nothing). REPLACE (tab fade)
-        // stays ungated — a whole-screen fade reads a wait as a dead tap.
-        contentSettle:
-          // ALL engines. The gate holds the release until the entering mount
-          // render quiesces. It was thought WebKit-only (Blink rides the
-          // compiled compositor through main-thread stalls), but device A/B on
-          // a demoted Note 9 falsified that: its heavy detail mount runs a
-          // ~290ms main-thread task that stalls even the compositor's initial
-          // commit/layerization, so gating the release to AFTER that task
-          // measurably helped (gate on = slight hitch, gate off = worse).
-          // That finding took until 2026-08-19 to reach the DEFAULT — the
-          // arming widened here while core's own predicate stayed WebKit-only,
-          // so Android ran ungated for two rounds. The two live in one place
-          // now (settleGateActive), which is what stops them drifting again.
-          // The gate arms on the screen whose render storm threatens the
-          // transition: the ACTIVE side on push (fresh mount) — and on pop BOTH
-          // sides, because the pop's storm belongs to the INACTIVE returning
-          // screen (its Activity unfreeze re-renders the whole stack entry:
-          // device-measured 46-commit pops). Glass-proved 2026-08-18: with
-          // the atomic flip closing the release gap, an ungated returning
-          // screen lands its unfreeze storm MID-transition — 133-233ms frozen
-          // blocks in the pop motion — where the state-routed release had
-          // been hiding it as a (felt-as-dead-tap) delayed start. The pair
-          // coordinator already barriers the pop pair, so gating the
-          // returning side moves the WHOLE pair's departure past the storm.
-          resolvePlatformProfile().renderSettleGate &&
-          (isActive ? status === "PUSHING" || status === "POPPING" : status === "POPPING")
-            ? {
-                // firstWaitMs: no qualifying mount commit within this → warm/
-                // light screen, release with no felt delay. capMs: the hard
-                // backstop (one transition span) so even a pathological render can
-                // never strand the motion. Render-settle waits the full quiet
-                // window (see quietSpan) so a straggler commit can't hit the
-                // release frame.
-                firstWaitMs: 120,
-                capMs: 700,
-                // The grace exists to let a screen's MOUNT EFFECTS declare
-                // themselves: they issue their requests a tick after the paint
-                // this gate anchors to, so giving up before that would call a
-                // loading screen warm. A screen that is not mounting has no
-                // such tick coming — a pop moves two screens that both existed
-                // before it, and the storm the gate watches for there is the
-                // Activity unfreeze, which commits inside the paint anchor and
-                // is now seen directly (the observer attaches at t=0). Waiting
-                // the grace out on top of that was 60ms of dead transition on every
-                // pop, measured on an empty two-screen stage as 117ms of hold
-                // where 67 is the anchor plus the raster guard. The guard is
-                // what keeps this honest: a give-up still has to ride two fast
-                // frames, so a screen whose block has not run yet keeps waiting.
-                //
-                // TAKING IT OFF THE PUSH TOO WAS TRIED AND FALSIFIED (glass,
-                // 2026-09-22). It is a real saving and it measures well: the
-                // playground's push held 117-134ms with the grace and 67-99ms
-                // without, so the motion starts some 50ms sooner. Those are
-                // also the 50ms the mount's effects need to declare themselves
-                // — the reviewer watched the transition come apart halfway through
-                // without them. A push MOUNTS, so the tick this waits for is
-                // real there; a pop does not, which is why the same removal was
-                // right on that side and wrong on this one.
-                graceMs: mountingIntoTransition ? 60 : 0,
-                // The RETURNING side of a pop must wait out the PREVIOUS
-                // push's landing storm (the batched arrival reveal + query
-                // writes land two frames past that transition's rest — exactly
-                // when a natural browse rhythm pops back). Those reveal
-                // commits are node-light, so the mount-sized threshold
-                // ignored them and launched the pop INTO the storm —
-                // live-correlated (2026-08-18) with the cold-path-only,
-                // rhythm-dependent "끊김" (warm revisits, which have no
-                // landing storm, were judged smooth). Any commit re-arms
-                // the quiet window there; the ACTIVE side keeps the
-                // mount-sized threshold.
-                minNodes: isActive ? 30 : 1,
-                renderSettleOnly: true
-              }
-            : undefined
+        contentSettle: resolveContentSettle({
+          isActive,
+          status,
+          mounting: mountingIntoTransition
+        })
       }
     );
   }, [

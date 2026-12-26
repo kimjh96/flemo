@@ -6,7 +6,7 @@
 
 Ignore secondary pointers and non-left mouse buttons. A new eligible primary pointer abandons stale gesture state before testing readiness.
 
-Intent resolves once after 8 CSS pixels: motion must be positive on the declared axis and exceed cross-axis movement by more than 3:1. Rejected intent is not reconsidered in the same pointer stream. Scrollable discovery and edge conditions further constrain acquisition; a viewport scroll height above 10 blocks starting or following.
+Intent resolves once after 8 CSS pixels: motion must be positive on the declared axis and exceed cross-axis movement by more than 3:1. Rejected intent is not reconsidered in the same pointer stream. Scrollable discovery and edge conditions further constrain acquisition; a viewport scroll height above `SWIPE_SCROLL_LIMIT_PX` (10) blocks starting or following.
 
 An acquired gesture captures the pointer and suppresses native selection and drag events. Pointer release, cancellation, rejected start, and abandonment remove that suppression. Lost capture cancels only when its target is the owning scope; a child's bubbling capture-transfer event must not cancel a newly acquired touch gesture.
 

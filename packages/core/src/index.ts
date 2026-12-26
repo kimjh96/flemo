@@ -88,6 +88,14 @@ export {
   type ScreenFreezeInput,
   type ScreenFreezeMode
 } from "@screen/computeScreenFreeze";
+export {
+  participatesInTransition,
+  findTransitionPartnerId,
+  type TransitionParticipantInput,
+  type TransitionPartnerInput
+} from "@screen/transitionPartner";
+export { default as blocksActivation } from "@screen/blocksActivation";
+export { default as isReadyForDrag, type DragReadinessInput } from "@screen/isReadyForDrag";
 
 // Transition primitives
 export { default as createTransition } from "@transition/createTransition";
@@ -274,8 +282,19 @@ export {
   eagerlyDecodeImages,
   ANIM_HOLD_RELEASE_BACKSTOP_MS,
   type AnimHoldInput,
-  type AnimHoldCoordinator
+  type AnimHoldCoordinator,
+  type ContentSettleOptions
 } from "@screen/animStartAnchor";
+export {
+  default as resolveAnimHold,
+  parkSurvivesRelease,
+  type AnimHoldValue,
+  type ResolveAnimHoldInput
+} from "@screen/resolveAnimHold";
+export {
+  default as resolveContentSettle,
+  type ResolveContentSettleInput
+} from "@screen/resolveContentSettle";
 // Engine probe (Blink vs everything else). Public for bindings whose release
 // policy branches per engine — the entry content-settle gate runs only where
 // the compiled (untouched) animation is the driver (non-Blink).
