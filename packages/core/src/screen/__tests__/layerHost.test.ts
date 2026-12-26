@@ -23,10 +23,18 @@ describe("the layer host", () => {
     });
   });
 
-  it("holds an overlay from the first slot until the slot leaves", () => {
-    const slots = createLayerSlotRegistry();
+  it("holds an overlay from the first slot until the last one leaves", () => {
+    let hasLayerSlot = false;
+    const slots = createLayerSlotRegistry((next) => {
+      hasLayerSlot = next;
+    });
 
-    expect(slots.register(document.createElement("div"))).toBe(true);
-    expect(slots.register(null)).toBe(false);
+    const removeSheet = slots.register(document.createElement("div"));
+    const removeDialog = slots.register(document.createElement("div"));
+    expect(hasLayerSlot).toBe(true);
+    removeDialog();
+    expect(hasLayerSlot).toBe(true);
+    removeSheet();
+    expect(hasLayerSlot).toBe(false);
   });
 });
