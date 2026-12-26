@@ -40,7 +40,7 @@ function Renderer({ children }: PropsWithChildren) {
         value={{
           ...selection,
           navigateStore: stores.navigate,
-          routerId: routerId ?? undefined,
+          routerId,
           routePath: match.routePath
         }}
       >
