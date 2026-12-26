@@ -22,7 +22,7 @@ A frozen returning screen delays following until it is displayed and a subsequen
 
 Bar-part staging, automatic part riders, and decorator riders have separate readiness conditions. A drag keeps navigation status at COMPLETED, so it must stage covered bar parts itself. Failed staging is retried as the screen becomes measurable. Automatic riders are rearmed when their nodes become stale; a pure addition alone does not trigger this mechanism. Parts with authored swipe hooks retain hook ownership.
 
-Decorator lookup can recover a disconnected previous handle through an own-child lookup or owner attribute query. Automatic collection chooses one decorator per side, preferring supplied or resolved handles; it does not iterate every owner-matched copy. Promotions track decorator elements so replacements can also be released.
+Decorator lookup can recover a disconnected previous handle through an own-child lookup or owner attribute query. Automatic collection chooses one decorator per side, preferring supplied or resolved handles; it does not iterate every owner-matched copy. The owner query and the decorator riders are in `packages/core/src/core/engine/decoratorRiders.ts`. Promotions track decorator elements so replacements can also be released.
 
 ## Automatic rider eligibility
 
