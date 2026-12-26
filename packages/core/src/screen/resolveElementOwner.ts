@@ -3,8 +3,8 @@ import type { NavigateStoreApi } from "@navigate/store";
 export interface ElementOwnerInput {
   /** The Router of the enclosing screen. Both are absent outside every screen. */
   enclosingScreen: { navigateStore?: NavigateStoreApi; routerId?: string };
-  /** Its id is null until the Router exposes it, which it does after hydration. */
-  nearestRouter: { navigateStore: NavigateStoreApi; routerId: string | null };
+  /** Its id is undefined until the Router exposes it, which it does after hydration. */
+  nearestRouter: { navigateStore: NavigateStoreApi; routerId: string | undefined };
 }
 
 export interface ElementOwner {
@@ -24,7 +24,7 @@ export default function resolveElementOwner({
 }: ElementOwnerInput): ElementOwner {
   return {
     navigateStore: enclosingScreen.navigateStore ?? nearestRouter.navigateStore,
-    routerId: enclosingScreen.routerId ?? nearestRouter.routerId ?? undefined,
+    routerId: enclosingScreen.routerId ?? nearestRouter.routerId,
     insideScreen: !!enclosingScreen.navigateStore
   };
 }

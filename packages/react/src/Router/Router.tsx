@@ -269,7 +269,7 @@ function Router({
   const routerId = useId();
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
-  const exposedRouterId = hydrated ? routerId : null;
+  const exposedRouterId = hydrated ? routerId : undefined;
   const isNested = isNestedRouter(depth);
 
   // The history backend. "browser" (the default, even when nested) participates

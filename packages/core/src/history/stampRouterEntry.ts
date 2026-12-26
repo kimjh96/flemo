@@ -21,6 +21,6 @@ export default function stampRouterEntry({
   seedRouterEntry({
     ...entry,
     driver,
-    rootParams: history.getState().histories[0]?.params ?? {}
+    rootParams: history.getState().histories[0].params
   });
 }
