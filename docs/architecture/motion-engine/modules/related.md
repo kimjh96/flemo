@@ -5,6 +5,7 @@
 | `screen/animStartAnchor.ts` | `animHoldKey`, `scheduleAnimHoldRelease`, decode readiness, render-settle gating, and `createAnimHoldCoordinator`. |
 | `screen/transitionPartner.ts` | Which screens take part in a transition, and which screen is the other side of the pair. |
 | `screen/resolveAnimHold.ts` | Which form a hold takes (`true`, `park`, `park-under`, `park-over`) and whether its park pose may continue into the head. |
+| `screen/releaseAnimHold.ts` | The order one screen's hold is released in: the direct DOM write, the container's z-index, and when the binding commits its state. |
 | `screen/resolveContentSettle.ts` | When the render-settle gate applies to a screen, and its waits and thresholds. |
 | `screen/isReadyForDrag.ts` | Whether a screen may start a swipe, and the viewport scroll limit shared with the swipe controller. |
 | `screen/blocksActivation.ts` | Whether a click on a moving screen is swallowed. |

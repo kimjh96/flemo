@@ -292,6 +292,11 @@ export {
   type ResolveAnimHoldInput
 } from "@screen/resolveAnimHold";
 export {
+  default as releaseAnimHold,
+  type ReleaseAnimHoldElements,
+  type ReleaseAnimHoldInput
+} from "@screen/releaseAnimHold";
+export {
   default as resolveContentSettle,
   type ResolveContentSettleInput
 } from "@screen/resolveContentSettle";

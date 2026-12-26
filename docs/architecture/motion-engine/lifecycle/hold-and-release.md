@@ -21,4 +21,4 @@ The optional render-settle gate is default-on for touch WebKit, touch Blink, and
 
 The gate runs on every engine for the active PUSHING or POPPING side and the INACTIVE returning pop screen. The returning side uses `minNodes: 1`; the active side uses 30. REPLACING is ungated. The gate protects only transition start: a block during a compiled transition still ages its wall clock.
 
-For non-Blink, authored `driver:"native"` pins, and governed-compiled touch WebKit, the release callback writes `data-flemo-anim-hold="false"` directly in the readiness rAF and clears the `park-under` z-index in that frame, making clock anchoring and first paint atomic.
+For non-Blink, authored `driver:"native"` pins, and governed-compiled touch WebKit, `releaseAnimHold` writes `data-flemo-anim-hold="false"` directly in the readiness rAF and restores the container's z-index from `park-under` in that frame, making clock anchoring and first paint atomic.

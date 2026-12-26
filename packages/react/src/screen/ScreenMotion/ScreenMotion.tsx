@@ -36,10 +36,10 @@ import {
   participatesInTransition,
   publishRideBox,
   readBarHeight,
+  releaseAnimHold,
   resolveAnimHold,
   resolveContentSettle,
   resolvePartLayer,
-  resolvePlatformProfile,
   resolveSwipeOptions,
   resolveTransition,
   sharedBarsMatch,
@@ -70,16 +70,11 @@ import useStores from "@stores/useStores";
 
 import RouterIdContext from "../../RouterIdContext";
 
-// Every per-browser decision this component makes comes from ONE call:
-// `resolvePlatformProfile()` (@flemo/core). This file asks and renders; it does
-// not derive policy. The reasoning behind each field — which populations were
-// measured, what each one is curing — lives with the profile, so core and the
-// binding cannot disagree about it. That disagreement is not hypothetical: the
-// settle gate's arming widened here while the flag enabling it stayed
-// WebKit-only in core, and Android ran ungated for two release rounds.
-//
-// The profile is resolved PER DECISION, never hoisted: every field reads its
-// flag live, so a DevTools toggle takes effect on the next navigation.
+// This file asks and renders; it does not derive per-browser policy. Core's
+// platform profile does, so core and the binding cannot disagree about it. That
+// disagreement is not hypothetical: the settle gate's arming widened here while
+// the flag enabling it stayed WebKit-only in core, and Android ran ungated for
+// two release rounds.
 
 /**
  * The moving container `Screen` renders: the screen box, its bars, and every
@@ -686,7 +681,7 @@ function ScreenMotion({
   // there is no prior commit to compare against.
   const decodeWaitRef = useRef(holdKey !== null && isFrozen);
 
-  // The imperative release, remembered for RENDER. The DOM flip below writes
+  // The imperative release, remembered for RENDER. releaseAnimHold writes
   // `data-flemo-anim-hold="false"` inside the readiness rAF; from that moment
   // this screen IS released, whatever React state still says. Reading it here
   // means an interleaved commit renders the released value instead of writing
@@ -817,6 +812,10 @@ function ScreenMotion({
     [engine, status, isActive, prevTransitionName, transitionName, animHold, stores.navigate]
   );
 
+  // Offset by one so the bottom screen still sits above an unpositioned
+  // ancestor background.
+  const containerZIndex = zIndex + 1;
+
   useEffect(() => {
     if (!animHold || holdKey === null) return undefined;
     const key = holdKey;
@@ -836,90 +835,29 @@ function ScreenMotion({
     const groupKey = transitionTaskId === null ? key : `${key}#${transitionTaskId}`;
     return coordinatorRef.current!.join(
       groupKey,
-      () => {
-        // Non-Blink: flip the hold on the DOM SYNCHRONOUSLY, inside the
-        // readiness rAF. Routing the release through setState alone hands
-        // the attribute write to a later React task, and any task that
-        // slots in between — a suspense reveal's multi-hundred-ms render —
-        // stretches the gap between the compiled clock's anchor (WebKit
-        // stamps a new animation with the frame-TOP timestamp of the
-        // rendering update that creates it) and its first presentation.
-        // That gap IS the swallowed opening: device-video'd as the exiting
-        // parallax skipping its 0→30% glide and the entering sheet's first
-        // presented frame already deep into the curve. A rAF callback and
-        // its own frame's rendering update are ATOMIC — no task can run
-        // between them — so flipping here makes clock-start and first
-        // paint simultaneous BY CONSTRUCTION: no waits, no heuristics, no
-        // after-the-fact correction. The setState below reconciles React
-        // to the same value one commit later; the pair coordinator fires
-        // both screens' callbacks in one tick, so the pair still departs
-        // on one clock.
-        //
-        // WHO GETS IT is the profile's call (`atomicReleaseFlip`), not this
-        // file's. The one input core cannot see is whether THIS transition
-        // authored `driver: "native"`, so that is the one thing passed in.
-        //
-        // Read via the latest-ref (not the render closure) so no stale value
-        // and no extra effect dependency: currentTransition is a fresh object
-        // each render, which as a dep would re-run this effect every render.
-        const authoredNativeDriver =
-          (swipeEnvRef.current.transition as { driver?: string }).driver === "native";
-        const directFlip = resolvePlatformProfile({ authoredNativeDriver }).atomicReleaseFlip;
-        if (directFlip) {
-          for (const el of [
-            scopeRef.current,
-            sharedTopBarRef.current,
-            sharedBottomBarRef.current,
-            decoratorRef.current
-          ]) {
-            if (el?.isConnected && el.getAttribute(ANIM_HOLD_ATTR) !== null) {
-              el.setAttribute(ANIM_HOLD_ATTR, ANIM_HOLD.RELEASED);
-            }
-          }
-          // park-under sank the whole screen container beneath its cover;
-          // the released transition must surface in the same frame its clock
-          // starts, not a React commit later. Restore the screen's own stack
-          // position rather than clearing the property: the containers are
-          // isolated, so `auto` would drop this screen behind every sibling
-          // that still carries a number.
-          if (screenRef.current) screenRef.current.style.zIndex = String(zIndex + 1);
-          // From here on this screen renders as released, whoever renders it.
-          releasedKeyRef.current = key;
-        }
-        {
-          // The state must reconcile IN THIS TASK, not "one commit later":
-          // any unrelated commit landing in the flip→reconcile window renders
-          // this screen with the STALE held state and writes the paused hold
-          // attribute back over the RUNNING animation — trace-proved
-          // (2026-08-18): presents kept flowing at 60fps while the pop stood
-          // frozen ~250ms mid-transition (cc drawing the same paused pose) until
-          // the reconciling commit re-released it; intermittent because it
-          // needs an interleaved commit, and pop-biased because the returning
-          // screen's arrival re-renders supply one. flushSync closes the
-          // window by construction — DOM flip and state commit in one task.
-          // Universal now (not just the flip paths): the stale-held-state
-          // window is a defect for every driver.
-          const reconcile = () =>
+      () =>
+        releaseAnimHold({
+          elements: {
+            scope: scopeRef.current,
+            sharedTopBar: sharedTopBarRef.current,
+            sharedBottomBar: sharedBottomBarRef.current,
+            decorator: decoratorRef.current,
+            container: screenRef.current
+          },
+          // Read via the latest-ref (not the render closure) so no stale value
+          // and no extra effect dependency: currentTransition is a fresh object
+          // each render, which as a dep would re-run this effect every render.
+          transition: swipeEnvRef.current.transition,
+          containerZIndex,
+          markReleased: () => {
+            releasedKeyRef.current = key;
+          },
+          reconcile: () =>
             setAnimRelease((current) =>
               current.key === key && !current.released ? { key, released: true } : current
-            );
-          // the profile's deferReleaseCommit, and only where the DOM flip already
-          // released the hold: hand the reconcile to the NEXT frame so it stops
-          // competing with the transition's first present (device-measured: the
-          // release-frame drop is PUSH-only, 11/18 vs 0/17 on POP). Without the
-          // flip there is nothing else releasing the attribute, so the state
-          // commit IS the release and must stay in this task.
-          if (
-            directFlip &&
-            resolvePlatformProfile().deferReleaseCommit &&
-            typeof requestAnimationFrame === "function"
-          ) {
-            requestAnimationFrame(() => reconcile());
-          } else {
-            flushSync(reconcile);
-          }
-        }
-      },
+            ),
+          commitSync: flushSync
+        }),
       {
         // Decode-wait: a frozen screen's discarded image bitmaps re-decode
         // during the hold instead of dropping the first animated frames. Scoped
@@ -943,7 +881,7 @@ function ScreenMotion({
     mountingIntoTransition,
     status,
     stores.navigate,
-    zIndex
+    containerZIndex
   ]);
 
   const initialStyle =
@@ -979,8 +917,7 @@ function ScreenMotion({
         // on DOM order, because `isolation` below hands the ordering of
         // anything that escapes a screen to THIS number. Without it a
         // consumer's `z-index: 1` beat every sibling container at `auto` and
-        // painted over the screen that covered it. Offset by one so the
-        // bottom screen still sits above an unpositioned ancestor background.
+        // painted over the screen that covered it.
         //
         // During park-under the ENTERING screen must sink BENEATH the previous
         // screen while its destination tiles pre-rasterize, and that stacking
@@ -989,7 +926,7 @@ function ScreenMotion({
         // full-screen flash of the next screen). One below the previous
         // screen's own number does it, and never goes negative — park-under
         // only arms on a push, so there is always a screen beneath.
-        zIndex: holdAttr === ANIM_HOLD.PARK_UNDER ? zIndex - 1 : zIndex + 1,
+        zIndex: holdAttr === ANIM_HOLD.PARK_UNDER ? zIndex - 1 : containerZIndex,
         // A stacking context WITHOUT a containing block, which is the whole
         // point: layout/paint containment and transforms would give both, and
         // the containing block is what trapped consumer bottom sheets inside a

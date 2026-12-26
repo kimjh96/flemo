@@ -169,8 +169,8 @@ export const resolvePlatformProfile = (input: PlatformProfileInput = {}): Platfo
     // The `flushSync` this defers exists for a real defect: an unrelated commit
     // landing in the flip->reconcile window renders the STALE held state and
     // writes the paused hold attribute back over a RUNNING animation. Deferring
-    // alone would reopen it, so the binding pairs this with a render-phase read
-    // of the imperative release (ScreenMotion's releasedKeyRef).
+    // alone would reopen it, so releaseAnimHold tells the binding the moment the
+    // DOM is released (`markReleased`), and the binding renders from that.
     deferReleaseCommit: touchWebKit,
     renderSettleGate: settleGateActive(),
     // Park a push's entering screen ON TOP at near-zero opacity so the browser
