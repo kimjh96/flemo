@@ -65,7 +65,7 @@ describe("a nested Router's Layer host", () => {
   });
 });
 
-describe("a nested screen's decorator in the shared host", () => {
+describe("what a nested screen draws in the shared host", () => {
   it("names its own Router, since both Routers' first screens have the same id", () => {
     const { container } = app(false);
 
@@ -80,5 +80,9 @@ describe("a nested screen's decorator in the shared host", () => {
     expect(idAndRouter("[data-flemo-decorator]", "data-flemo-decorator-owner").sort()).toEqual(
       screens.sort()
     );
+    const innerScreen = container.querySelector(".region [data-flemo-screen]")!;
+    expect(idAndRouter("[data-flemo-layer-slot]", "data-flemo-layer-owner")).toEqual([
+      [innerScreen.getAttribute("data-flemo-screen"), innerScreen.getAttribute("data-flemo-router")]
+    ]);
   });
 });

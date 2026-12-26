@@ -614,6 +614,8 @@ function ScreenMotion({
   // start instead of losing the window (the transition gate re-arms until the
   // hold releases — see TaskManager.armBackstop / setMotionAnchoredTaskId).
 
+  const heldTransition = { transitionName, status, isActive, animHold: holdAttr };
+
   // What a <Layer> slot needs to keep being this screen while sitting outside
   // it. Every value here is one the slot cannot get by being where it is: it
   // is a sibling of no scope it belongs to, in a container that may not even
@@ -622,12 +624,10 @@ function ScreenMotion({
   const layerOwner: LayerOwner = {
     zIndex,
     paintHidden,
-    transitionName,
-    status,
-    isActive,
-    animHold: holdAttr,
+    ...heldTransition,
     rendersHost: rendersLayerHost,
     screenId: id,
+    routerId,
     registerSlot: layerSlots.register
   };
 
@@ -716,7 +716,6 @@ function ScreenMotion({
     zIndex
   ]);
 
-  const heldTransition = { transitionName, status, isActive, animHold: holdAttr };
   const initialStyle = enteringInitialStyle({ initial, isActive, status, hold: holdAttr });
 
   return (

@@ -7,6 +7,7 @@ import {
   LAYER_HOST_ATTR,
   LAYER_OWNER_ATTR,
   LAYER_SLOT_ATTR,
+  ROUTER_ATTR,
   SCREEN_ATTR
 } from "@dom/attributes";
 
@@ -62,6 +63,19 @@ describe("collectLayerRiders", () => {
     const riders = collectLayerRiders(container([el({ [SCREEN_ATTR]: "inner" })]));
 
     expect(riders).toEqual([mine]);
+  });
+
+  it("leaves the slot of another Router's screen that has the same id", () => {
+    // Every Router's first screen is "root", so the id alone names both.
+    const slotOf = (router: string) =>
+      el({ [LAYER_SLOT_ATTR]: "", [LAYER_OWNER_ATTR]: "root", [ROUTER_ATTR]: router });
+    const outer = slotOf("outer");
+    const inner = slotOf("inner");
+    container([outer, inner]);
+
+    const scope = el({ [SCREEN_ATTR]: "root", [ROUTER_ATTR]: "inner" });
+
+    expect(collectLayerRiders(container([scope]))).toEqual([inner]);
   });
 
   it("collects every slot a screen owns, not just the first", () => {
