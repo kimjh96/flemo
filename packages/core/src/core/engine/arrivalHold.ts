@@ -103,6 +103,94 @@ const writeAttribute = (element: Element, name: string, value: string | null) =>
   else element.setAttribute(name, value);
 };
 
+type StyleWrite = (style: CSSStyleDeclaration) => unknown;
+
+// The CSSStyleDeclaration methods whose answer or effect depends on the declared
+// values. The rest of them list what is on the element and stay native.
+const STYLE_READ_METHODS = new Set<PropertyKey>(["getPropertyValue", "getPropertyPriority"]);
+const STYLE_WRITE_METHODS = new Set<PropertyKey>(["setProperty", "removeProperty"]);
+
+// An element outside the document, for asking about an inline style the real
+// element does not carry right now.
+const probeWith = (cssText: string | null): HTMLElement => {
+  const probe = document.createElement("div");
+  probe.style.cssText = cssText ?? "";
+  return probe;
+};
+
+// Whether `write` would queue a mutation record on an element with this inline
+// style. The platform answers: what counts as a change (an equal value, an
+// absent property, a value that does not parse) is its rule, not ours to
+// restate. An app that wraps `setProperty` therefore sees up to two more calls,
+// on elements outside the document, for its first write after a revert.
+const wouldRecord = (cssText: string | null, write: StyleWrite): boolean => {
+  const probe = probeWith(cssText);
+  const observer = new MutationObserver(() => {});
+  observer.observe(probe, { attributeFilter: ["style"] });
+  write(probe.style);
+  const recorded = observer.takeRecords().length > 0;
+  observer.disconnect();
+  return recorded;
+};
+
+// Answers reads of `style` with `readFrom()` while that is not null, and
+// announces each write to `beforeWrite`. Returns the undo.
+//
+// The object itself stays the platform's, with only its prototype swapped, so
+// everything that needs a real declaration keeps working on it: a method
+// borrowed from the prototype, a comparison with a reference the app cached.
+// Swapping reaches every property at once, because an engine consults the
+// prototype before its named CSS properties.
+const interceptStyle = (
+  style: CSSStyleDeclaration,
+  readFrom: () => CSSStyleDeclaration | null,
+  beforeWrite: (write: StyleWrite) => void
+): (() => void) => {
+  // From a fresh element: another hold may have swapped this one already.
+  const native: object = Object.getPrototypeOf(probeWith(null).style);
+  const uninstall = () => void Object.setPrototypeOf(style, native);
+  const install = () => void Object.setPrototypeOf(style, shadow);
+  const onNative = <T>(access: (target: CSSStyleDeclaration) => T): T => {
+    uninstall();
+    try {
+      return access(style);
+    } finally {
+      install();
+    }
+  };
+  const shadow = new Proxy(native, {
+    // `instanceof` walks through the swap to the platform's own prototype.
+    getPrototypeOf: () => native,
+    has: (_, property) => onNative((target) => property in target),
+    get: (_, property) => {
+      // The index entries are always the element's own, and so is their count.
+      const source = property === "length" ? null : readFrom();
+      const value: unknown = source
+        ? Reflect.get(source, property)
+        : onNative((target) => Reflect.get(target, property));
+      if (typeof value !== "function") return value;
+      if (STYLE_READ_METHODS.has(property)) {
+        return (...args: unknown[]) => Reflect.apply(value, readFrom() ?? style, args);
+      }
+      if (STYLE_WRITE_METHODS.has(property)) {
+        return (...args: unknown[]) => {
+          const write: StyleWrite = (target) => Reflect.apply(value, target, args);
+          beforeWrite(write);
+          return write(style);
+        };
+      }
+      return value;
+    },
+    set: (_, property, value) => {
+      const write = (target: CSSStyleDeclaration) => Reflect.set(target, property, value);
+      beforeWrite(write);
+      return onNative(write);
+    }
+  });
+  install();
+  return uninstall;
+};
+
 export default function createArrivalHold(scope: HTMLElement): () => void {
   if (typeof MutationObserver === "undefined") return () => {};
 
@@ -113,6 +201,7 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
   const selfInserted = new Set<Node>();
   const textFreeze = new Map<Node, FrozenValue>();
   const attrFreeze = new Map<Element, Map<string, FrozenValue>>();
+  const styleReleases = new Map<Element, () => void>();
 
   // flemo's own write surfaces, and subtrees that are invisible anyway. The
   // image decode offloader's owned elements (carrying its authored-source
@@ -127,6 +216,15 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
     return element.closest(EXEMPT_SELECTOR) !== null;
   };
 
+  // The freeze of an attribute that shows its glass value in place of a newer
+  // consumer value. A write not delivered yet (`setAttribute`) is newer than
+  // `latest`, and nothing may go over it.
+  const revertedFreeze = (element: Element, name: string): FrozenValue | null => {
+    const freeze = attrFreeze.get(element)?.get(name);
+    if (!freeze || freeze.givenBack || freeze.latest === freeze.glass) return null;
+    return element.getAttribute(name) === freeze.glass ? freeze : null;
+  };
+
   // Two consumer writes depend on what the attribute holds when they run: a
   // `style` property write edits the declarations already there, and removing
   // something that is already absent changes nothing and queues NO record. On
@@ -136,51 +234,54 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
   // release would replay a hide React has undone (#578). `disabled` added and
   // removed mid-transition is the same loss.
   //
-  // So the consumer gets its own value back at the moment it reaches for the
-  // attribute, and writes on that. Putting it back queues a record, so the
-  // observer decides on the outcome in the same microtask checkpoint, before
-  // paint: the glass never shows it.
+  // So the consumer gets its own value back right before such a write, and
+  // writes on that. Putting it back queues a record, so the observer decides on
+  // the outcome in the same microtask checkpoint, before paint: the glass never
+  // shows it.
+  //
+  // The app's own observers hear that record too, so nothing may be put back
+  // for less than a write that changes something. A read is answered with
+  // `latest` off the document, and a write that leaves both the glass and
+  // `latest` as they are needs nothing. Putting the value back for either, from
+  // inside an app's style observer, called that observer again, endlessly, and
+  // froze the page (#599).
   const giveBack = (element: Element, name: string) => {
-    const freeze = attrFreeze.get(element)?.get(name);
-    if (!freeze || freeze.givenBack || freeze.latest === freeze.glass) return;
+    const freeze = revertedFreeze(element, name);
+    if (!freeze) return;
     freeze.givenBack = true;
     // The delivery now due carries the consumer's outcome, not just our echo.
     freeze.pendingEcho = false;
     writeAttribute(element, name, freeze.latest);
   };
 
-  // Shadows the two entry points on this one element, for the hold's lifetime.
-  const interceptWrites = (element: Element) => {
-    const { style } = element as HTMLElement;
-    Object.defineProperties(element, {
-      style: {
-        configurable: true,
-        get: () => {
-          giveBack(element, "style");
-          return style;
-        },
-        // `element.style = "..."` forwards to cssText natively.
-        set: (cssText: string) => {
-          giveBack(element, "style");
-          style.cssText = cssText;
-        }
-      },
-      removeAttribute: {
-        configurable: true,
-        value: (name: string) => {
-          // HTML attribute names are matched in lower case; React removes
-          // some of them by their camelCase prop name.
-          giveBack(element, element instanceof HTMLElement ? name.toLowerCase() : name);
-          writeAttribute(element, name, null);
-        }
+  // On the frozen element alone, never on a shared prototype, so the rest of the
+  // app's elements keep the platform's own behavior and speed.
+  const interceptRemovals = (element: Element) => {
+    Object.defineProperty(element, "removeAttribute", {
+      configurable: true,
+      value: (name: string) => {
+        // HTML attribute names are matched in lower case; React removes
+        // some of them by their camelCase prop name.
+        giveBack(element, element instanceof HTMLElement ? name.toLowerCase() : name);
+        writeAttribute(element, name, null);
       }
     });
   };
-
-  const stopIntercepting = (element: Element) => {
-    Reflect.deleteProperty(element, "style");
-    Reflect.deleteProperty(element, "removeAttribute");
-  };
+  const interceptStyleWrites = (element: Element) =>
+    interceptStyle(
+      (element as HTMLElement).style,
+      () => {
+        const reverted = revertedFreeze(element, "style");
+        return reverted && probeWith(reverted.latest).style;
+      },
+      (write) => {
+        const reverted = revertedFreeze(element, "style");
+        if (!reverted) return;
+        if (wouldRecord(reverted.glass, write) || wouldRecord(reverted.latest, write)) {
+          giveBack(element, "style");
+        }
+      }
+    );
 
   // One decision per key per delivery (grouped): with N raw records for a key
   // in one batch, only the FIRST carries the pre-delivery on-glass value and
@@ -307,7 +408,10 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
         if (next) {
           if (!frozen) {
             attrFreeze.set(element, (frozen = new Map()));
-            interceptWrites(element);
+            interceptRemovals(element);
+          }
+          if (name === "style" && !styleReleases.has(element)) {
+            styleReleases.set(element, interceptStyleWrites(element));
           }
           frozen.set(name, next);
         }
@@ -380,8 +484,10 @@ export default function createArrivalHold(scope: HTMLElement): () => void {
       if (node.isConnected) node.nodeValue = freeze.latest;
     }
     textFreeze.clear();
+    for (const releaseStyle of styleReleases.values()) releaseStyle();
+    styleReleases.clear();
     for (const [element, frozen] of attrFreeze) {
-      stopIntercepting(element);
+      Reflect.deleteProperty(element, "removeAttribute");
       if (!element.isConnected) continue;
       for (const [name, freeze] of frozen) {
         // Still given back: the element left the freeze (the image hold took

@@ -53,9 +53,11 @@ The DOM reports a move as a removal and an addition of the same node. The hold t
 
 For each text node or attribute, the hold tracks the value on screen and the latest value the consumer wrote. All records for one key in a delivery produce one decision, because the hold's own reverts also reach the observer and must not be mistaken for consumer writes. A write that leaves the value unchanged is not tracked.
 
-Reverting changes what the consumer's next write works on. A `style` property write edits the declarations already present, and removing something that is already absent queues no mutation record. While an element has a frozen attribute, the hold therefore shadows `style` and `removeAttribute` on that element. Reaching for either puts the consumer's own latest value back first, so the write lands on it. Putting the value back queues a record, and the observer reverts the outcome before paint.
+Reverting changes what the consumer's next write works on. A `style` property write edits the declarations already present, and removing something that is already absent queues no mutation record. The hold therefore intercepts both on the frozen element: it shadows `removeAttribute`, and once `style` is frozen it swaps the prototype of the element's style object until release. Writing through either puts the consumer's own latest value back first, so the write lands on it. Putting the value back queues a record, and the observer reverts the outcome before paint.
 
-This covers React, which reads `element.style` on every write and removes attributes through `removeAttribute`. A `CSSStyleDeclaration` that the consumer cached before the freeze, and removals through `toggleAttribute` or a reflected property such as `button.disabled`, bypass it.
+The consumer's own mutation observers receive that record too. The hold therefore puts nothing back for a read, or for a `style` write that would change neither the value on screen nor the latest value. Doing so inside a consumer's `style` observer would call the observer again without end and freeze the page ([#599](https://github.com/kimjh96/flemo/issues/599)). A `style` read returns the consumer's latest value without touching the DOM, while `getAttribute("style")` and measurements report what is on screen.
+
+This covers React, which writes through `element.style` and removes attributes through `removeAttribute`. The style object stays the browser's own, so a reference cached before the freeze is covered too. These bypass it and work on the value on screen: a method borrowed from the prototype (`CSSStyleDeclaration.prototype.setProperty.call(element.style, name, value)`), `attributeStyleMap`, and removals through `toggleAttribute` or a reflected property such as `button.disabled`. Listing the declarations (`length`, indexes, iteration) also reports what is on screen.
 
 ### What is exempt
 
@@ -79,4 +81,4 @@ Release performs these steps synchronously:
 1. Process the records not delivered yet, then stop observing.
 2. Remove the departures that were put back.
 3. Stamp async decoding on images in each held arrival, then remove its marker.
-4. Replay the latest text and attribute values on nodes that are still connected. An attribute whose latest value is absent is removed. An attribute that is still given back to the consumer is left as it is. The shadowed `style` and `removeAttribute` are removed from every element.
+4. Replay the latest text and attribute values on nodes that are still connected. An attribute whose latest value is absent is removed. An attribute that is still given back to the consumer is left as it is. The shadowed `removeAttribute` is removed and the style object's prototype is restored on every element.
