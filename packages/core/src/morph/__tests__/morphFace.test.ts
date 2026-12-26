@@ -1,15 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  faceAims,
-  faceGrids,
-  faceHeight,
-  faceHeightAt,
-  faceParts,
-  faceRatios,
-  runAdvance,
-  sameFace
-} from "@morph/morphFace";
+import { faceGrids, faceParts, faceRatios, runAdvance, sameFace } from "@morph/morphFace";
 
 // A FACE'S HEIGHT IS NOT A LINE.
 //
@@ -95,7 +86,7 @@ describe("faceRatios, once", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 
     expect(faceRatios({ ...FAMILY, weight: 406 })).toBeNull();
-    expect(faceHeight(20, { ...FAMILY, weight: 406 }, 1)).toBeNull();
+    expect(faceParts(20, { ...FAMILY, weight: 406 }, 1)).toBeNull();
   });
 
   it("refuses a face whose shorthand the host will not take", () => {
@@ -113,20 +104,14 @@ describe("faceRatios, once", () => {
   });
 });
 
-describe("faceHeight", () => {
-  it("reports what the line box will be built from, without laying anything out", () => {
-    face(0.95, 0.25);
-
-    expect(faceHeight(20, FAMILY, 1)).toBe(19 + 5);
-  });
-
+describe("faceParts", () => {
   it("declines a host that answers with no font box", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       font: "",
       measureText: () => ({ width: 10 })
     } as unknown as CanvasRenderingContext2D);
 
-    expect(faceHeight(20, FAMILY, 1)).toBeNull();
+    expect(faceParts(20, FAMILY, 1)).toBeNull();
   });
 
   it("gives the two halves apart, because the baseline sits on the ascent", () => {
@@ -141,9 +126,9 @@ describe("faceHeight", () => {
     // 2x display's layout snaps to.
     face(0.9521, 0.2412);
 
-    expect(faceHeight(14, FAMILY, 1)).toBe(13 + 3);
-    expect(faceHeight(14, FAMILY, 2)).toBe(17);
-    expect(faceHeight(14.5, FAMILY, 2)).toBe(17.5);
+    expect(faceParts(14, FAMILY, 1)).toEqual({ ascent: 13, descent: 3 });
+    expect(faceParts(14, FAMILY, 2)).toEqual({ ascent: 13.5, descent: 3.5 });
+    expect(faceParts(14.5, FAMILY, 2)).toEqual({ ascent: 14, descent: 3.5 });
   });
 
   it("survives a font shorthand the host will not take", () => {
@@ -157,43 +142,7 @@ describe("faceHeight", () => {
       measureText: () => ({ fontBoundingBoxAscent: 1, fontBoundingBoxDescent: 1 })
     } as unknown as CanvasRenderingContext2D);
 
-    expect(faceHeight(20, FAMILY, 1)).toBeNull();
-  });
-});
-
-describe("faceAims", () => {
-  const ratios = { ascent: 0.95, descent: 0.25 };
-
-  it("names every size at which a half of the height could cross the grid", () => {
-    const aims = faceAims(14, 24, ratios, 1);
-
-    expect(aims.length).toBeGreaterThan(0);
-    for (const aim of aims) {
-      expect(aim).toBeGreaterThan(14);
-      expect(aim).toBeLessThanOrEqual(24);
-      // Halfway between two points of the grid, for one half or the other.
-      const onAscent = Math.abs(((aim * 0.95) % 1) - 0.5) < 1e-6;
-      const onDescent = Math.abs(((aim * 0.25) % 1) - 0.5) < 1e-6;
-      expect(onAscent || onDescent).toBe(true);
-    }
-  });
-
-  it("gives them in the order the transition meets them", () => {
-    expect(faceAims(14, 24, ratios, 1)).toEqual(
-      [...faceAims(14, 24, ratios, 1)].sort((a, b) => a - b)
-    );
-    const back = faceAims(24, 14, ratios, 1);
-    expect(back).toEqual([...back].sort((a, b) => b - a));
-  });
-
-  it("aims on the grid it is given", () => {
-    // A finer grid has more places to cross, so a display that snaps to half
-    // pixels meets twice as many steps as one that snaps to whole ones.
-    expect(faceAims(14, 24, ratios, 2).length).toBeGreaterThan(faceAims(14, 24, ratios, 1).length);
-  });
-
-  it("ignores a half of the height that does not scale", () => {
-    expect(faceAims(14, 24, { ascent: 0.95, descent: 0 }, 1).length).toBeGreaterThan(0);
+    expect(faceParts(20, FAMILY, 1)).toBeNull();
   });
 });
 
@@ -203,17 +152,6 @@ describe("sameFace", () => {
     // Same height, different halves: the line box is the same and the baseline
     // is not.
     expect(sameFace({ ascent: 19, descent: 5 }, { ascent: 18, descent: 6 })).toBe(false);
-  });
-});
-
-describe("faceHeightAt", () => {
-  it("snaps each half of the height, which is what makes it a staircase", () => {
-    // 20 * 0.952 = 19.04 and 20 * 0.241 = 4.82: nineteen and five, not 23.86.
-    expect(faceHeightAt(20, { ascent: 0.952, descent: 0.241 }, 1)).toBe(24);
-  });
-
-  it("snaps to the grid it is given, not to whole pixels", () => {
-    expect(faceHeightAt(14, { ascent: 0.9521, descent: 0.2412 }, 2)).toBe(17);
   });
 });
 
