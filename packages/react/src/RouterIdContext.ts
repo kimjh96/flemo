@@ -6,6 +6,6 @@ import { createContext } from "react";
 // ancestry guesses: a root Router renders no container at all (viewport-fixed
 // screens), and two independent Routers may share a DOM parent, so structure
 // alone cannot draw the boundary.
-const RouterIdContext = createContext<string | null>(null);
+const RouterIdContext = createContext<string | undefined>(undefined);
 
 export default RouterIdContext;

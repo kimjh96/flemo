@@ -124,7 +124,7 @@ function ScreenMotion({
   // The owning Router's boundary marker (see RouterIdContext) — stamped on
   // the screen and both shared bars so the engine can scope choreography
   // participants to this Router's transition.
-  const routerId = useContext(RouterIdContext) ?? undefined;
+  const routerId = useContext(RouterIdContext);
 
   const index = useHistoryStore((state) => state.index);
   const histories = useHistoryStore((state) => state.histories);
