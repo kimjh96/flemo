@@ -1,5 +1,14 @@
 # @flemo/web
 
+## 0.12.7
+
+### Patch Changes
+
+- Updated dependencies ([`cfca8f0`](https://github.com/kimjh96/flemo/commit/cfca8f008dc53d2d9d30e57826ab302e1832476a), [`288f963`](https://github.com/kimjh96/flemo/commit/288f9632abbd837046378c3b1b45afb2031de2c7)):
+  - @flemo/devtools@0.10.3
+  - @flemo/core@2.8.5
+  - @flemo/react@2.6.4
+
 ## 0.12.6
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @flemo/core
 
+## 2.8.5
+
+### Patch Changes
+
+- [`288f963`](https://github.com/kimjh96/flemo/commit/288f9632abbd837046378c3b1b45afb2031de2c7) Fix a page freeze when an app's own `MutationObserver` read or rewrote `element.style` during a transition. Reading a style no longer changes the DOM.
+
 ## 2.8.4
 
 ### Patch Changes
