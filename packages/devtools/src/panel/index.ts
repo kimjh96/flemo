@@ -29,6 +29,7 @@ import { el, setText } from "./dom";
 import { DASH, environmentSummary, transitionListSignature } from "./format";
 import { PANEL_CSS } from "./styles";
 import {
+  headerChips,
   renderBlindSpots,
   renderChips,
   renderTransitionDetail,
@@ -209,14 +210,11 @@ export const attachDevtoolsPanel = (options: DevtoolsPanelOptions = {}): Devtool
 
     setText(environment, environmentSummary(report));
 
-    const chipKey = JSON.stringify([
-      report?.overrides?.warnings ?? [],
-      report?.anomalies ?? [],
-      report?.overrides?.active ?? {}
-    ]);
+    const nextChips = headerChips(report);
+    const chipKey = JSON.stringify(nextChips);
     if (chipKey !== chipSignature) {
       chipSignature = chipKey;
-      renderChips(chips, report);
+      renderChips(chips, nextChips);
     }
 
     // Selection is stable by id; only an empty selection auto-follows the
@@ -289,7 +287,6 @@ export const attachDevtoolsPanel = (options: DevtoolsPanelOptions = {}): Devtool
     const label = bucketIndex === -1 ? null : buckets[bucketIndex];
     recorder.mark(label);
     setText(bucketButton, `A/B: ${label ?? "off"}`);
-    chipSignature = "";
     requestRender();
   });
 
