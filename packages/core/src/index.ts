@@ -23,6 +23,13 @@ export {
   type ResolveInitialLocationInput
 } from "@history/resolveInitialLocation";
 export { default as seedRouterEntry, type SeedRouterEntryInput } from "@history/seedRouterEntry";
+export { default as stampRouterEntry, type StampRouterEntryInput } from "@history/stampRouterEntry";
+export {
+  default as createRouterDriver,
+  usesMemoryHistory,
+  type RouterDriverInput,
+  type RouterHistoryMode
+} from "@history/createRouterDriver";
 export {
   default as createHistorySync,
   ensureScopeHistorySync,
@@ -66,6 +73,11 @@ export {
   type StepControllerDeps
 } from "@navigate/createStepController";
 export { default as buildStepPathname, type StepPathnameInput } from "@navigate/buildStepPathname";
+export {
+  isOutsideScreen,
+  subscribeOutsideScreenStep,
+  type OutsideScreenStepInput
+} from "@navigate/outsideScreenStep";
 
 // Router-scope store bundle (one per Router mount; adopted when hosted above).
 export {
@@ -89,6 +101,12 @@ export {
   type RouterScopeKeyword,
   type RouterTarget
 } from "@core/resolveNavigationRouter";
+export {
+  default as createRouterNavigator,
+  type NavigationTargetOption,
+  type RouterNavigator,
+  type RouterNavigatorInput
+} from "@core/createRouterNavigator";
 
 // Screen-scoped transition-UI state (drag / replace status + shared-bar registry)
 export {
@@ -134,6 +152,7 @@ export { transitionMap } from "@transition/transition";
 export { default as resolveTransition } from "@transition/resolveTransition";
 export {
   default as createTransitionStore,
+  DEFAULT_TRANSITION_NAME,
   type TransitionStore,
   type TransitionStoreApi
 } from "@transition/store";
@@ -234,64 +253,14 @@ export {
   type PlatformProfile,
   type PlatformProfileInput
 } from "@platform/profile";
-// The DOM PROTOCOL: every `data-flemo-*` attribute the library writes, and the
-// values the animation hold takes. This is the real interface between the
-// packages — a binding renders these, the compiled stylesheet selects on them,
-// and @flemo/devtools observes them. See @dom/attributes for the table.
-export {
-  FLEMO_ATTR_PREFIX,
-  FLEMO_ATTRIBUTES,
-  attrSelector,
-  attrValueSelector,
-  ANIM_HOLD,
-  ANIM_HOLD_ATTR,
-  ANIM_HOLD_PAUSED_VALUES,
-  ACTIVE_ATTR,
-  BAR_ACTIVE_ATTR,
-  BAR_ATTR,
-  BAR_ID_ATTR,
-  BAR_ID_TYPE_ATTR,
-  BAR_RIDING_ATTR,
-  BAR_SPACER_ATTR,
-  BAR_STATUS_ATTR,
-  BAR_TRANSITION_ATTR,
-  CREEP_ATTR,
-  DECORATOR_ATTR,
-  DECORATOR_NAME_ATTR,
-  DESK_HEAD_ATTR,
-  DEVTOOLS_PANEL_ATTR,
-  GOVERNED_ATTR,
-  GPU_PREWARM_ATTR,
-  HELD_ARRIVAL_ATTR,
-  IMAGE_HOLD_ATTR,
-  LAYER_HOST_ATTR,
-  LAYER_OWNER_ATTR,
-  LAYER_SLOT_ATTR,
-  MORPH_ATTR,
-  MORPH_CAMERA_ATTR,
-  MORPH_GHOST_ATTR,
-  MORPH_ID_ATTR,
-  MORPH_LAYER_ATTR,
-  MORPH_NAME_ATTR,
-  MORPH_ROLE,
-  MORPH_SLOT_ATTR,
-  MORPH_SHEET_ATTR,
-  MORPH_STAND_IN_ATTR,
-  PARK_HEAD_ATTR,
-  PART_HOME_ATTR,
-  PART_LAYER_ATTR,
-  PART_NAME_ATTR,
-  ROUTER_ATTR,
-  SCREEN_ATTR,
-  STATUS_ATTR,
-  TRANSITION_ATTR,
-  type AnimHoldValue
-} from "@dom/attributes";
+// The DOM protocol and the stacking contract, listed name by name in @dom/index.
+export * from "@dom/index";
 export {
   decoratorAttributes,
   layerHostAttributes,
   layerSlotAttributes,
   morphAttributes,
+  morphOwnership,
   partAttributes,
   screenAttributes,
   sharedBarAttributes,
@@ -301,24 +270,47 @@ export {
   type HeldTransitionAttributesInput,
   type LayerSlotAttributesInput,
   type MorphAttributesInput,
+  type MorphOwnership,
+  type MorphOwnershipInput,
   type PartAttributesInput,
   type ScreenAttributesInput,
   type SharedBarAttributesInput,
   type SharedBarSlot,
   type TransitionAttributesInput
 } from "@screen/bindingAttributes";
-// The STACKING CONTRACT a screen keeps inside its own box: content under its
-// chrome, chrome under an overlay that exists to cover it, and the dim over
-// all three. See @dom/stacking.
 export {
-  heldScreenLevel,
-  layerDimLevel,
-  layerSlotLevel,
-  OVERLAY_LEVEL,
-  SCREEN_STACKING_ORDER,
-  screenLevel,
-  UNNUMBERED_LEVEL
-} from "@dom/stacking";
+  default as resolveDecoratorPlacement,
+  type DecoratorPlacement,
+  type DecoratorPlacementInput
+} from "@screen/resolveDecoratorPlacement";
+export {
+  default as resolveLayerHost,
+  type LayerHostInput,
+  type LayerHostResolution
+} from "@screen/resolveLayerHost";
+export {
+  default as createLayerSlotRegistry,
+  type LayerSlotRegistry
+} from "@screen/createLayerSlotRegistry";
+export {
+  default as resolveElementOwner,
+  type ElementOwner,
+  type ElementOwnerInput
+} from "@screen/resolveElementOwner";
+export {
+  default as resolveScreenLayout,
+  type ScreenLayout,
+  type ScreenLayoutInput
+} from "@screen/resolveScreenLayout";
+export {
+  BROWSER_VIEWPORT,
+  CONTAINED_VIEWPORT,
+  isNestedRouter,
+  NESTED_ROUTER_REGION_STYLE,
+  resolveRouterViewport,
+  SCREEN_REGION_STYLE,
+  type ScreenViewport
+} from "@screen/screenViewport";
 export { TRANSITIONAL_STATUS_VALUES } from "@navigate/store";
 export {
   SKIP_ANIMATION_ATTR,

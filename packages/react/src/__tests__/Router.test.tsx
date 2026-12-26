@@ -39,6 +39,8 @@ const startManualGateSweeper = () => {
 
 let stopSweeper: () => Promise<void>;
 beforeEach(() => {
+  // A root Router starts at the address the previous test left behind.
+  window.history.replaceState(null, "", "/");
   stopSweeper = startManualGateSweeper();
 });
 afterEach(async () => {
@@ -196,8 +198,22 @@ describe("Router", () => {
     expect(getByTestId("home")).toBeDefined();
   });
 
+  it("nested: writes its own location over the bare path of its zone", async () => {
+    window.history.replaceState(null, "", "/zone");
+    render(
+      <RouterDepthContext.Provider value={1}>
+        <Router initPath="/zone/1">
+          <Route path="/zone/:id" element={<Screen>one</Screen>} />
+        </Router>
+      </RouterDepthContext.Provider>
+    );
+
+    await waitFor(() => expect(window.location.pathname).toBe("/zone/1"));
+  });
+
   it('nested history="memory": navigates in its local stack without touching the browser history', async () => {
     const pushStateSpy = vi.spyOn(window.history, "pushState");
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
 
     function Home() {
       const navigate = useNavigate();
@@ -231,8 +247,10 @@ describe("Router", () => {
     await findByTestId("next");
     // ...via the in-memory driver, so the browser history was never touched.
     expect(pushStateSpy).not.toHaveBeenCalled();
+    expect(replaceStateSpy).not.toHaveBeenCalled();
 
     pushStateSpy.mockRestore();
+    replaceStateSpy.mockRestore();
   });
 
   it('nested history="browser" (default): push writes window.history, then a browser back pops its own stack', async () => {

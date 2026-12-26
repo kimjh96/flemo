@@ -1,5 +1,7 @@
 import { type CSSProperties, type PropsWithChildren } from "react";
 
+import { CONTAINED_VIEWPORT, SCREEN_REGION_STYLE } from "@flemo/core";
+
 import Renderer from "@renderer/Renderer";
 
 import ScreenViewportContext from "@screen/ScreenViewportContext";
@@ -10,9 +12,6 @@ export interface SlotProps {
   /** Sizes the region box the screens are contained to. */
   style?: CSSProperties;
 }
-
-// Stable context value so the screens don't re-render on identity churn.
-const CONTAINED_VIEWPORT = { contained: true };
 
 /**
  * Marks WHERE the screen stack renders inside a layout.
@@ -30,7 +29,7 @@ const CONTAINED_VIEWPORT = { contained: true };
  */
 function Slot({ children, className, style }: PropsWithChildren<SlotProps>) {
   return (
-    <div className={className} style={{ position: "relative", overflow: "hidden", ...style }}>
+    <div className={className} style={{ ...SCREEN_REGION_STYLE, ...style }}>
       <ScreenViewportContext.Provider value={CONTAINED_VIEWPORT}>
         <Renderer>{children}</Renderer>
       </ScreenViewportContext.Provider>

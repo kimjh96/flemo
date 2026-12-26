@@ -20,6 +20,7 @@ import {
   completeAnimRelease,
   computeBarRiding,
   computeScreenFreeze,
+  createLayerSlotRegistry,
   createScreenHold,
   createSwipeController,
   createMorphDragHandlers,
@@ -31,9 +32,7 @@ import {
   getScopeAnimHoldCoordinator,
   guardSwipeTouch,
   heldScreenLevel,
-  isKeyboardVisible,
   isReadyForDrag,
-  layerDimLevel,
   layerHostAttributes,
   measuredBarMetadata,
   measureScreenSurface,
@@ -47,7 +46,10 @@ import {
   releaseAnimHold,
   reservedBarHeight,
   resolveContentSettle,
+  resolveDecoratorPlacement,
+  resolveLayerHost,
   resolvePartLayer,
+  resolveScreenLayout,
   resolveSwipeOptions,
   resolveTransition,
   screenAttributes,
@@ -81,6 +83,7 @@ import useNavigateStore from "@stores/useNavigateStore";
 import useScreenStore from "@stores/useScreenStore";
 import useStores from "@stores/useStores";
 
+import SystemBarArea from "./SystemBarArea";
 import RouterIdContext from "../../RouterIdContext";
 
 // This file asks and renders; it does not derive per-browser policy. Core's
@@ -110,25 +113,18 @@ function ScreenMotion({
   bottomBar,
   hideStatusBar,
   hideSystemNavigationBar,
-  backgroundColor = "white",
-  contentScrollable = true,
+  backgroundColor,
+  contentScrollable,
   paintHidden = false,
   ...props
 }: ScreenProps) {
   const { id, isActive, isRoot, isPrev, zIndex, transitionName, prevTransitionName } = useScreen();
 
-  // A root <Router> renders screens fixed to the viewport; a nested <Router>
-  // (a transition region inside a persistent layout) contains them, so the
-  // screen container and its viewport-level chrome anchor to the region via
-  // `position: absolute` instead.
-  const { contained } = useScreenViewport();
-  const screenPosition = contained ? "absolute" : "fixed";
-
   const stores = useStores();
   // The owning Router's boundary marker (see RouterIdContext) — stamped on
   // the screen and both shared bars so the engine can scope choreography
   // participants to this Router's transition.
-  const routerId = useContext(RouterIdContext) ?? undefined;
+  const routerId = useContext(RouterIdContext);
 
   const index = useHistoryStore((state) => state.index);
   const histories = useHistoryStore((state) => state.histories);
@@ -197,35 +193,41 @@ function ScreenMotion({
 
   const { viewportScrollHeight } = useViewportScrollHeight();
 
-  const keyboardVisible = isKeyboardVisible(viewportScrollHeight);
+  const layout = resolveScreenLayout({
+    viewport: useScreenViewport(),
+    viewportScrollHeight,
+    backgroundColor,
+    contentScrollable,
+    statusBarHeight,
+    hideStatusBar,
+    systemNavigationBarHeight,
+    hideSystemNavigationBar
+  });
 
   // The <Layer> host. State rather than a ref because a portal can only render
   // once its target exists, and a ref would hold the element without ever
   // telling the children it arrived.
-  const [layerHost, setLayerHost] = useState<HTMLDivElement | null>(null);
-  // Only the OUTERMOST screen renders one; every screen nested inside it
-  // inherits this. An overlay has to clear the chrome of every screen above
-  // its own, and chrome an ancestor declared sits outside that ancestor's
-  // scope — so a host in a nested container is already one box too deep. What
-  // nesting must NOT cost is ownership, and that is the owner context below,
+  const [ownLayerHost, setOwnLayerHost] = useState<HTMLElement | null>(null);
+  // Sharing the host must NOT cost ownership: that is the owner context below,
   // which every screen overwrites for its own children.
-  const inheritedLayerHost = useLayerHost();
-  const layerHostTarget = inheritedLayerHost ?? layerHost;
+  const { host: layerHost, rendersHost: rendersLayerHost } = resolveLayerHost({
+    inherited: useLayerHost(),
+    own: ownLayerHost
+  });
   // Whether this screen currently HAS an escaped overlay. The dim has to
   // follow one out (see below), and a dim rendered unconditionally would paint
   // over the shared bars on every transition whether an overlay exists or not.
-  const layerSlotsRef = useRef<Set<HTMLElement>>(new Set());
+  const [layerSlots] = useState(createLayerSlotRegistry);
   const [hasLayerSlot, setHasLayerSlot] = useState(false);
-  // Whether this screen's dim is rendered out in the layer host rather than in
-  // its own container. Exactly one of the two, never both (see the note beside
-  // the render).
-  const decoratorGoesOut = hasLayerSlot;
-  const registerSlot = useCallback((element: HTMLElement | null) => {
-    const slots = layerSlotsRef.current;
-    if (element) slots.add(element);
-    else slots.clear();
-    setHasLayerSlot(slots.size > 0);
-  }, []);
+  const decoratorPlacement = resolveDecoratorPlacement({
+    hasLayerSlot,
+    layerHost,
+    stackPosition: zIndex
+  });
+  const registerSlot = useCallback(
+    (element: HTMLElement | null) => setHasLayerSlot(layerSlots.register(element)),
+    [layerSlots]
+  );
 
   const hasSharedTopBar = !!sharedTopBar;
   const hasSharedBottomBar = !!sharedBottomBar;
@@ -520,7 +522,7 @@ function ScreenMotion({
     const { registerScreenSurface, unregisterScreenSurface } = stores.screen.getState();
     registerScreenSurface(id, measureScreenSurface(scope));
     return () => unregisterScreenSurface(id);
-  }, [id, backgroundColor, status, stores.screen]);
+  }, [id, layout.backgroundColor, status, stores.screen]);
 
   // Shared bars render outside the animated scope (siblings inside screenRef),
   // so any transition the scope runs has no inherent effect on the bar. When
@@ -607,7 +609,7 @@ function ScreenMotion({
     isFrozen,
     isActive,
     status,
-    partnerOpaque: partnerSurface?.opaqueBackground === true
+    partnerSurface
   });
   // Render-phase adjustment: React re-runs this component with the new state
   // before committing.
@@ -636,7 +638,7 @@ function ScreenMotion({
     status,
     isActive,
     animHold: holdAttr,
-    rendersHost: !inheritedLayerHost,
+    rendersHost: rendersLayerHost,
     screenId: id,
     registerSlot
   };
@@ -734,7 +736,7 @@ function ScreenMotion({
       ref={screenRef}
       onClickCapture={handleClickCapture}
       style={{
-        position: screenPosition,
+        position: layout.position,
         top: 0,
         left: 0,
         width: "100%",
@@ -778,8 +780,8 @@ function ScreenMotion({
           display: "flex",
           flexDirection: "column",
           height: "100%",
-          backgroundColor,
-          overflowY: contentScrollable ? undefined : "auto",
+          backgroundColor: layout.backgroundColor,
+          overflowY: layout.screenOverflowY,
           touchAction: swipeTouchAction(swipeDirection),
           // preraster: promote the CONTENT layer from the hold onward so the
           // tiles the outer near-zero-opacity forces WebKit to paint during
@@ -798,19 +800,12 @@ function ScreenMotion({
           ...props.style
         }}
       >
-        {!hideStatusBar && statusBarHeight && (
-          <div style={{ minHeight: statusBarHeight }}>
-            <div
-              style={{
-                position: screenPosition,
-                top: 0,
-                width: "100%",
-                minHeight: statusBarHeight,
-                backgroundColor: statusBarColor
-              }}
-            />
-          </div>
-        )}
+        <SystemBarArea
+          edge="top"
+          height={layout.reservedStatusBarHeight}
+          color={statusBarColor}
+          position={layout.position}
+        />
         {sharedTopBar && (
           <div
             ref={sharedTopBarSpacerRef}
@@ -836,10 +831,10 @@ function ScreenMotion({
             // also stops this box from being a containing block, so a consumer
             // `position: fixed` overlay works inside the content without any
             // escape hatch (the former <Layer>).
-            overflowY: contentScrollable ? "auto" : undefined
+            overflowY: layout.contentOverflowY
           }}
         >
-          <LayerHostContext.Provider value={layerHostTarget}>
+          <LayerHostContext.Provider value={layerHost}>
             <LayerOwnerContext.Provider value={layerOwner}>{children}</LayerOwnerContext.Provider>
           </LayerHostContext.Provider>
         </div>
@@ -849,30 +844,19 @@ function ScreenMotion({
             ref={sharedBottomBarSpacerRef}
             {...sharedBarSpacerAttributes("nav")}
             style={{
-              display: keyboardVisible ? "none" : undefined,
+              display: layout.bottomDisplay,
               width: "100%",
               minHeight: sharedBottomBarHeight
             }}
           />
         )}
-        {!hideSystemNavigationBar && systemNavigationBarHeight && (
-          <div
-            style={{
-              display: keyboardVisible ? "none" : undefined,
-              minHeight: systemNavigationBarHeight
-            }}
-          >
-            <div
-              style={{
-                position: screenPosition,
-                bottom: 0,
-                width: "100%",
-                minHeight: systemNavigationBarHeight,
-                backgroundColor: systemNavigationBarColor
-              }}
-            />
-          </div>
-        )}
+        <SystemBarArea
+          edge="bottom"
+          height={layout.reservedSystemNavigationBarHeight}
+          color={systemNavigationBarColor}
+          position={layout.position}
+          display={layout.bottomDisplay}
+        />
       </div>
       {sharedTopBar && (
         <div
@@ -885,8 +869,8 @@ function ScreenMotion({
             riding: rideTopBar
           })}
           style={{
-            position: screenPosition,
-            top: !hideStatusBar ? statusBarHeight : 0,
+            position: layout.position,
+            top: layout.sharedTopBarTop,
             left: 0,
             width: "100%"
           }}
@@ -905,9 +889,9 @@ function ScreenMotion({
             riding: rideBottomBar
           })}
           style={{
-            display: keyboardVisible ? "none" : undefined,
-            position: screenPosition,
-            bottom: !hideSystemNavigationBar ? systemNavigationBarHeight : 0,
+            display: layout.bottomDisplay,
+            position: layout.position,
+            bottom: layout.sharedBottomBarBottom,
             left: 0,
             width: "100%"
           }}
@@ -930,7 +914,7 @@ function ScreenMotion({
         query, a decorator hook's single argument — reaches one. So there is one
         element, and it is rendered where it is needed.
       */}
-      {decorator && !decoratorGoesOut && (
+      {decorator && decoratorPlacement.place === "screen" && (
         <ScreenDecorator ref={decoratorRef} {...{ [ANIM_HOLD_ATTR]: holdAttr }} />
       )}
       {/*
@@ -950,16 +934,16 @@ function ScreenMotion({
 
         So the overlay carries the dim out, the same way it carries the screen's
         transition: one copy per owner, sitting immediately above that owner's own
-        slots and below any screen above it (see layerDimLevel).
+        slots and below any screen above it (see resolveDecoratorPlacement).
       */}
-      {decorator && decoratorGoesOut && layerHostTarget
+      {decorator && decoratorPlacement.place === "layer"
         ? createPortal(
             <ScreenDecorator
               ref={decoratorRef}
               {...{ [ANIM_HOLD_ATTR]: holdAttr }}
-              style={{ zIndex: layerDimLevel(zIndex) }}
+              style={{ zIndex: decoratorPlacement.level }}
             />,
-            layerHostTarget
+            decoratorPlacement.host
           )
         : null}
       {/*
@@ -984,9 +968,9 @@ function ScreenMotion({
         transition on top when the owner is a DIFFERENT screen (see
         LayerOwner.rendersHost), so the two never double up.
       */}
-      {!inheritedLayerHost && (
+      {rendersLayerHost && (
         <div
-          ref={setLayerHost}
+          ref={setOwnLayerHost}
           {...layerHostAttributes(heldTransition)}
           style={{
             position: "absolute",

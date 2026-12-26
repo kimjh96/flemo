@@ -298,6 +298,31 @@ describe("Layer", () => {
     expect(slots(container)[0]!.style.visibility).toBe("hidden");
   });
 
+  it("takes the screen's one decorator out with the overlay, and back when it closes", () => {
+    const page = (open: boolean) => (
+      <Screen>
+        {open && (
+          <Layer>
+            <div data-testid="sheet" />
+          </Layer>
+        )}
+      </Screen>
+    );
+    const { container, rerender } = render(page(true), { wrapper: harness({ zIndex: 2 }) });
+    const decorators = () => [...container.querySelectorAll<HTMLElement>("[data-flemo-decorator]")];
+
+    expect(decorators()).toHaveLength(1);
+    expect(decorators()[0]!.parentElement).toBe(host(container));
+    expect(Number(decorators()[0]!.style.zIndex)).toBeGreaterThan(
+      Number(slots(container)[0]!.style.zIndex)
+    );
+
+    rerender(page(false));
+
+    expect(decorators()).toHaveLength(1);
+    expect(host(container)!.contains(decorators()[0]!)).toBe(false);
+  });
+
   it("orders two screens' overlays by their screens, not by which mounted first", () => {
     // Mounted deepest-first on purpose: portal insertion order would give the
     // opposite answer, which is exactly the bug a single shared host has.

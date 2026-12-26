@@ -4,7 +4,7 @@ These observations cover the supplied `packages/react/src/Router/Router.tsx`; no
 
 ## Initial location and entry identity
 
-Router defaults to `initPath="/"`, `defaultTransitionName="cupertino"`, browser history, and `strictRoutes=false`. A state initializer creates the browser driver once; memory mode does not invoke that factory. A hosted root passes no Router key to the factory; an independently owned Router passes its key.
+Router defaults to `initPath="/"`, `defaultTransitionName="cupertino"`, browser history, and `strictRoutes=false`; core holds the first three defaults. A state initializer creates the browser driver once through core's `createRouterDriver`; memory mode does not invoke the `createDriver` factory. A hosted root passes no Router key to the factory; an independently owned Router passes its key.
 
 Core's `resolveInitialLocation` makes this choice. Only a client root browser Router reads its initial pathname through the browser driver. Nested Routers and memory roots use `initPath`. It separates an embedded query from the chosen location before route matching. Search comes directly from `window.location.search` for a client root browser Router and from the chosen location's embedded query otherwise. The implementation therefore does not delegate every initial URL channel to a custom driver.
 
@@ -12,7 +12,7 @@ A `useSyncExternalStore` probe returns true for server and hydration snapshots a
 
 The separate `data-flemo-router` identity remains withheld until a passive effect exposes it, as described in the hydration guide. Entry adoption and Router-marker exposure are distinct operations.
 
-A passive effect stamps browser entries through `seedRouterEntry`; memory mode skips this. Core's `resolveRouterIdentity` requests scope persistence only for a nested browser Router, and hosting only for a root Router, so the two never meet.
+A passive effect stamps browser entries through core's `stampRouterEntry`, which does nothing without a browser driver, so memory mode has nothing stamped. Core's `resolveRouterIdentity` requests scope persistence only for a nested browser Router, and hosting only for a root Router, so the two never meet.
 
 ## History synchronization and committed configuration
 

@@ -44,7 +44,7 @@ function buildHarness(overrides: Partial<ScreenContextProps> = {}) {
 }
 
 describe("ScreenMotion chrome rendering", () => {
-  it("reserves status-bar and system-navigation space with the configured colors", () => {
+  it("reserves status-bar and system-navigation space and paints each at its own edge", () => {
     const { container } = render(
       <Screen
         statusBarHeight="20px"
@@ -59,10 +59,18 @@ describe("ScreenMotion chrome rendering", () => {
 
     const statusBar = container.querySelector<HTMLElement>('div[style*="min-height: 20px"]');
     expect(statusBar).not.toBeNull();
-    expect((statusBar!.firstElementChild as HTMLElement).style.backgroundColor).toBe("red");
+    expect((statusBar!.firstElementChild as HTMLElement).style).toMatchObject({
+      backgroundColor: "red",
+      position: "fixed",
+      top: "0px"
+    });
     const systemBar = container.querySelector<HTMLElement>('div[style*="min-height: 10px"]');
     expect(systemBar).not.toBeNull();
-    expect((systemBar!.firstElementChild as HTMLElement).style.backgroundColor).toBe("blue");
+    expect((systemBar!.firstElementChild as HTMLElement).style).toMatchObject({
+      backgroundColor: "blue",
+      position: "fixed",
+      bottom: "0px"
+    });
   });
 
   it("hides the chrome when hideStatusBar / hideSystemNavigationBar are set", () => {
@@ -99,16 +107,44 @@ describe("ScreenMotion chrome rendering", () => {
     expect(container.querySelector("[data-flemo-decorator]")).not.toBeNull();
   });
 
-  it("turns off content scrolling when contentScrollable is false", () => {
+  it("puts the shared bars past the system areas", () => {
     const { getByTestId } = render(
-      <Screen contentScrollable={false}>
-        <div data-testid="content">hello</div>
+      <Screen
+        statusBarHeight="20px"
+        systemNavigationBarHeight="10px"
+        sharedTopBar={<div data-testid="top">top</div>}
+        sharedBottomBar={<div data-testid="bottom">bottom</div>}
+      >
+        <div>hello</div>
       </Screen>,
       { wrapper: buildHarness() }
     );
 
-    const contentWrapper = getByTestId("content").parentElement!;
-    expect(contentWrapper.style.overflowY).toBe("");
+    expect(getByTestId("top").parentElement!.style.top).toBe("20px");
+    expect(getByTestId("bottom").parentElement!.style.bottom).toBe("10px");
+  });
+
+  it("paints its color, and scrolls the content or the whole screen", () => {
+    const boxes = (contentScrollable?: boolean) => {
+      const { getByTestId, unmount } = render(
+        <Screen backgroundColor="red" contentScrollable={contentScrollable}>
+          <div data-testid="content">hello</div>
+        </Screen>,
+        { wrapper: buildHarness() }
+      );
+      const content = getByTestId("content").parentElement!;
+      const screen = content.closest<HTMLElement>("[data-flemo-screen]")!;
+      const styles = [
+        screen.style.backgroundColor,
+        screen.style.overflowY,
+        content.style.overflowY
+      ];
+      unmount();
+      return styles;
+    };
+
+    expect(boxes()).toEqual(["red", "", "auto"]);
+    expect(boxes(false)).toEqual(["red", "auto", ""]);
   });
 
   it("suppresses click activation during push while leaving the screen hit-testable", () => {

@@ -186,11 +186,15 @@ export default function createStepController(deps: StepControllerDeps) {
 // Restores step params when a browser back/forward lands on a step frame: the
 // binding's params provider subscribes with this so the active screen reflects
 // the step it landed on. The apply runs through the task queue, ordered behind
-// whatever navigation work is already running.
+// whatever navigation work is already running. Every mounted screen hears the
+// same traversal, so a covered one must not take the params of the screen above it.
 export function subscribeStepParamsRestore(
   driver: HistoryDriver,
-  onParams: (params: object) => void
+  onParams: (params: object) => void,
+  isActive = true
 ): () => void {
+  if (!isActive) return () => {};
+
   return driver.subscribe((event) => {
     const frame = event.state as { step?: boolean; params?: object } | null;
 

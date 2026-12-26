@@ -241,4 +241,12 @@ describe("subscribeStepParamsRestore", () => {
     dispose();
     expect(listeners.size).toBe(0);
   });
+
+  it("does not listen for a covered screen", () => {
+    const subscribe = vi.fn();
+
+    subscribeStepParamsRestore({ subscribe } as unknown as HistoryDriver, vi.fn(), false);
+
+    expect(subscribe).not.toHaveBeenCalled();
+  });
 });

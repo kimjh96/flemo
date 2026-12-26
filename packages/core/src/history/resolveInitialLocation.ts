@@ -3,7 +3,8 @@ import isServer from "@utils/isServer";
 import type { HistoryDriver } from "./historyDriver";
 
 export interface ResolveInitialLocationInput {
-  initPath: string;
+  /** Defaults to the root path. */
+  initPath: string | undefined;
   nested: boolean;
   memory: boolean;
   // Null for a memory Router.

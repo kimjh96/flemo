@@ -84,6 +84,8 @@ import {
   type MorphTransitionName
 } from "@transition/morphTransition/typing";
 
+import type { MorphOwnership } from "@screen/bindingAttributes";
+
 // THE MORPH RUNTIME.
 //
 // A morph is one element that exists on both screens of a transition under the same
@@ -128,7 +130,7 @@ export interface AttachMorphOptions {
    * leaves the screen entirely or reaches an enclosing Router's. Everything
    * written inside a screen is answered by the walk and needs none of this.
    */
-  ownership?: { status: NavigateStatus; active: boolean } | null;
+  ownership?: MorphOwnership | null;
 }
 
 interface MorphEntry {

@@ -24,7 +24,7 @@ const mountHold = (first: Pick<ScreenHoldInput, "holdKey" | "isFrozen">) => {
         isFrozen: false,
         isActive: true,
         status: "PUSHING",
-        partnerOpaque: false,
+        partnerSurface: undefined,
         ...input
       });
     let result = pass();
@@ -82,13 +82,13 @@ describe("createScreenHold", () => {
 
   it("keeps the park head past the release, and drops it for the next hold", () => {
     const { render, complete } = mountHold({ holdKey: PUSH, isFrozen: false });
-    expect(render({ holdKey: PUSH, partnerOpaque: true })).toMatchObject({
+    expect(render({ holdKey: PUSH, partnerSurface: { opaqueBackground: true } })).toMatchObject({
       attribute: ANIM_HOLD.PARK_OVER,
       parkHead: true
     });
 
     complete(PUSH);
-    expect(render({ holdKey: PUSH, partnerOpaque: true })).toMatchObject({
+    expect(render({ holdKey: PUSH, partnerSurface: { opaqueBackground: true } })).toMatchObject({
       attribute: ANIM_HOLD.RELEASED,
       parkHead: true
     });

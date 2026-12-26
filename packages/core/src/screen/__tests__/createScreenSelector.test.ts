@@ -36,6 +36,11 @@ describe("createScreenSelector", () => {
     expect(sel.map((s) => s.prevTransitionName)).toEqual(["material", "material", "material"]);
   });
 
+  it("keys a renamed hydration seed on the key it first rendered with", () => {
+    const [seed, pushed] = createScreenSelector([{ ...h("b1"), renderKey: "seed" }, h("b2")], 1);
+    expect([seed.screenKey, pushed.screenKey]).toEqual(["seed", "b2"]);
+  });
+
   it("preserves the underlying history fields", () => {
     const sel = createScreenSelector([h("a")], 0);
     expect(sel[0].id).toBe("a");

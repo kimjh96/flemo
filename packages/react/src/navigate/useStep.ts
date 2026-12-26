@@ -1,6 +1,11 @@
 import { useContext, useEffect, useState } from "react";
 
-import { buildStepPathname, createStepController, readStepParams } from "@flemo/core";
+import {
+  buildStepPathname,
+  createStepController,
+  isOutsideScreen,
+  subscribeOutsideScreenStep
+} from "@flemo/core";
 
 import useScreen from "@screen/useScreen";
 
@@ -29,8 +34,8 @@ type StepParams<T> = [T] extends [never]
 // menu), there is no route and no ParamsProvider, so the step keeps the current
 // pathname and `step` reports its params reactively, read only after mount —
 // chrome overlays start closed (the server can't know an open menu), so there is
-// no hydration mismatch. Everything chrome-specific is gated on `!routePath`, so
-// the screen path is byte-for-byte the original behavior.
+// no hydration mismatch. Core decides which of the two a call is (see
+// isOutsideScreen).
 /**
  * A STEP: a sub-state pushed onto history without stacking a new screen, so
  * browser back closes a sheet or a menu instead of leaving the page.
@@ -49,25 +54,20 @@ export default function useStep<T extends keyof RegisterRoute | object = never>(
 
   const { driver, markSelfInduced } = stores;
 
-  // Chrome's reactive read of the current step. Inert for a screen: the effect
-  // returns immediately when there is a routePath (the screen reads useParams),
-  // so `step` stays null and nothing subscribes.
+  // Stays null for a screen, which reads its step through useParams.
   const [step, setStep] = useState<StepParams<T> | null>(null);
 
-  useEffect(() => {
-    if (routePath) return;
-
-    setStep(readStepParams<StepParams<T>>(driver.readState()));
-
-    return driver.subscribe((event) => setStep(readStepParams<StepParams<T>>(event.state)));
-  }, [routePath, driver]);
+  useEffect(
+    () => subscribeOutsideScreenStep<StepParams<T>>({ routePath, driver, onStep: setStep }),
+    [routePath, driver]
+  );
 
   // Surface the params: a screen dispatches to its ParamsProvider (unchanged);
   // chrome, which has no provider and gets no popstate from a push, sets `step`.
   const applyParams = (params: object) => {
     dispatch({ type: "SET", params });
 
-    if (!routePath) setStep(params as StepParams<T>);
+    if (isOutsideScreen(routePath)) setStep(params as StepParams<T>);
   };
 
   const controller = createStepController({

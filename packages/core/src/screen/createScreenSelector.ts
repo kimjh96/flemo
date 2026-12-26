@@ -11,6 +11,12 @@ export interface ScreenSelection extends History {
   isPrev: boolean;
   zIndex: number;
   prevTransitionName: TransitionName;
+  /**
+   * What a binding keys the mounted screen on. Not the id: a hydration seed takes
+   * its browser entry's id while it is mounted, and keyed on that it would mount
+   * again (see History.renderKey).
+   */
+  screenKey: string;
 }
 
 // Pure derivation of which screens mount and how they stack, from the history
@@ -36,6 +42,7 @@ export default function createScreenSelector(
     isPrev: covered || zIndex < index - 1,
     zIndex,
     transitionName: histories[index].transitionName,
-    prevTransitionName: histories[index - 1]?.transitionName
+    prevTransitionName: histories[index - 1]?.transitionName,
+    screenKey: history.renderKey ?? history.id
   }));
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import createTransitionStore, { type TransitionStoreApi } from "@transition/store";
 
@@ -23,5 +23,16 @@ describe("createTransitionStore", () => {
 
     store.getState().setDefaultTransitionName("none");
     expect(store.getState().defaultTransitionName).toBe("none");
+  });
+
+  it("does not notify when the default it is given is the current one", () => {
+    const onChange = vi.fn();
+    store.subscribe(onChange);
+
+    store.getState().setDefaultTransitionName("cupertino");
+    expect(onChange).not.toHaveBeenCalled();
+
+    store.getState().setDefaultTransitionName("material");
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

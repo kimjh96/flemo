@@ -36,13 +36,11 @@ function Renderer({ children }: PropsWithChildren) {
 
     return (
       <ScreenContext.Provider
-        // A hydration seed is renamed to its browser entry's id while mounted;
-        // its render key stays, so the rename does not remount the screen.
-        key={selection.renderKey ?? selection.id}
+        key={selection.screenKey}
         value={{
           ...selection,
           navigateStore: stores.navigate,
-          routerId: routerId ?? undefined,
+          routerId,
           routePath: match.routePath
         }}
       >

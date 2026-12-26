@@ -87,8 +87,22 @@ export interface LayerSlotAttributesInput extends HeldTransitionAttributesInput 
 
 export interface MorphAttributesInput {
   name: string | undefined;
-  /** Null for a morph outside every screen. */
-  enclosingScreen: { transitionName: string; routerId: string | undefined } | null;
+  /** See resolveElementOwner. */
+  insideScreen: boolean;
+  transitionName: string;
+  routerId: string | undefined;
+}
+
+export interface MorphOwnershipInput {
+  /** See resolveElementOwner. */
+  insideScreen: boolean;
+  status: NavigateStatus;
+  isActive: boolean;
+}
+
+export interface MorphOwnership {
+  status: NavigateStatus;
+  active: boolean;
 }
 
 const booleanAttributeValue = (value: boolean) => (value ? "true" : "false");
@@ -182,10 +196,20 @@ export const layerSlotAttributes = (input: LayerSlotAttributesInput): BindingAtt
  */
 export const morphAttributes = ({
   name,
-  enclosingScreen
+  insideScreen,
+  transitionName,
+  routerId
 }: MorphAttributesInput): BindingAttributes => ({
   [MORPH_ATTR]: "",
   [MORPH_NAME_ATTR]: name,
-  [TRANSITION_ATTR]: enclosingScreen?.transitionName,
-  [ROUTER_ATTR]: enclosingScreen?.routerId
+  [TRANSITION_ATTR]: insideScreen ? transitionName : undefined,
+  [ROUTER_ATTR]: insideScreen ? routerId : undefined
 });
+
+/** What attachMorph is told of a morph's screen, null outside every screen for the same reason. */
+export const morphOwnership = ({
+  insideScreen,
+  status,
+  isActive
+}: MorphOwnershipInput): MorphOwnership | null =>
+  insideScreen ? { status, active: isActive } : null;

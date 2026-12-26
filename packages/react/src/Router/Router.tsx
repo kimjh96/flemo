@@ -16,14 +16,19 @@ import {
 
 import {
   adoptEntryIdentity,
-  createBrowserHistoryDriver,
+  createRouterDriver,
   createRouterScope,
+  DEFAULT_TRANSITION_NAME,
   devWarn,
   findDuplicateNamedAncestor,
+  isNestedRouter,
+  NESTED_ROUTER_REGION_STYLE,
   resolveInitialLocation,
   resolveRouterIdentity,
-  seedRouterEntry,
+  resolveRouterViewport,
+  stampRouterEntry,
   startFlemoRuntime,
+  usesMemoryHistory,
   type HistoryDriver,
   type MorphTransition,
   type PartTransition,
@@ -212,9 +217,6 @@ const EMPTY_DECORATORS: Decorator[] = [];
 const EMPTY_PART_TRANSITIONS: PartTransition[] = [];
 const EMPTY_MORPH_TRANSITIONS: MorphTransition[] = [];
 
-// Stable context value so a nested Router's screens don't re-render on identity churn.
-const CONTAINED_VIEWPORT = { contained: true };
-
 // Interaction-warm cadence: how often the hold is renewed while interaction
 // continues, and how long it survives past the last interaction — enough to
 // bridge move -> tap -> the transition's own warm-up taking over, short enough
@@ -235,13 +237,13 @@ function Router({
   children,
   name,
   strictRoutes = false,
-  initPath = "/",
-  defaultTransitionName = "cupertino",
+  initPath,
+  defaultTransitionName = DEFAULT_TRANSITION_NAME,
   transitions = EMPTY_TRANSITIONS,
   decorators = EMPTY_DECORATORS,
   partTransitions = EMPTY_PART_TRANSITIONS,
   morphTransitions = EMPTY_MORPH_TRANSITIONS,
-  history = "browser",
+  history,
   createDriver,
   className,
   style,
@@ -267,12 +269,12 @@ function Router({
   const routerId = useId();
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
-  const exposedRouterId = hydrated ? routerId : null;
-  const isNested = depth > 0;
+  const exposedRouterId = hydrated ? routerId : undefined;
+  const isNested = isNestedRouter(depth);
 
   // The history backend. "browser" (the default, even when nested) participates
   // in `window.history`; "memory" runs an isolated in-memory stack.
-  const useMemory = history === "memory";
+  const useMemory = usesMemoryHistory(history);
 
   const reactId = useId();
   const parentScreen = useContext(ScreenContext);
@@ -329,9 +331,8 @@ function Router({
   // pathname is read THROUGH the driver (never window.location directly). A
   // custom factory (e.g. a locale-aware wrapper) then owns the whole URL surface.
   // Memory builds its driver in the store init (it needs the seeded root frame).
-  const createBrowserDriver = createDriver ?? createBrowserHistoryDriver;
   const [browserDriver] = useState<HistoryDriver | null>(() =>
-    useMemory ? null : createBrowserDriver(routerKey)
+    createRouterDriver({ memory: useMemory, routerKey, createDriver })
   );
 
   const { pathname, search } = resolveInitialLocation({
@@ -385,17 +386,12 @@ function Router({
   // forbids outright ("useInsertionEffect must not schedule updates"). It
   // publishes in the layout phase instead, where scheduling is legal.
   //
-  // Guarded on an actual change: zustand compares the partial by identity, so a
-  // fresh object notifies every subscriber on EVERY commit even when the value
-  // is identical.
-  //
   // The residual is one commit of staleness for a descendant that navigates
   // from its own layout effect in the very commit the default changed — that
   // push plays the previous default. Cosmetic and self-healing, where the same
   // lag on the scope node threw.
   useIsomorphicLayoutEffect(() => {
-    if (stores.transition.getState().defaultTransitionName === defaultTransitionName) return;
-    stores.transition.setState({ defaultTransitionName });
+    stores.transition.getState().setDefaultTransitionName(defaultTransitionName);
   });
 
   // This Router's node in the scope CHAIN — the structure `useNavigate` walks
@@ -485,26 +481,16 @@ function Router({
     // Stamp this Router's identity onto the entry it mounted on: seed its keyed
     // frame and (nested) reflect the seed URL — fenced to its own zone so a
     // late-flushing effect never touches a foreign entry. All of that decision
-    // logic is @flemo/core's seedRouterEntry; this effect only picks WHEN. A
-    // memory Router never touches the browser history.
-    if (useMemory || !browserDriver) return;
-    seedRouterEntry({
+    // logic is @flemo/core's stampRouterEntry; this effect only picks WHEN.
+    stampRouterEntry({
       driver: browserDriver,
       routerKey: routerKey ?? null,
       nested: isNested,
       seedPathname: pathname,
       defaultTransitionName,
-      rootParams: stores.history.getState().histories[0]?.params ?? {}
+      history: stores.history
     });
-  }, [
-    useMemory,
-    isNested,
-    routerKey,
-    pathname,
-    defaultTransitionName,
-    stores.history,
-    browserDriver
-  ]);
+  }, [isNested, routerKey, pathname, defaultTransitionName, stores.history, browserDriver]);
 
   // With a <Slot>, render the layout as-is (the Slot renders the contained stack
   // at its position); without one, render the stack directly. `children` already
@@ -530,13 +516,9 @@ function Router({
                 The sync is driver-agnostic; `FlemoStores.memory` keeps this
                 scope out of the two places it reads the BROWSER's live entry. */}
             <HistoryListener />
-            {isNested ? (
-              <ScreenViewportContext.Provider value={CONTAINED_VIEWPORT}>
-                {stack}
-              </ScreenViewportContext.Provider>
-            ) : (
-              stack
-            )}
+            <ScreenViewportContext.Provider value={resolveRouterViewport(isNested)}>
+              {stack}
+            </ScreenViewportContext.Provider>
           </StoreContext.Provider>
         </RouterScopeContext.Provider>
       </RouterDepthContext.Provider>
@@ -551,18 +533,9 @@ function Router({
   // which box bounds its screens. It is absolute in both cases: a nested region
   // has the wrapper below, and a root Router inherits the app's own frame —
   // which is exactly what <Slot> does for the screens themselves.
-  // The region is also its own stacking context. The layers carry a z-index
-  // high enough to paint over every screen they stage above, and without one
-  // that z-index competes with the page AROUND the region: a menu or sheet the
-  // app lays over a live demo was painted under the demo's moving Morph. The
-  // region already clips them to its box, so nothing in it is meant to paint
-  // above what sits over that box.
   if (isNested) {
     return (
-      <div
-        className={className}
-        style={{ position: "relative", overflow: "hidden", isolation: "isolate", ...style }}
-      >
+      <div className={className} style={{ ...NESTED_ROUTER_REGION_STYLE, ...style }}>
         {ownsLayers ? (
           // No host inherited, so this Router's outermost screen renders its own
           // (see ScreenMotion), inside this region and clipped with it.

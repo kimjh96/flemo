@@ -1,6 +1,7 @@
 import type { HistoryDriver } from "@history/historyDriver";
 
 import { appendParamsQuery } from "@navigate/createStepController";
+import { isOutsideScreen } from "@navigate/outsideScreenStep";
 
 import buildRoutePath from "@utils/buildRoutePath";
 
@@ -23,7 +24,7 @@ export default function buildStepPathname({
   driver,
   params
 }: StepPathnameInput): string {
-  return routePath
-    ? buildRoutePath(routePath, params as Record<string, unknown>).pathname
-    : appendParamsQuery(driver.readPathname(), params);
+  return isOutsideScreen(routePath)
+    ? appendParamsQuery(driver.readPathname(), params)
+    : buildRoutePath(routePath, params as Record<string, unknown>).pathname;
 }
