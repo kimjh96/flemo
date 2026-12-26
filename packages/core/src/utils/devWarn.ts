@@ -14,15 +14,23 @@
 // attribute was on the element, the name was spelled right, and nothing in any
 // build said a word.
 //
-// The gate is the bundler-substituted `process.env.NODE_ENV`, guarded by a
-// `typeof` check so an unbundled browser context (no `process`) reads as
-// production rather than throwing. The library's own build preserves the
-// expression (see the `define` in vite.config.mts), so the CONSUMER's bundler
-// decides — exactly as `@flemo/react`'s devDiagnostics does.
-declare const process: { env?: { NODE_ENV?: string } } | undefined;
+// The library's own build preserves `process.env.NODE_ENV` (see the `define` in
+// vite.config.mts), so the CONSUMER's bundler decides, exactly as
+// `@flemo/react`'s devDiagnostics does.
+declare const process: { env: { NODE_ENV?: string } };
 
-const isDevEnvironment = (): boolean =>
-  typeof process !== "undefined" && process?.env?.NODE_ENV !== "production";
+// Read the expression itself, never `typeof process` first. Vite and webpack
+// replace `process.env.NODE_ENV` with a string but provide no `process`, so a
+// `typeof` guard is false in their dev servers and silences every warning. The
+// read throws only where nothing replaced it and no `process` exists (a page
+// loading the module unbundled), and that page counts as production.
+const isDevEnvironment = (): boolean => {
+  try {
+    return process.env.NODE_ENV !== "production";
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Names already reported, so a lookup on every frame of every transition cannot
