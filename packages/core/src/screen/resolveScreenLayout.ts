@@ -34,7 +34,11 @@ export interface ScreenLayout {
    */
   bottomDisplay: "none" | undefined;
   sharedTopBarTop: string | 0 | undefined;
-  sharedBottomBarBottom: string | 0 | undefined;
+  /**
+   * Always set. The bar is drawn after the screen's own box, so one with no
+   * offset would stay where the document puts it, which is the top.
+   */
+  sharedBottomBarBottom: string | 0;
 }
 
 export default function resolveScreenLayout({
@@ -47,16 +51,18 @@ export default function resolveScreenLayout({
   systemNavigationBarHeight,
   hideSystemNavigationBar
 }: ScreenLayoutInput): ScreenLayout {
+  const reservedSystemNavigationBarHeight =
+    (!hideSystemNavigationBar && systemNavigationBarHeight) || undefined;
+
   return {
     position: viewport.contained ? "absolute" : "fixed",
     backgroundColor,
     screenOverflowY: contentScrollable ? undefined : "auto",
     contentOverflowY: contentScrollable ? "auto" : undefined,
     reservedStatusBarHeight: (!hideStatusBar && statusBarHeight) || undefined,
-    reservedSystemNavigationBarHeight:
-      (!hideSystemNavigationBar && systemNavigationBarHeight) || undefined,
+    reservedSystemNavigationBarHeight,
     bottomDisplay: isKeyboardVisible(viewportScrollHeight) ? "none" : undefined,
     sharedTopBarTop: hideStatusBar ? 0 : statusBarHeight,
-    sharedBottomBarBottom: hideSystemNavigationBar ? 0 : systemNavigationBarHeight
+    sharedBottomBarBottom: reservedSystemNavigationBarHeight ?? 0
   };
 }
