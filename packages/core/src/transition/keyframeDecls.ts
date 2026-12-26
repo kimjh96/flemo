@@ -1,13 +1,13 @@
 import type { CssDecl } from "@transition/compileTransitionStyles";
 
-/** A keyframe's property name as a style declaration spells it. */
+/** Keyframes spell names in camelCase, which `setProperty` ignores without an error. */
 export const toCssProperty = (property: string): string =>
   property.startsWith("--")
     ? property
     : property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
-// The members of a keyframe that only time it. `computedOffset` is on the ones
-// read back from an animation.
+// These time a keyframe and are not styles. `computedOffset` is listed because
+// a keyframe read back from an animation carries it.
 const TIMING_MEMBERS: ReadonlySet<string> = new Set([
   "offset",
   "computedOffset",
@@ -15,7 +15,7 @@ const TIMING_MEMBERS: ReadonlySet<string> = new Set([
   "composite"
 ]);
 
-/** The properties a path animates, without the members that only time it. */
+/** Read from every frame, because a frame may leave out a property another one animates. */
 export const propertiesOf = (frames: readonly Keyframe[]): string[] => [
   ...new Set(
     frames.flatMap((frame) => Object.keys(frame).filter((member) => !TIMING_MEMBERS.has(member)))
