@@ -5,13 +5,14 @@ import { createLayerSlotRegistry, followDrag, resolveDecoratorPlacement } from "
 import useStores from "@stores/useStores";
 
 /**
- * Where this screen's decorator is drawn, and the registry its element and the
- * screen's `<Layer>` slots report to.
+ * Placement and slot registry share one hook because the first or last slot
+ * moves the decorator to a new element, which has to pick up where the old one
+ * was before the browser paints.
  */
 export default function useDecoratorPlacement(
   decoratorRef: RefObject<HTMLElement | null>,
   layerHost: HTMLElement | null,
-  zIndex: number
+  stackPosition: number
 ) {
   const stores = useStores();
   // Whether this screen currently HAS an escaped overlay. The dim has to follow
@@ -24,7 +25,7 @@ export default function useDecoratorPlacement(
   const decoratorPlacement = resolveDecoratorPlacement({
     hasLayerSlot,
     layerHost,
-    stackPosition: zIndex
+    stackPosition
   });
 
   return { layerSlots, decoratorPlacement };
