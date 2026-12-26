@@ -19,7 +19,7 @@ import useNavigateStore from "@stores/useNavigateStore";
  * by an element, so this component takes no name of its own.
  */
 function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">) {
-  const { id, isActive, isPrev, transitionName } = useScreen();
+  const { id, isActive, isPrev, transitionName, routerId } = useScreen();
 
   const status = useNavigateStore((state) => pinRestingStatus(state.status, isPrev));
 
@@ -37,6 +37,7 @@ function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">)
       {...decoratorAttributes({
         name: decorator.name,
         ownerId: id,
+        routerId,
         transitionName: currentTransition.name,
         status,
         isActive

@@ -124,7 +124,8 @@ export const DECORATOR_NAME_ATTR = "data-flemo-decorator-name";
  * swipe drove the original under it while the visible one stood still.
  *
  * The id is the screen's, so a lookup names the OWNER rather than a position,
- * and finds however many copies that owner rendered.
+ * and finds however many copies that owner rendered. It is unique only within
+ * a Router, so a lookup compares ROUTER_ATTR as well.
  */
 export const DECORATOR_OWNER_ATTR = "data-flemo-decorator-owner";
 

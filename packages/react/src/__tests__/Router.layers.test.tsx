@@ -64,3 +64,21 @@ describe("a nested Router's Layer host", () => {
     expect(own!.contains(getByTestId("sheet"))).toBe(true);
   });
 });
+
+describe("a nested screen's decorator in the shared host", () => {
+  it("names its own Router, since both Routers' first screens have the same id", () => {
+    const { container } = app(false);
+
+    const idAndRouter = (selector: string, idAttribute: string) =>
+      [...container.querySelectorAll(selector)].map((element) => [
+        element.getAttribute(idAttribute),
+        element.getAttribute("data-flemo-router")
+      ]);
+    const screens = idAndRouter("[data-flemo-screen]", "data-flemo-screen");
+    expect(new Set(screens.map(([id]) => id)).size).toBe(1);
+    expect(new Set(screens.map(([, router]) => router)).size).toBe(2);
+    expect(idAndRouter("[data-flemo-decorator]", "data-flemo-decorator-owner").sort()).toEqual(
+      screens.sort()
+    );
+  });
+});
