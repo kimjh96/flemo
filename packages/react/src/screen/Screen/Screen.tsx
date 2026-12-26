@@ -6,7 +6,7 @@ import {
   type ReactNode
 } from "react";
 
-import { computeScreenFreezeMode, type SharedBarId } from "@flemo/core";
+import { computeScreenFreezeMode, FREEZE_DEFER_MS, type SharedBarId } from "@flemo/core";
 
 import ScreenFreeze from "@screen/ScreenFreeze";
 import ScreenMotion from "@screen/ScreenMotion";
@@ -144,12 +144,5 @@ function Screen({ children, ...props }: ScreenProps) {
     </ScreenFreeze>
   );
 }
-
-// How long past the convergence the covered screen keeps its live (but
-// invisible) state before the freeze commit lands. Comfortably past the
-// settle window the eye still watches (drops measured at 400-700ms into
-// 600ms transitions) while short enough that a covered screen never accumulates
-// meaningful background work.
-const FREEZE_DEFER_MS = 600;
 
 export default Screen;
