@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import enteringInitialStyle from "@transition/enteringInitialStyle";
 
+import { ANIM_HOLD } from "@dom/attributes";
+
 describe("enteringInitialStyle", () => {
   it("holds an actively entering screen at its initial transform/opacity", () => {
     expect(
@@ -44,4 +46,16 @@ describe("enteringInitialStyle", () => {
       enteringInitialStyle({ initial: { x: "100%" }, isActive: true, status: "COMPLETED" })
     ).toEqual({});
   });
+
+  it.each([ANIM_HOLD.PARK_UNDER, ANIM_HOLD.PARK_OVER])(
+    "yields to the %s rule, which holds the screen at its destination",
+    (hold) => {
+      const entering = { initial: { x: "100%" }, isActive: true, status: "PUSHING" } as const;
+
+      expect(enteringInitialStyle({ ...entering, hold })).toEqual({});
+      expect(enteringInitialStyle({ ...entering, hold: ANIM_HOLD.HELD })).toHaveProperty(
+        "transform"
+      );
+    }
+  );
 });

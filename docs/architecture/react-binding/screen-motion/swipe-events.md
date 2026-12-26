@@ -1,6 +1,6 @@
 # Swipe wiring and event behavior
 
-A stable core `createSwipeController` reads live render values through the latest-ref pattern, `swipeEnvRef`. Core's `isReadyForDrag` decides from those values whether a drag may start. Pointer handlers forward native events. An active `touchmove` listener prevents native scroll only after the controller claims a drag.
+A stable core `createSwipeController` reads live render values through the latest-ref pattern, `swipeEnvRef`. Core's `isReadyForDrag` decides from those values whether a drag may start. Pointer handlers forward native events. Core's `guardSwipeTouch` attaches a non-passive `touchmove` listener that prevents native scroll only after the controller claims a drag.
 
 Recognition requires 8px of movement and a 3:1 primary-axis lead, preventing vertical scroll jitter from becoming page-wide horizontal back. `pointercancel` always settles without navigation.
 

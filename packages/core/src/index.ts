@@ -163,6 +163,10 @@ export { registerPartLayer, resolvePartLayer } from "@screen/partLayer";
 // controller once; no transition has to author anything for its morphs to
 // become draggable.
 export { beginMorphSwipe, type MorphSwipe } from "@morph/morphSwipe";
+export {
+  default as createMorphDragHandlers,
+  type MorphDragHandlers
+} from "@morph/createMorphDragHandlers";
 
 // Built-in presets
 export { default as cupertino } from "@transition/cupertino";
@@ -265,12 +269,21 @@ export {
   ROUTER_ATTR,
   SCREEN_ATTR,
   STATUS_ATTR,
-  TRANSITION_ATTR
+  TRANSITION_ATTR,
+  type AnimHoldValue
 } from "@dom/attributes";
 // The STACKING CONTRACT a screen keeps inside its own box: content under its
 // chrome, chrome under an overlay that exists to cover it, and the dim over
 // all three. See @dom/stacking.
-export { OVERLAY_LEVEL, SCREEN_STACKING_ORDER, UNNUMBERED_LEVEL } from "@dom/stacking";
+export {
+  heldScreenLevel,
+  layerDimLevel,
+  layerSlotLevel,
+  OVERLAY_LEVEL,
+  SCREEN_STACKING_ORDER,
+  screenLevel,
+  UNNUMBERED_LEVEL
+} from "@dom/stacking";
 export { TRANSITIONAL_STATUS_VALUES } from "@navigate/store";
 export {
   SKIP_ANIMATION_ATTR,
@@ -279,6 +292,7 @@ export {
   type ScreenLifecycleInput
 } from "@core/engine/types";
 export { default as createSwipeController } from "@core/engine/createSwipeController";
+export { default as guardSwipeTouch } from "@core/engine/guardSwipeTouch";
 export {
   type SwipeController,
   type SwipeControllerConfig,
@@ -303,7 +317,6 @@ export {
 export {
   default as resolveAnimHold,
   parkSurvivesRelease,
-  type AnimHoldValue,
   type ResolveAnimHoldInput
 } from "@screen/resolveAnimHold";
 export {
@@ -311,6 +324,25 @@ export {
   type ReleaseAnimHoldElements,
   type ReleaseAnimHoldInput
 } from "@screen/releaseAnimHold";
+export {
+  default as createScreenHold,
+  completeAnimRelease,
+  startAnimRelease,
+  type AnimRelease,
+  type ScreenHold,
+  type ScreenHoldInput,
+  type ScreenHoldRender
+} from "@screen/createScreenHold";
+export { default as measureScreenSurface } from "@screen/measureScreenSurface";
+export {
+  commitSharedBarHeight,
+  measuredBarMetadata,
+  nextBarMeasurement,
+  reservedBarHeight,
+  sharedBarKey,
+  type CommitSharedBarHeightInput,
+  type SharedBarMeasurement
+} from "@screen/sharedBarHeight";
 export {
   default as resolveContentSettle,
   type ResolveContentSettleInput
@@ -330,6 +362,7 @@ export {
   DEFAULT_COMMIT_VELOCITY,
   type ResolvedSwipe
 } from "@transition/resolveSwipeOptions";
+export { default as swipeTouchAction } from "@transition/swipeTouchAction";
 export type { SwipeOptions, SwipeStop } from "@transition/typing";
 export {
   swipeSettleSeconds,
@@ -345,7 +378,10 @@ export {
   rideLength,
   RIDE_HEIGHT_VAR
 } from "@transition/rideOffset";
-export { default as observeViewportScrollHeight } from "@screen/observeViewportScrollHeight";
+export {
+  default as observeViewportScrollHeight,
+  isKeyboardVisible
+} from "@screen/observeViewportScrollHeight";
 
 // One-shot GPU pipeline prewarm (see the module): front-loads Graphite/Dawn
 // pipeline compilation at boot idle so a cold cache's ~100ms GPU stalls never

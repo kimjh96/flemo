@@ -7,6 +7,7 @@ import {
   ANIM_HOLD_ATTR,
   LAYER_OWNER_ATTR,
   LAYER_SLOT_ATTR,
+  layerSlotLevel,
   STATUS_ATTR,
   TRANSITION_ATTR
 } from "@flemo/core";
@@ -91,10 +92,7 @@ function Layer({ children }: LayerProps) {
         // Stack by the OWNER, so two screens' overlays order the way their
         // screens do. Portal mount order — which is what a single shared host
         // leaves you with — has nothing to do with which screen is on top.
-        //
-        // Doubled so each owner's dim can sit on the odd level right above its
-        // own slots, and still below the next screen's.
-        zIndex: owner.zIndex * 2,
+        zIndex: layerSlotLevel(owner.zIndex),
         // The half a portal cannot inherit: `visibility: hidden` on the screen
         // container is CSS and reaches only that container's own descendants.
         // React's freeze does cross the portal, but it lands later, so without

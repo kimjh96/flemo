@@ -1,10 +1,8 @@
 import type { NavigateStatus } from "@navigate/store";
 
-import { ANIM_HOLD } from "@dom/attributes";
+import { ANIM_HOLD, type AnimHoldValue } from "@dom/attributes";
 
 import { resolvePlatformProfile } from "@platform/profile";
-
-export type AnimHoldValue = (typeof ANIM_HOLD)[keyof typeof ANIM_HOLD];
 
 export interface ResolveAnimHoldInput {
   /** Whether the transition's animation is still held (see animHoldKey). */

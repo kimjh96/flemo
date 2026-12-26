@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -12,39 +13,49 @@ import { createPortal, flushSync } from "react-dom";
 
 import {
   animHoldKey,
-  ANIM_HOLD,
   ACTIVE_ATTR,
   ANIM_HOLD_ATTR,
-  beginMorphSwipe,
   blocksActivation,
+  commitSharedBarHeight,
+  completeAnimRelease,
   computeBarRiding,
   computeScreenFreeze,
-  eagerlyDecodeImages,
-  isOpaqueColor,
+  createScreenHold,
   createSwipeController,
-  LAYER_HOST_ATTR,
-  OVERLAY_LEVEL,
-  STATUS_ATTR,
-  TRANSITION_ATTR,
+  createMorphDragHandlers,
   createTransitionEngine,
   decoratorMap,
+  eagerlyDecodeImages,
   enteringInitialStyle,
   findTransitionPartnerId,
+  guardSwipeTouch,
+  heldScreenLevel,
+  isKeyboardVisible,
   isReadyForDrag,
+  LAYER_HOST_ATTR,
+  layerDimLevel,
+  measuredBarMetadata,
+  measureScreenSurface,
+  nextBarMeasurement,
   observeBarHeight,
-  parkSurvivesRelease,
+  OVERLAY_LEVEL,
   participatesInTransition,
   publishRideBox,
   readBarHeight,
   releaseAnimHold,
-  resolveAnimHold,
+  reservedBarHeight,
   resolveContentSettle,
   resolvePartLayer,
   resolveSwipeOptions,
   resolveTransition,
-  sharedBarsMatch,
+  screenLevel,
+  sharedBarKey,
+  startAnimRelease,
+  STATUS_ATTR,
+  swipeTouchAction,
+  TRANSITION_ATTR,
   type AnimHoldCoordinator,
-  type MorphSwipe
+  type ScreenHold
 } from "@flemo/core";
 
 import {
@@ -186,7 +197,7 @@ function ScreenMotion({
 
   const { viewportScrollHeight } = useViewportScrollHeight();
 
-  const isKeyboardVisible = viewportScrollHeight > 0;
+  const keyboardVisible = isKeyboardVisible(viewportScrollHeight);
 
   // The <Layer> host. State rather than a ref because a portal can only render
   // once its target exists, and a ref would hold the element without ever
@@ -218,10 +229,18 @@ function ScreenMotion({
 
   const hasSharedTopBar = !!sharedTopBar;
   const hasSharedBottomBar = !!sharedBottomBar;
-  const topBarKey = hasSharedTopBar ? `${typeof sharedTopBarId}:${String(sharedTopBarId)}` : null;
-  const bottomBarKey = hasSharedBottomBar
-    ? `${typeof sharedBottomBarId}:${String(sharedBottomBarId)}`
-    : null;
+  // Memoized because the registration effect below depends on them: a new object
+  // per render would unregister and register the bars on every render.
+  const topBarIdentity = useMemo(
+    () => (hasSharedTopBar ? { id: sharedTopBarId } : undefined),
+    [hasSharedTopBar, sharedTopBarId]
+  );
+  const bottomBarIdentity = useMemo(
+    () => (hasSharedBottomBar ? { id: sharedBottomBarId } : undefined),
+    [hasSharedBottomBar, sharedBottomBarId]
+  );
+  const topBarKey = sharedBarKey(topBarIdentity);
+  const bottomBarKey = sharedBarKey(bottomBarIdentity);
 
   const [topBarMeasurement, setTopBarMeasurement] = useState({
     key: topBarKey,
@@ -237,25 +256,16 @@ function ScreenMotion({
   const topBarMeasurementRef = useRef(topBarMeasurement);
   const bottomBarMeasurementRef = useRef(bottomBarMeasurement);
 
-  const measuredTopBarHeight = topBarMeasurement.key === topBarKey ? topBarMeasurement.height : 0;
-  const measuredBottomBarHeight =
-    bottomBarMeasurement.key === bottomBarKey ? bottomBarMeasurement.height : 0;
-  const partnerTopBarHeight = sharedBarsMatch(
-    hasSharedTopBar ? { id: sharedTopBarId } : undefined,
+  const sharedTopBarHeight = reservedBarHeight(
+    topBarIdentity,
+    topBarMeasurement,
     partnerBarMetadata?.topBar
-  )
-    ? (partnerBarMetadata?.topBar?.height ?? 0)
-    : 0;
-  const partnerBottomBarHeight = sharedBarsMatch(
-    hasSharedBottomBar ? { id: sharedBottomBarId } : undefined,
+  );
+  const sharedBottomBarHeight = reservedBarHeight(
+    bottomBarIdentity,
+    bottomBarMeasurement,
     partnerBarMetadata?.bottomBar
-  )
-    ? (partnerBarMetadata?.bottomBar?.height ?? 0)
-    : 0;
-  // A matching partner's last real measurement seeds the destination's FIRST
-  // render. A local measurement wins as soon as this screen's own bar lays out.
-  const sharedTopBarHeight = measuredTopBarHeight || partnerTopBarHeight;
-  const sharedBottomBarHeight = measuredBottomBarHeight || partnerBottomBarHeight;
+  );
 
   const screenRef = useRef<HTMLDivElement | null>(null);
   const scopeRef = useRef<HTMLDivElement | null>(null);
@@ -266,39 +276,36 @@ function ScreenMotion({
   const sharedBottomBarRef = useRef<HTMLDivElement | null>(null);
 
   const commitTopBarHeight = useCallback(
-    (height: number) => {
-      if (height <= 0 || topBarKey === null) return;
-      // Ref attachment and ResizeObserver callbacks can run before React's
-      // follow-up render. Write the spacer in the same commit so no browser
-      // paint can observe a real bar paired with a zero-height reservation.
-      if (sharedTopBarSpacerRef.current) {
-        sharedTopBarSpacerRef.current.style.minHeight = `${height}px`;
-      }
-      topBarMeasurementRef.current = { key: topBarKey, height };
-      setTopBarMeasurement((current) =>
-        current.key === topBarKey && current.height === height
-          ? current
-          : { key: topBarKey, height }
-      );
-      stores.screen.getState().updateSharedBarHeight(id, "topBar", height);
-    },
+    (height: number) =>
+      commitSharedBarHeight({
+        store: stores.screen,
+        screenId: id,
+        position: "topBar",
+        key: topBarKey,
+        height,
+        spacer: sharedTopBarSpacerRef.current,
+        record: (measurement) => {
+          topBarMeasurementRef.current = measurement;
+          setTopBarMeasurement((current) => nextBarMeasurement(current, measurement));
+        }
+      }),
     [id, stores.screen, topBarKey]
   );
 
   const commitBottomBarHeight = useCallback(
-    (height: number) => {
-      if (height <= 0 || bottomBarKey === null) return;
-      if (sharedBottomBarSpacerRef.current) {
-        sharedBottomBarSpacerRef.current.style.minHeight = `${height}px`;
-      }
-      bottomBarMeasurementRef.current = { key: bottomBarKey, height };
-      setBottomBarMeasurement((current) =>
-        current.key === bottomBarKey && current.height === height
-          ? current
-          : { key: bottomBarKey, height }
-      );
-      stores.screen.getState().updateSharedBarHeight(id, "bottomBar", height);
-    },
+    (height: number) =>
+      commitSharedBarHeight({
+        store: stores.screen,
+        screenId: id,
+        position: "bottomBar",
+        key: bottomBarKey,
+        height,
+        spacer: sharedBottomBarSpacerRef.current,
+        record: (measurement) => {
+          bottomBarMeasurementRef.current = measurement;
+          setBottomBarMeasurement((current) => nextBarMeasurement(current, measurement));
+        }
+      }),
     [bottomBarKey, id, stores.screen]
   );
 
@@ -363,9 +370,6 @@ function ScreenMotion({
     });
 
   const swipeControllerRef = useRef<ReturnType<typeof createSwipeController> | null>(null);
-  // The gesture's own morph transitions, alive only between a drag's start and its
-  // release.
-  const morphSwipeRef = useRef<MorphSwipe | null>(null);
   if (!swipeControllerRef.current) {
     swipeControllerRef.current = createSwipeController({
       getTransition: () => swipeEnvRef.current.transition,
@@ -402,39 +406,7 @@ function ScreenMotion({
       // call is the commit on both backends, and it lands SYNCHRONOUSLY: the
       // code below depends on the landing transition already existing.
       back: () => stores.driver.back(),
-      // THE SHARED ELEMENT FOLLOWS THE FINGER.
-      //
-      // A morph cannot be driven from a transition's swipe hooks the way a
-      // screen or a <Part> is — the element belongs to a transition the runtime
-      // stages, not to the author. So the gesture is handed to the morph
-      // runtime here, once, and every transition that declares a
-      // `swipeDirection` gets an interactive morph without authoring one.
-      //
-      // A drag that pairs nothing costs nothing: the handle reports itself
-      // inactive and every call after that is a no-op.
-      onDragStart: () => {
-        // A HANDLE STILL HERE IS AN ORPHANED GESTURE.
-        //
-        // `onDragSettle` nulls this ref, so a non-null handle at the start of a
-        // new drag means the last drag's settle never ran — its screen was torn
-        // down mid-gesture, the OS took the pointer, capture was lost. Its morph
-        // transitions are still staged, held at zero with their backstops suspended
-        // (see beginMorphSwipe), so nothing will ever land them: they sit in the
-        // transition layer wearing their role, and every pop after reads them as a
-        // partner already in the air and pairs against the corpse instead of the
-        // grid — no camera, the text blinking, until reload. Device-reported on
-        // the poster grid, tab-flipping between cards. Cancelling the orphan
-        // lands its transitions home before the new gesture stages.
-        morphSwipeRef.current?.settle(false, 0);
-        morphSwipeRef.current = beginMorphSwipe(stores.navigate, "POPPING");
-      },
-      onDragProgress: (progress) => {
-        morphSwipeRef.current?.scrub(progress);
-      },
-      onDragSettle: (committed, seconds) => {
-        morphSwipeRef.current?.settle(committed, seconds);
-        morphSwipeRef.current = null;
-      }
+      ...createMorphDragHandlers(stores.navigate)
     });
   }
   const swipeController = swipeControllerRef.current;
@@ -471,29 +443,8 @@ function ScreenMotion({
 
   useEffect(() => {
     const scope = scopeRef.current;
-
-    if (!scope) return;
-
-    const handleTouchMove = (event: TouchEvent) => {
-      if (swipeController.shouldPreventTouch()) {
-        event.preventDefault();
-      }
-    };
-
-    scope.addEventListener("touchmove", handleTouchMove, {
-      passive: false
-    });
-
-    return () => {
-      scope.removeEventListener("touchmove", handleTouchMove);
-      // The screen is going away under whatever gesture is running — an
-      // unmount, or a freeze, which tears these effects down while the
-      // controller (a ref) survives to be re-attached later still armed. An
-      // armed controller preventDefaults every touchmove, so leaving one behind
-      // hands the revived screen a dead scroll that only the vanished pointer
-      // could have cleared.
-      swipeController.abandon();
-    };
+    if (!scope) return undefined;
+    return guardSwipeTouch(scope, swipeController);
   }, [swipeController]);
 
   // Ref attachment has already measured any laid-out bar. Register that local
@@ -505,8 +456,6 @@ function ScreenMotion({
   // the long-lived dynamic resize channel.
   useLayoutEffect(() => {
     const { registerSharedBars, unregisterSharedBars } = stores.screen.getState();
-    const topMeasurement = topBarMeasurementRef.current;
-    const bottomMeasurement = bottomBarMeasurementRef.current;
     registerSharedBars(
       id,
       {
@@ -514,31 +463,12 @@ function ScreenMotion({
         bottomBar: hasSharedBottomBar
       },
       {
-        topBar: hasSharedTopBar
-          ? {
-              id: sharedTopBarId,
-              height: topMeasurement.key === topBarKey ? topMeasurement.height : undefined
-            }
-          : undefined,
-        bottomBar: hasSharedBottomBar
-          ? {
-              id: sharedBottomBarId,
-              height: bottomMeasurement.key === bottomBarKey ? bottomMeasurement.height : undefined
-            }
-          : undefined
+        topBar: measuredBarMetadata(topBarIdentity, topBarMeasurementRef.current),
+        bottomBar: measuredBarMetadata(bottomBarIdentity, bottomBarMeasurementRef.current)
       }
     );
     return () => unregisterSharedBars(id);
-  }, [
-    bottomBarKey,
-    hasSharedBottomBar,
-    hasSharedTopBar,
-    id,
-    sharedBottomBarId,
-    sharedTopBarId,
-    stores.screen,
-    topBarKey
-  ]);
+  }, [bottomBarIdentity, hasSharedBottomBar, hasSharedTopBar, id, stores.screen, topBarIdentity]);
 
   // Bar-height tracking (incl. the ignore-0-while-frozen WebKit gotcha) lives
   // in @flemo/core's observeBarHeight. The commit callbacks also update the
@@ -581,18 +511,14 @@ function ScreenMotion({
   }, [hasSharedBottomBar, hasSharedTopBar]);
 
   // Register this screen's scope surface (is its background opaque?) so the
-  // screen beneath can decide between the destination park and the paused
-  // hold. Measured from the COMPUTED style so CSS variables and theme values
-  // resolve; re-measured pre-paint on every status flip (`status` dep) so a
-  // theme switch between navigations can't leave a stale answer — this runs on
-  // live screens only, and the covering screen during any transition is live.
+  // screen beneath can decide between the destination park and the paused hold.
+  // The `status` dep re-measures it pre-paint on every status flip; this runs
+  // on live screens only, and the covering screen during any transition is live.
   useLayoutEffect(() => {
     const scope = scopeRef.current;
     if (!scope) return undefined;
     const { registerScreenSurface, unregisterScreenSurface } = stores.screen.getState();
-    registerScreenSurface(id, {
-      opaqueBackground: isOpaqueColor(getComputedStyle(scope).backgroundColor)
-    });
+    registerScreenSurface(id, measureScreenSurface(scope));
     return () => unregisterScreenSurface(id);
   }, [id, backgroundColor, status, stores.screen]);
 
@@ -664,73 +590,28 @@ function ScreenMotion({
     replaceTransitionStatus
   });
 
-  // Whether this screen was frozen (Activity-hidden) in the PREVIOUS commit.
-  // Tracked in RENDER, never an effect: <Activity> disconnects a hidden
-  // screen's effects, so an effect never observes the frozen commit — but the
-  // render function still runs (at offscreen priority) while hidden, so this
-  // ref always reflects the last committed freeze.
-  const wasFrozenRef = useRef(isFrozen);
-  // decodeWait for the transition currently held, captured when the hold
-  // (re)arms. True only when this screen was frozen just before the transition
-  // and is now revealed (pop destination, traversal reveal): only a screen
-  // waking from a freeze has discarded bitmaps to re-decode. A visible exit
-  // side, the exiting top, and a fresh mount capture false, so they skip the
-  // decode wait — which is what makes pair-gating push/replace free. The
-  // initializer covers the mount-into-transition case (a screen mounted already
-  // holding, so the hold key never "changes"): use this commit's freeze, since
-  // there is no prior commit to compare against.
-  const decodeWaitRef = useRef(holdKey !== null && isFrozen);
+  const screenHoldRef = useRef<ScreenHold | null>(null);
+  if (!screenHoldRef.current) screenHoldRef.current = createScreenHold({ holdKey, isFrozen });
+  const screenHold = screenHoldRef.current;
 
-  // The imperative release, remembered for RENDER. releaseAnimHold writes
-  // `data-flemo-anim-hold="false"` inside the readiness rAF; from that moment
-  // this screen IS released, whatever React state still says. Reading it here
-  // means an interleaved commit renders the released value instead of writing
-  // the paused hold attribute back over a running animation — the defect
-  // `flushSync` was closing by timing, closed by construction instead, which is
-  // what lets the reconcile leave the release frame (profile.deferReleaseCommit).
-  const releasedKeyRef = useRef<string | null>(null);
-
-  // The hold key whose park-over was granted, remembered past the release so the
-  // parked head keeps matching for as long as it runs (see `parkHead` below).
-  const parkHeadKeyRef = useRef<string | null>(null);
-
-  // Whether this screen has ever been at rest, which is the same question as
-  // "is it mounting into the transition it is holding for". A screen pushed onto
-  // the stack mounts already holding and does not rest until that transition lands;
-  // every other participant — a pop's returning screen, a pop's departing top,
-  // a push's exiting side — was at rest a moment ago. Keyed on rest rather than
-  // on the hold key because two pushes in a row SHARE a key (`${status}:
-  // ${transition}`), so a key comparison would call the second one a mount too.
-  const hasRestedRef = useRef(false);
-  if (holdKey === null) hasRestedRef.current = true;
-  const mountingIntoTransition = !hasRestedRef.current;
-
-  const [animRelease, setAnimRelease] = useState<{ key: string | null; released: boolean }>({
-    key: holdKey,
-    released: holdKey === null
+  const [animRelease, setAnimRelease] = useState(() => startAnimRelease(holdKey));
+  const {
+    release,
+    held: animHold,
+    attribute: holdAttr,
+    parkHead,
+    mounting
+  } = screenHold.render({
+    holdKey,
+    release: animRelease,
+    isFrozen,
+    isActive,
+    status,
+    partnerOpaque: partnerSurface?.opaqueBackground === true
   });
-  if (animRelease.key !== holdKey) {
-    // Render-phase adjustment: React re-runs this component with the new state
-    // before committing, so the hold and status attributes always land in the
-    // same paint.
-    setAnimRelease({ key: holdKey, released: holdKey === null });
-    // A new hold starts held: the previous transition's imperative release must not
-    // leak into it.
-    releasedKeyRef.current = null;
-    // Nor its park. Hold keys are `${status}:${transition}`, so two pushes in a
-    // row share one — without this, the second would inherit the first's mark
-    // and park a head whose cover was never measured.
-    parkHeadKeyRef.current = null;
-    // Capture the wake-from-freeze signal for this hold BEFORE the tracker
-    // below advances to the current commit's freeze value.
-    decodeWaitRef.current = holdKey !== null && wasFrozenRef.current;
-  }
-  wasFrozenRef.current = isFrozen;
-  const animHold =
-    holdKey !== null &&
-    animRelease.key === holdKey &&
-    !animRelease.released &&
-    releasedKeyRef.current !== holdKey;
+  // Render-phase adjustment: React re-runs this component with the new state
+  // before committing.
+  if (release !== animRelease) setAnimRelease(release);
 
   // NOTE (shell-first, removed): a release-gated children mount (screen shell in
   // the first commit, consumer `children` one commit after the hold release) was
@@ -742,24 +623,6 @@ function ScreenMotion({
   // the motion to their painted first frame, and a long mount block delays the
   // start instead of losing the window (the transition gate re-arms until the
   // hold releases — see TaskManager.armBackstop / setMotionAnchoredTaskId).
-
-  const holdAttr = resolveAnimHold({
-    held: animHold,
-    isActive,
-    status,
-    partnerOpaque: partnerSurface?.opaqueBackground === true
-  });
-
-  // Whether the head that follows this hold should carry the park pose instead
-  // of the authored from-pose (see PARK_HEAD_ATTR). Sticky across the release on
-  // purpose: the attribute has to still be there for the whole head, and by then
-  // `holdAttr` has long since read RELEASED. Keyed on the transition's own hold key
-  // so the next navigation starts from nothing — a stale mark would park a
-  // screen whose cover was never measured opaque.
-  if (parkHeadKeyRef.current !== holdKey && parkSurvivesRelease(holdAttr)) {
-    parkHeadKeyRef.current = holdKey;
-  }
-  const parkHead = holdKey !== null && parkHeadKeyRef.current === holdKey;
 
   // What a <Layer> slot needs to keep being this screen while sitting outside
   // it. Every value here is one the slot cannot get by being where it is: it
@@ -812,10 +675,6 @@ function ScreenMotion({
     [engine, status, isActive, prevTransitionName, transitionName, animHold, stores.navigate]
   );
 
-  // Offset by one so the bottom screen still sits above an unpositioned
-  // ancestor background.
-  const containerZIndex = zIndex + 1;
-
   useEffect(() => {
     if (!animHold || holdKey === null) return undefined;
     const key = holdKey;
@@ -848,28 +707,18 @@ function ScreenMotion({
           // and no extra effect dependency: currentTransition is a fresh object
           // each render, which as a dep would re-run this effect every render.
           transition: swipeEnvRef.current.transition,
-          containerZIndex,
-          markReleased: () => {
-            releasedKeyRef.current = key;
-          },
-          reconcile: () =>
-            setAnimRelease((current) =>
-              current.key === key && !current.released ? { key, released: true } : current
-            ),
+          containerZIndex: screenLevel(zIndex),
+          markReleased: () => screenHold.markReleased(key),
+          reconcile: () => setAnimRelease((current) => completeAnimRelease(current, key)),
           commitSync: flushSync
         }),
       {
-        // Decode-wait: a frozen screen's discarded image bitmaps re-decode
-        // during the hold instead of dropping the first animated frames. Scoped
-        // to screens actually waking from a freeze (decodeWaitRef) so a visible
-        // or freshly-mounted screen never pays the wait, which is what keeps a
-        // paired push/replace release free.
         scope: scopeRef.current,
-        decodeWait: decodeWaitRef.current,
+        decodeWait: screenHold.needsDecodeWait(),
         contentSettle: resolveContentSettle({
           isActive,
           status,
-          mounting: mountingIntoTransition
+          mounting
         })
       }
     );
@@ -878,22 +727,14 @@ function ScreenMotion({
     holdKey,
     holdAttr,
     isActive,
-    mountingIntoTransition,
+    mounting,
+    screenHold,
     status,
     stores.navigate,
-    containerZIndex
+    zIndex
   ]);
 
-  const initialStyle =
-    holdAttr === ANIM_HOLD.PARK_UNDER || holdAttr === ANIM_HOLD.PARK_OVER
-      ? // The compiled park rule holds this screen at its DESTINATION beneath
-        // the previous screen; the inline entering style (the hidden `from`)
-        // would override that stylesheet rule and defeat the park. On release
-        // the attribute drops, this inline style returns in the same commit,
-        // and the animation replays from its own `from` keyframe over the
-        // already-rasterized layer.
-        {}
-      : enteringInitialStyle({ initial, isActive, status });
+  const initialStyle = enteringInitialStyle({ initial, isActive, status, hold: holdAttr });
 
   return (
     <div
@@ -913,20 +754,7 @@ function ScreenMotion({
         // the cheap half: no boxes are removed and nothing is unmounted, so
         // waking is a repaint rather than a re-layout.
         visibility: paintHidden ? "hidden" : undefined,
-        // Sibling screens carry their own stack position rather than leaning
-        // on DOM order, because `isolation` below hands the ordering of
-        // anything that escapes a screen to THIS number. Without it a
-        // consumer's `z-index: 1` beat every sibling container at `auto` and
-        // painted over the screen that covered it.
-        //
-        // During park-under the ENTERING screen must sink BENEATH the previous
-        // screen while its destination tiles pre-rasterize, and that stacking
-        // decision lives HERE on the outer container: a z-index on the inner
-        // scope only reorders within this box and leaks the park (a
-        // full-screen flash of the next screen). One below the previous
-        // screen's own number does it, and never goes negative — park-under
-        // only arms on a push, so there is always a screen beneath.
-        zIndex: holdAttr === ANIM_HOLD.PARK_UNDER ? zIndex - 1 : containerZIndex,
+        zIndex: heldScreenLevel(zIndex, holdAttr),
         // A stacking context WITHOUT a containing block, which is the whole
         // point: layout/paint containment and transforms would give both, and
         // the containing block is what trapped consumer bottom sheets inside a
@@ -965,7 +793,7 @@ function ScreenMotion({
           height: "100%",
           backgroundColor,
           overflowY: contentScrollable ? undefined : "auto",
-          touchAction: swipeDirection === "x" ? "pan-y" : swipeDirection === "y" ? "pan-x" : "auto",
+          touchAction: swipeTouchAction(swipeDirection),
           // preraster: promote the CONTENT layer from the hold onward so the
           // tiles the outer near-zero-opacity forces WebKit to paint during
           // park-under rasterize into a composited backing store that SURVIVES
@@ -1034,7 +862,7 @@ function ScreenMotion({
             ref={sharedBottomBarSpacerRef}
             data-flemo-bar-spacer="nav"
             style={{
-              display: isKeyboardVisible ? "none" : undefined,
+              display: keyboardVisible ? "none" : undefined,
               width: "100%",
               minHeight: sharedBottomBarHeight
             }}
@@ -1043,7 +871,7 @@ function ScreenMotion({
         {!hideSystemNavigationBar && systemNavigationBarHeight && (
           <div
             style={{
-              display: isKeyboardVisible ? "none" : undefined,
+              display: keyboardVisible ? "none" : undefined,
               minHeight: systemNavigationBarHeight
             }}
           >
@@ -1096,7 +924,7 @@ function ScreenMotion({
           data-flemo-bar-riding={rideBottomBar ? "true" : "false"}
           data-flemo-anim-hold={holdAttr}
           style={{
-            display: isKeyboardVisible ? "none" : undefined,
+            display: keyboardVisible ? "none" : undefined,
             position: screenPosition,
             bottom: !hideSystemNavigationBar ? systemNavigationBarHeight : 0,
             left: 0,
@@ -1141,16 +969,14 @@ function ScreenMotion({
 
         So the overlay carries the dim out, the same way it carries the screen's
         transition: one copy per owner, sitting immediately above that owner's own
-        slots and below any screen above it. Slots take even levels and their
-        dim the odd one after, which is what keeps the pair adjacent no matter
-        how many screens have overlays open.
+        slots and below any screen above it (see layerDimLevel).
       */}
       {decorator && decoratorGoesOut && layerHostTarget
         ? createPortal(
             <ScreenDecorator
               ref={decoratorRef}
               data-flemo-anim-hold={holdAttr}
-              style={{ zIndex: zIndex * 2 + 1 }}
+              style={{ zIndex: layerDimLevel(zIndex) }}
             />,
             layerHostTarget
           )

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { OVERLAY_LEVEL, SCREEN_STACKING_ORDER, UNNUMBERED_LEVEL } from "@dom/stacking";
+import { ANIM_HOLD } from "@dom/attributes";
+import {
+  heldScreenLevel,
+  layerDimLevel,
+  layerSlotLevel,
+  OVERLAY_LEVEL,
+  SCREEN_STACKING_ORDER,
+  screenLevel,
+  UNNUMBERED_LEVEL
+} from "@dom/stacking";
 
 // The table is only worth having if what gets asserted is the REASONING, not
 // the numbers. A test that repeats them pins nothing: it passes just as
@@ -25,5 +34,20 @@ describe("the stacking contract inside one screen", () => {
     // at 2 was the first attempt, and a stack two screens deep already beat it.
     expect(typeof OVERLAY_LEVEL).toBe("number");
     expect(OVERLAY_LEVEL).toBeGreaterThan(1000);
+  });
+});
+
+describe("the order of screens among each other", () => {
+  it("sinks an entering screen beneath the previous one only while it parks under", () => {
+    const previous = screenLevel(0);
+
+    expect(heldScreenLevel(1, ANIM_HOLD.PARK_UNDER)).toBeLessThan(previous);
+    expect(heldScreenLevel(1, ANIM_HOLD.PARK_OVER)).toBeGreaterThan(previous);
+    expect(heldScreenLevel(1, ANIM_HOLD.RELEASED)).toBeGreaterThan(previous);
+  });
+
+  it("puts a screen's dim over its own overlays and under the next screen's", () => {
+    expect(layerDimLevel(1)).toBeGreaterThan(layerSlotLevel(1));
+    expect(layerDimLevel(1)).toBeLessThan(layerSlotLevel(2));
   });
 });

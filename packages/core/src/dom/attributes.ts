@@ -382,6 +382,8 @@ export const ANIM_HOLD = {
   PARK_OVER: "park-over"
 } as const;
 
+export type AnimHoldValue = (typeof ANIM_HOLD)[keyof typeof ANIM_HOLD];
+
 /** The values the compiled hold rule must pause on. */
 export const ANIM_HOLD_PAUSED_VALUES = [
   ANIM_HOLD.HELD,

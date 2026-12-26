@@ -2,10 +2,14 @@ import type { NavigateStatus } from "@navigate/store";
 
 import type { InitialTarget } from "@transition/cssTypes";
 
+import { ANIM_HOLD, type AnimHoldValue } from "@dom/attributes";
+
 export interface EnteringInitialStyleInput {
   initial: InitialTarget;
   isActive: boolean;
   status: NavigateStatus;
+  /** The screen's hold, when it has one (see resolveAnimHold). */
+  hold?: AnimHoldValue;
 }
 
 // The inline style holding an actively entering screen at its transition's
@@ -19,7 +23,12 @@ export default function enteringInitialStyle(input: EnteringInitialStyleInput): 
   transform?: string;
   opacity?: string;
 } {
-  const { initial, isActive, status } = input;
+  const { initial, isActive, status, hold } = input;
+  // The compiled park rule holds this screen at its DESTINATION; an inline
+  // `from` would override that rule and defeat the park. On release the
+  // attribute drops, this style returns in the same commit, and the animation
+  // plays from its own `from` keyframe over the already rasterized layer.
+  if (hold === ANIM_HOLD.PARK_UNDER || hold === ANIM_HOLD.PARK_OVER) return {};
   if (!isActive) return {};
   if (status !== "PUSHING" && status !== "REPLACING") return {};
   const initialDecls: { transform?: string; opacity?: string } = {};
