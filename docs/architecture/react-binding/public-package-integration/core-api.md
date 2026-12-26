@@ -29,11 +29,11 @@ Associated store, controller, history, transition, registration, option, and lif
 | Styles | `compileTransitionStyles`, `applyTransitionStyles`, `registerTransitionDefinitions`, `enteringInitialStyle` |
 | Compiler helpers | `animationName`, `variantHasAnimation`, `targetToDecls`, `collectAnimatedProperties`, `easingToCss`, `HEAD_ANIMATION_SUFFIXES`, type `CssDecl` |
 | Imperative animation | `animateInline`, `clearInlineAnimation` |
-| Engine and swipe | `createTransitionEngine` and its lifecycle types; `createSwipeController` and its configuration and element types |
-| Shared elements | `attachMorph`, `AttachMorphOptions`, `registerMorphLayer`, `beginMorphSwipe`, `MorphSwipe` |
+| Engine and swipe | `createTransitionEngine` and its lifecycle types; `createSwipeController` and its configuration and element types; `guardSwipeTouch`, `swipeTouchAction` |
+| Shared elements | `attachMorph`, `AttachMorphOptions`, `registerMorphLayer`, `beginMorphSwipe`, `MorphSwipe`, `createSwipeMorph`, `SwipeMorph` |
 | Part layers | `registerPartLayer`, `resolvePartLayer` |
-| Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `resolveAnimHold`, `parkSurvivesRelease`, `releaseAnimHold`, `resolveContentSettle`, `computeBarRiding`, `sharedBarsMatch` |
-| Measurement and geometry | `observeBarHeight`, `readBarHeight`, `publishRideBox`, `percentRatio`, `resolveRideTarget`, `rideLength`, `RIDE_HEIGHT_VAR`, `observeViewportScrollHeight` |
+| Holds and shared bars | `animHoldKey`, `scheduleAnimHoldRelease`, `createAnimHoldCoordinator`, `eagerlyDecodeImages`, `ANIM_HOLD_RELEASE_BACKSTOP_MS`, `createScreenHold`, `startAnimRelease`, `completeAnimRelease`, `resolveAnimHold`, `parkSurvivesRelease`, `releaseAnimHold`, `resolveContentSettle`, `computeBarRiding`, `sharedBarsMatch`, `sharedBarKey`, `reservedBarHeight`, `measuredBarMetadata`, `nextBarMeasurement`, `commitSharedBarHeight` |
+| Measurement and geometry | `observeBarHeight`, `readBarHeight`, `publishRideBox`, `percentRatio`, `resolveRideTarget`, `rideLength`, `RIDE_HEIGHT_VAR`, `observeViewportScrollHeight`, `isKeyboardVisible`, `measureScreenSurface` |
 | Swipe options and settlement | `resolveSwipeOptions`, `DEFAULT_COMMIT_FRACTION`, `DEFAULT_COMMIT_VELOCITY`, `swipeSettleSeconds`, `MIN_SETTLE_SECONDS`, and associated input and result types |
 
 These declarations establish public core access, not public React component exports. The barrel does not contain the swipe constants' numeric values or settlement algorithms.
@@ -48,6 +48,6 @@ These declarations establish public core access, not public React component expo
 
 Protocol exports include `FLEMO_ATTR_PREFIX`, `FLEMO_ATTRIBUTES`, `attrSelector`, `attrValueSelector`, hold names and paused values, and selected screen, bar, decorator, layer, morph, Part, Router, runtime, and tooling constants. `SKIP_ANIMATION_ATTR` is exported through engine types. Declaration in the attribute module does not automatically establish export from the public barrel; these are separate boundaries.
 
-Stacking exports are `OVERLAY_LEVEL`, `SCREEN_STACKING_ORDER`, and `UNNUMBERED_LEVEL`. `TRANSITIONAL_STATUS_VALUES` is also public. See [binding lifecycle and DOM protocol](../../motion-engine/binding-lifecycle-and-dom-protocol.md) for ownership contracts.
+Stacking exports are `OVERLAY_LEVEL`, `SCREEN_STACKING_ORDER`, `UNNUMBERED_LEVEL`, `screenLevel`, `heldScreenLevel`, `layerSlotLevel`, and `layerDimLevel`. `TRANSITIONAL_STATUS_VALUES` is also public. See [binding lifecycle and DOM protocol](../../motion-engine/binding-lifecycle-and-dom-protocol.md) for ownership contracts.
 
 Utility exports are `isServer`, `getParams`, `getMatchedPathPattern`, `matchesPathname`, `isOpaqueColor`, `buildRoutePath`, `findScrollable`, `overflowsAxis`, and `canProgrammaticallyScroll`.

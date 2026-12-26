@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import observeViewportScrollHeight, {
+  isKeyboardVisible,
   resetViewportScrollHeightForTesting
 } from "@screen/observeViewportScrollHeight";
 
@@ -69,6 +70,7 @@ describe("observeViewportScrollHeight", () => {
     trigger();
 
     expect(onChange).toHaveBeenCalledWith(0, 0);
+    expect(isKeyboardVisible(onChange.mock.lastCall![0])).toBe(false);
     dispose();
   });
 
@@ -80,6 +82,7 @@ describe("observeViewportScrollHeight", () => {
     trigger();
 
     expect(onChange).toHaveBeenLastCalledWith(300, 300);
+    expect(isKeyboardVisible(onChange.mock.lastCall![0])).toBe(true);
     dispose();
   });
 

@@ -1,3 +1,5 @@
+import { ANIM_HOLD, type AnimHoldValue } from "@dom/attributes";
+
 // THE STACKING CONTRACT INSIDE ONE SCREEN.
 //
 // A screen container is a stacking context of its own (`isolation: isolate`),
@@ -43,3 +45,41 @@ export const SCREEN_STACKING_ORDER = [
   { role: "decorator", level: UNNUMBERED_LEVEL },
   { role: "overlay", level: OVERLAY_LEVEL }
 ] as const;
+
+// THE NUMBERS SCREENS TAKE AMONG EACH OTHER.
+//
+// Sibling screens carry their own stack position rather than leaning on DOM
+// order, because `isolation` on the container hands the ordering of anything
+// that escapes a screen to its number. Without one, a consumer's `z-index: 1`
+// beat every sibling container at `auto` and painted over the screen that
+// covered it.
+
+/**
+ * A screen container's level, from its position in the stack. Offset by one so
+ * the bottom screen still sits above an unpositioned ancestor background.
+ */
+export const screenLevel = (stackPosition: number): number => stackPosition + 1;
+
+/**
+ * A screen container's level while its transition is held.
+ *
+ * During park-under the ENTERING screen must sink BENEATH the previous screen
+ * while its destination tiles rasterize, and that decision belongs to the outer
+ * container: a z-index on the inner scope only reorders within the box and
+ * leaks the park (a full-screen flash of the next screen). One below the
+ * previous screen's own number does it.
+ */
+export const heldScreenLevel = (stackPosition: number, hold: AnimHoldValue): number =>
+  hold === ANIM_HOLD.PARK_UNDER ? stackPosition - 1 : screenLevel(stackPosition);
+
+/**
+ * An escaped overlay's level inside the `<Layer>` host.
+ *
+ * From the OWNER's stack position, so two screens' overlays order the way their
+ * screens do. Doubled so each owner's dim can sit on the odd level right above
+ * its own overlays, and still below the next screen's.
+ */
+export const layerSlotLevel = (stackPosition: number): number => stackPosition * 2;
+
+/** The dim that follows an owner's overlays out: directly above them. */
+export const layerDimLevel = (stackPosition: number): number => layerSlotLevel(stackPosition) + 1;

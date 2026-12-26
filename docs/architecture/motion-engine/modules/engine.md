@@ -20,6 +20,7 @@ Modules in `packages/core/src/core/engine/`:
 | `nativeStallAnchor.ts` | Corrects main-thread-presenting native clocks through birth-window `startTime` rewind, authored-native first-frame pause/play, and authored-pin continuous stall watching. |
 | `emulationNotice.ts` | Warns once per session about DevTools device emulation, whose scaled surface fabricates shimmer. |
 | `createSwipeController.ts` | Provides framework-neutral swipe back: 8 px intent slop; 3:1 axis arbitration before ownership; declared drag staged as scrubbed animations on screens and their riding bars; inline mirroring for a transition driving its own screens; 6 px release tap slop; shared layer promotion. Whoever owns the screens owns the release. |
+| `guardSwipeTouch.ts` | Attaches the non-passive `touchmove` listener that keeps native scrolling off a screen while a swipe owns the touch; its cleanup abandons the gesture. |
 | `types.ts` | Defines the minimal `TransitionEngineDeps` interface and `SKIP_ANIMATION_ATTR`. |
 
 The supplied engine feeds the display cadence probe but does not consult the steady-60 verdict for landing placement; its comments describe image hold as opt-in. Module implementations beyond the supplied engine are not revalidated here.

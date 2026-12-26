@@ -73,6 +73,11 @@ export function resetViewportScrollHeightForTesting() {
   window.visualViewport?.removeEventListener("scroll", handleResize);
 }
 
+/** Whether a reported shortfall means the software keyboard is up. */
+export function isKeyboardVisible(viewportScrollHeight: number): boolean {
+  return viewportScrollHeight > 0;
+}
+
 // Watches how far the visual viewport falls short of the document (the
 // software-keyboard signal on mobile). Coalesces the visualViewport's
 // resize/scroll bursts into one rAF-batched measurement and reports
