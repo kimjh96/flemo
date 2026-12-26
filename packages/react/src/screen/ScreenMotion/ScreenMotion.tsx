@@ -29,6 +29,7 @@ import {
   eagerlyDecodeImages,
   enteringInitialStyle,
   findTransitionPartnerId,
+  followDrag,
   getScopeAnimHoldCoordinator,
   guardSwipeTouch,
   heldScreenLevel,
@@ -54,6 +55,7 @@ import {
   resolveTransition,
   screenAttributes,
   screenLevel,
+  setDecoratorFollower,
   sharedBarAttributes,
   sharedBarKey,
   sharedBarSpacerAttributes,
@@ -219,7 +221,9 @@ function ScreenMotion({
   // over the shared bars on every transition whether an overlay exists or not.
   const [hasLayerSlot, setHasLayerSlot] = useState(false);
   const decoratorRef = useRef<HTMLElement | null>(null);
-  const [layerSlots] = useState(() => createLayerSlotRegistry(setHasLayerSlot, decoratorRef));
+  const [layerSlots] = useState(() =>
+    createLayerSlotRegistry(setHasLayerSlot, decoratorRef, () => followDrag(stores.navigate))
+  );
   const decoratorPlacement = resolveDecoratorPlacement({
     hasLayerSlot,
     layerHost,
@@ -384,6 +388,7 @@ function ScreenMotion({
       // Resolved from this Router's scope, exactly as the transition path does: the
       // layer is the Router's, and a screen holds no ref to it.
       getPartLayer: () => resolvePartLayer(stores.navigate),
+      setDecoratorFollower: (follower) => setDecoratorFollower(stores.navigate, follower),
       getSharedTopBarId: () => swipeEnvRef.current.sharedTopBarId,
       getSharedBottomBarId: () => swipeEnvRef.current.sharedBottomBarId,
       getViewportScrollHeight: () => swipeEnvRef.current.viewportScrollHeight,

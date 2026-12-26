@@ -24,6 +24,8 @@ Bar-part staging, automatic part riders, and decorator riders have separate read
 
 Decorator lookup can recover a disconnected previous handle through an own-child lookup or owner attribute query. Automatic collection chooses one decorator per side, preferring supplied or resolved handles; it does not iterate every owner-matched copy. Promotions track decorator elements so replacements can also be released.
 
+A screen can also replace its decorator while the finger rests, when its first `<Layer>` opens or its last one closes. No pointer event reports that, so each followed frame publishes, through the `setDecoratorFollower` config, a function that repeats the decorator's part of that frame. It calls the decorator's `onSwipe` again with the same progress, arms riders for the new element, and scrubs them to the same point. A decorator's `onSwipe` can therefore run more than once for one progress value. Screens, bars and parts are not touched. The release withdraws the function, so a decorator that mounts later follows its own rules. `packages/core/src/screen/decoratorFollower.ts` keeps one follower per Router scope, `packages/core/src/core/engine/createSwipeController.ts` publishes it, and `packages/core/src/core/engine/__tests__/createSwipeController.decoratorReplacement.test.ts` covers it.
+
 ## Automatic rider eligibility
 
 A rider's motion comes from its own part or decorator definition, not from the screen transition's poses. A comment in `__tests__/createSwipeController.dragRiders.test.ts` says riders use the two POPPING variants the landing transition would run, because a swipe-back is a pop. The tests record only whether `element.animate` was called; they do not check keyframes or which variant was chosen.

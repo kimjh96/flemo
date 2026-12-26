@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SwipeControllerConfig, TransitionName } from "@flemo/core";
 
+import Layer from "@screen/Layer";
 import Screen from "@screen/Screen";
 import ScreenContext, { type ScreenContextProps } from "@screen/ScreenContext";
 
@@ -54,7 +55,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function buildHarness(): (props: PropsWithChildren) => ReactNode {
+function buildHarness(
+  overrides: Partial<ScreenContextProps> = {}
+): (props: PropsWithChildren) => ReactNode {
   const screen: ScreenContextProps = {
     id: "screen-2",
     isActive: true,
@@ -65,7 +68,8 @@ function buildHarness(): (props: PropsWithChildren) => ReactNode {
     params: {},
     transitionName: "cupertino" as TransitionName,
     prevTransitionName: "cupertino" as TransitionName,
-    routePath: "/detail"
+    routePath: "/detail",
+    ...overrides
   };
   return function Harness({ children }: PropsWithChildren): ReactNode {
     return createElement(
@@ -89,5 +93,42 @@ describe("ScreenMotion swipe commit", () => {
 
     expect(driverBack).toHaveBeenCalledTimes(1);
     expect(pageBack).not.toHaveBeenCalled();
+  });
+});
+
+describe("ScreenMotion decorator during a drag", () => {
+  it("hands the drag on top the decorator the covered screen has just replaced", () => {
+    // A covered screen is frozen except while a drag reveals it.
+    stores.screen.getState().setDragStatus("PENDING");
+    const Covered = buildHarness({ id: "screen-1", isActive: false, zIndex: 0 });
+    const Top = buildHarness();
+    const stack = (sheetOpen: boolean) =>
+      createElement(
+        "div",
+        null,
+        createElement(
+          Covered,
+          null,
+          createElement(Screen, null, sheetOpen ? createElement(Layer, null, "sheet") : null)
+        ),
+        createElement(Top, null, createElement(Screen, null, "detail"))
+      );
+    const { container, rerender } = render(stack(false));
+    const dim = () =>
+      container.querySelector("[data-flemo-decorator][data-flemo-decorator-owner='screen-1']");
+    const before = dim();
+    expect(before).not.toBeNull();
+
+    // The screens render in stack order, so this is the one under the finger.
+    const seen: (Element | null)[] = [];
+    captured.config!.setDecoratorFollower!(() => seen.push(dim()));
+    rerender(stack(true));
+
+    expect(dim()).not.toBe(before);
+    expect(seen).toEqual([dim()]);
+
+    captured.config!.setDecoratorFollower!(null);
+    rerender(stack(false));
+    expect(seen).toHaveLength(1);
   });
 });

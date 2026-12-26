@@ -75,9 +75,10 @@ const rehomeDim = (dom: ReturnType<typeof buildDom>) => {
 
 /** A WAAPI stub that records which elements the controller staged against. */
 const stubAnimateInto = (element: HTMLElement, staged: HTMLElement[]) => {
+  const animations: Animation[] = [];
   element.animate = ((keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
     staged.push(element);
-    return {
+    const animation = {
       currentTime: 0,
       startTime: 0,
       playbackRate: 1,
@@ -88,7 +89,10 @@ const stubAnimateInto = (element: HTMLElement, staged: HTMLElement[]) => {
       addEventListener: vi.fn(),
       effect: { getKeyframes: () => keyframes, getTiming: () => options }
     } as unknown as Animation;
+    animations.push(animation);
+    return animation;
   }) as HTMLElement["animate"];
+  return animations;
 };
 
 const event = (over: Partial<PointerEvent> & { target?: EventTarget }) =>
@@ -101,6 +105,8 @@ const flush = () =>
 
 describe("createSwipeController decorator replacement", () => {
   let dom: ReturnType<typeof buildDom>;
+  // What the binding calls once a decorator has mounted (see decoratorFollower).
+  let follower: (() => void) | null = null;
 
   // A dim written the way `overlay` is: the author owns the element and moves
   // it from the hooks, so the controller drives nothing of its own.
@@ -167,11 +173,15 @@ describe("createSwipeController decorator replacement", () => {
     getPartnerBars: () => undefined,
     setDragStatus: vi.fn(),
     back: vi.fn(),
+    setDecoratorFollower: (next) => {
+      follower = next;
+    },
     ...overrides
   });
 
   beforeEach(() => {
     dom = buildDom();
+    follower = null;
   });
 
   afterEach(() => {
@@ -293,5 +303,54 @@ describe("createSwipeController decorator replacement", () => {
     await flush();
 
     expect(staged).toContain(hostDim);
+  });
+
+  // A Layer can open or close while the finger rests. The dim it replaces used
+  // to show its rest value until the next move: 0.100 where the drag had 0.083,
+  // read in Chromium and WebKit under cupertino.
+  describe("while the finger rests", () => {
+    const dragAndRest = async (getDecorator: SwipeControllerConfig["getDecorator"]) => {
+      const controller = createSwipeController(buildConfig({ getDecorator }));
+      controller.pointerDown(event({ target: dom.scope, clientX: 0, clientY: 100 }));
+      controller.pointerMove(event({ clientX: 40, clientY: 100 }));
+      await flush();
+      controller.pointerMove(event({ clientX: 200, clientY: 100 }));
+      await flush();
+      return controller;
+    };
+
+    it("puts a hook-driven replacement where the finger is", async () => {
+      await dragAndRest(hookDecorator);
+      const shown = dom.containerDim.style.opacity;
+      expect(Number(shown)).toBeLessThan(1);
+
+      const hostDim = rehomeDim(dom);
+      follower?.();
+
+      expect(hostDim.style.opacity).toBe(shown);
+    });
+
+    it("puts a pose-only replacement where the finger is", async () => {
+      const before = stubAnimateInto(dom.containerDim, []);
+      await dragAndRest(poseDecorator);
+      const shown = before.at(-1)!.currentTime;
+      expect(Number(shown)).toBeGreaterThan(0);
+
+      const hostDim = rehomeDim(dom);
+      const after = stubAnimateInto(hostDim, []);
+      follower?.();
+
+      expect(after.at(-1)?.currentTime).toBe(shown);
+    });
+
+    it("leaves a dim that arrives after the release to its own rules", async () => {
+      const controller = await dragAndRest(hookDecorator);
+      expect(follower).not.toBeNull();
+
+      controller.pointerUp(event({ clientX: 200, clientY: 100 }));
+      await flush();
+
+      expect(follower).toBeNull();
+    });
   });
 });
