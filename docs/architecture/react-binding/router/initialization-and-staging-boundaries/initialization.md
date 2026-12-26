@@ -1,6 +1,6 @@
 # Router initialization and committed configuration
 
-These observations cover the supplied `packages/react/src/Router.tsx`; no browser or automated validation was performed. See [stores and history](../stores-and-history.md), [scope publication](../scope-targeting-and-publication.md), and [hydration and lifetime](../hydration-lifetime-and-slots.md).
+These observations cover the supplied `packages/react/src/Router/Router.tsx`; no browser or automated validation was performed. See [stores and history](../stores-and-history.md), [scope publication](../scope-targeting-and-publication.md), and [hydration and lifetime](../hydration-lifetime-and-slots.md).
 
 ## Initial location and entry identity
 

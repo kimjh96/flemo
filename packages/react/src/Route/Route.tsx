@@ -19,7 +19,6 @@ import type { Path } from "path-to-regexp";
  * path at all. It is ONE global registry shared by every Router, so a path can
  * type-check while the Router being navigated is not the one that declares it.
  */
-// eslint-disable-next-line
 export interface RegisterRoute {}
 
 export interface RouteProps {

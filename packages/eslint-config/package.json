@@ -6,13 +6,18 @@
   "exports": {
     ".": "./index.mjs",
     "./react": "./react.mjs",
-    "./nextjs": "./nextjs.mjs"
+    "./nextjs": "./nextjs.mjs",
+    "./structure": "./structure.mjs"
   },
   "files": [
     "index.mjs",
     "react.mjs",
-    "nextjs.mjs"
+    "nextjs.mjs",
+    "structure.mjs"
   ],
+  "scripts": {
+    "test": "node --test"
+  },
   "dependencies": {
     "@eslint/js": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",

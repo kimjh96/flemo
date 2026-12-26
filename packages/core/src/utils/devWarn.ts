@@ -49,7 +49,6 @@ const sayOnce = (key: string, message: string): void => {
   if (!isDevEnvironment() || typeof console === "undefined") return;
   if (said.has(key)) return;
   said.add(key);
-  // eslint-disable-next-line no-console
   console.error(message);
 };
 

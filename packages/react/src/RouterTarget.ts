@@ -18,7 +18,6 @@ import type { RouterScopeNode } from "./RouterScopeContext";
  * Leaving it empty is supported: a target then accepts any string, and a
  * mistyped name is caught in development instead of at compile time.
  */
-// eslint-disable-next-line
 export interface RegisterRouter {}
 
 /**

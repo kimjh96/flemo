@@ -431,7 +431,6 @@ export const attachTransitionRecorder = (
       scheduleMorphAudit(record, transition);
     }
     if (log) {
-      // eslint-disable-next-line no-console -- opt-in via options.log; the console is the destination.
       console.info(
         `[flemo devtools] ${record.id} ${record.kind} driver=${record.driver} ` +
           `${record.durationMs}ms screens=${record.participants.screens}`

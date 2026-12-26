@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type PropsWithChildren } from "react";
 
-import type { ThemeKind } from "./ThemeToggle.constants";
+import type { ThemeKind } from "../ThemeToggle.constants";
 
 // The theme setting the server read from the cookie. `ThemeToggle` seeds its
 // first render from this so SSR and hydration draw the same icon (no flicker,
