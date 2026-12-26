@@ -53,6 +53,8 @@ export interface RiderSwipe {
    * reaches a pose-only one, which is what this is for.
    */
   readonly stale: boolean;
+  /** Let go of every element where it is, for a staging that takes over. */
+  cancel: () => void;
   /**
    * Move every rider to where this fraction of the gesture (0 → 1) puts it.
    *
@@ -451,6 +453,10 @@ export const beginRiderSwipe = (
     },
     get stale() {
       return staged.some((rider) => !rider.element.isConnected);
+    },
+    cancel: () => {
+      released = true;
+      for (const rider of staged) rider.animation.cancel();
     },
     // THE FINGER OWNS THE SCREEN'S POSITION. EVERYTHING ELSE OWNS ITS TIME.
     //

@@ -1,4 +1,4 @@
-import { type ComponentPropsWithRef, useImperativeHandle, useRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 import {
   decoratorAttributes,
@@ -21,10 +21,6 @@ import useNavigateStore from "@stores/useNavigateStore";
 function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">) {
   const { id, isActive, isPrev, transitionName } = useScreen();
 
-  const scopeRef = useRef<HTMLDivElement | null>(null);
-
-  useImperativeHandle(ref, () => scopeRef.current!);
-
   const status = useNavigateStore((state) => pinRestingStatus(state.status, isPrev));
 
   // Quiet: ScreenMotion, beside it, reports an unregistered name after its
@@ -37,7 +33,7 @@ function ScreenDecorator({ ref, style, ...props }: ComponentPropsWithRef<"div">)
 
   return (
     <div
-      ref={scopeRef}
+      ref={ref}
       {...decoratorAttributes({
         name: decorator.name,
         ownerId: id,

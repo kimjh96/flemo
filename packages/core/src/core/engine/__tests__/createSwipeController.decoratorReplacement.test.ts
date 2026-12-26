@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import createNavigateStore from "@navigate/store";
+
 import type { Transition } from "@transition/typing";
 
 import createSwipeController, {
@@ -7,6 +9,8 @@ import createSwipeController, {
 } from "@core/engine/createSwipeController";
 
 import { DECORATOR_ATTR, DECORATOR_OWNER_ATTR, SCREEN_ATTR } from "@dom/attributes";
+
+import { followDrag, setDecoratorFollower } from "@screen/decoratorFollower";
 
 import { fullVariants } from "./variantStub";
 
@@ -75,9 +79,10 @@ const rehomeDim = (dom: ReturnType<typeof buildDom>) => {
 
 /** A WAAPI stub that records which elements the controller staged against. */
 const stubAnimateInto = (element: HTMLElement, staged: HTMLElement[]) => {
+  const animations: Animation[] = [];
   element.animate = ((keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
     staged.push(element);
-    return {
+    const animation = {
       currentTime: 0,
       startTime: 0,
       playbackRate: 1,
@@ -88,7 +93,10 @@ const stubAnimateInto = (element: HTMLElement, staged: HTMLElement[]) => {
       addEventListener: vi.fn(),
       effect: { getKeyframes: () => keyframes, getTiming: () => options }
     } as unknown as Animation;
+    animations.push(animation);
+    return animation;
   }) as HTMLElement["animate"];
+  return animations;
 };
 
 const event = (over: Partial<PointerEvent> & { target?: EventTarget }) =>
@@ -101,6 +109,7 @@ const flush = () =>
 
 describe("createSwipeController decorator replacement", () => {
   let dom: ReturnType<typeof buildDom>;
+  let navigate: ReturnType<typeof createNavigateStore>;
 
   // A dim written the way `overlay` is: the author owns the element and moves
   // it from the hooks, so the controller drives nothing of its own.
@@ -167,11 +176,13 @@ describe("createSwipeController decorator replacement", () => {
     getPartnerBars: () => undefined,
     setDragStatus: vi.fn(),
     back: vi.fn(),
+    setDecoratorFollower: (follower) => setDecoratorFollower(navigate, follower),
     ...overrides
   });
 
   beforeEach(() => {
     dom = buildDom();
+    navigate = createNavigateStore();
   });
 
   afterEach(() => {
@@ -293,5 +304,90 @@ describe("createSwipeController decorator replacement", () => {
     await flush();
 
     expect(staged).toContain(hostDim);
+  });
+
+  it("leaves one animation on the covered dim when the dragged screen's dim is replaced", async () => {
+    // Both dims are staged together, so replacing one stages the other again.
+    // The covered dim outlives the navigation, and an animation left on it held
+    // it at the drag's value for good: 0.91 of its strength after a cupertino
+    // commit, read in Chromium and WebKit.
+    const mountTopDim = () => {
+      const dim = document.createElement("div");
+      stubAnimateInto(dim, []);
+      dom.screenContainer.appendChild(dim);
+      return dim;
+    };
+    let topDim = mountTopDim();
+    const covered = stubAnimateInto(dom.containerDim, []);
+    const { getElements } = buildConfig();
+    const controller = createSwipeController(
+      buildConfig({
+        getDecorator: poseDecorator,
+        getElements: () => ({ ...getElements(), decorator: topDim })
+      })
+    );
+    controller.pointerDown(event({ target: dom.scope, clientX: 0, clientY: 100 }));
+    controller.pointerMove(event({ clientX: 40, clientY: 100 }));
+    await flush();
+
+    topDim.remove();
+    topDim = mountTopDim();
+    controller.pointerMove(event({ clientX: 120, clientY: 100 }));
+    await flush();
+
+    const live = covered.filter(({ cancel }) => vi.mocked(cancel).mock.calls.length === 0);
+    expect(covered).toHaveLength(2);
+    expect(live).toEqual([covered[1]]);
+  });
+
+  // A Layer can open or close while the finger rests. The dim it replaces used
+  // to show its rest value until the next move: 0.100 where the drag had 0.083,
+  // read in Chromium and WebKit under cupertino.
+  describe("while the finger rests", () => {
+    const dragAndRest = async (getDecorator: SwipeControllerConfig["getDecorator"]) => {
+      const controller = createSwipeController(buildConfig({ getDecorator }));
+      controller.pointerDown(event({ target: dom.scope, clientX: 0, clientY: 100 }));
+      controller.pointerMove(event({ clientX: 40, clientY: 100 }));
+      await flush();
+      controller.pointerMove(event({ clientX: 200, clientY: 100 }));
+      await flush();
+      return controller;
+    };
+
+    it("puts a hook-driven replacement where the finger is", async () => {
+      await dragAndRest(hookDecorator);
+      const shown = dom.containerDim.style.opacity;
+      expect(Number(shown)).toBeLessThan(1);
+
+      const hostDim = rehomeDim(dom);
+      followDrag(navigate);
+
+      expect(hostDim.style.opacity).toBe(shown);
+    });
+
+    it("puts a pose-only replacement where the finger is", async () => {
+      const before = stubAnimateInto(dom.containerDim, []);
+      await dragAndRest(poseDecorator);
+      const shown = before.at(-1)!.currentTime;
+      expect(Number(shown)).toBeGreaterThan(0);
+
+      const hostDim = rehomeDim(dom);
+      const after = stubAnimateInto(hostDim, []);
+      followDrag(navigate);
+
+      expect(after.at(-1)?.currentTime).toBe(shown);
+    });
+
+    it("leaves a dim that arrives after the release to its own rules", async () => {
+      const controller = await dragAndRest(hookDecorator);
+      controller.pointerUp(event({ clientX: 200, clientY: 100 }));
+      await flush();
+
+      const hostDim = rehomeDim(dom);
+      hostDim.style.opacity = "";
+      followDrag(navigate);
+
+      expect(hostDim.style.opacity).toBe("");
+    });
   });
 });

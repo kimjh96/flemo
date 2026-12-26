@@ -189,6 +189,7 @@ export { registerMorphLayer } from "@morph/morphLayer";
 // opaque surface. Published by the binding for the same reason the transition layer
 // is, and resolved by it too — the engine takes the box as a DOM node beside
 // the scope and the bars, so nothing in it has to know about stores.
+export { followDrag, setDecoratorFollower } from "@screen/decoratorFollower";
 export { registerPartLayer, resolvePartLayer } from "@screen/partLayer";
 
 // THE INTERACTIVE MORPH. A gesture stages its own transitions and moves them by
