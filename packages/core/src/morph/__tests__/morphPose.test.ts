@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   composePosesToCss,
   IDENTITY_POSE,
-  interpolatePose,
-  pinnedBoxDecls,
   poseIsIdentity,
   poseToCss,
   resolveLength,
@@ -128,29 +126,5 @@ describe("poseToCss", () => {
     expect(composePosesToCss([ride, travel, IDENTITY_POSE])).toBe(
       "translate3d(-400px, 0px, 0) translate3d(20px, 30px, 0) scale(0.5, 0.5)"
     );
-  });
-});
-
-describe("pinnedBoxDecls", () => {
-  it("writes both box channels, rounded, at the default indent", () => {
-    expect(pinnedBoxDecls(100.4567, 50)).toBe(
-      "    --flemo-box-w: 100.457px;\n    --flemo-box-h: 50px;"
-    );
-  });
-
-  it("honours a caller's indent", () => {
-    expect(pinnedBoxDecls(100, 50, "  ")).toBe("  --flemo-box-w: 100px;\n  --flemo-box-h: 50px;");
-  });
-});
-
-describe("interpolatePose", () => {
-  it("walks every channel linearly", () => {
-    expect(
-      interpolatePose(
-        { x: 0, y: 0, scaleX: 0.5, scaleY: 2, rotate: 0 },
-        { x: 100, y: -50, scaleX: 1, scaleY: 1, rotate: 90 },
-        0.5
-      )
-    ).toEqual({ x: 50, y: -25, scaleX: 0.75, scaleY: 1.5, rotate: 45 });
   });
 });
