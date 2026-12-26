@@ -85,6 +85,16 @@ describe("hiding a frozen screen", () => {
     expect(hide).toHaveBeenCalledTimes(1);
   });
 
+  it("waits when it is not told why the screen froze", () => {
+    vi.stubGlobal("navigator", DESKTOP_BLINK);
+    const hide = vi.fn();
+    scheduleHide({ freeze: true, hidden: false }, hide);
+
+    expect(hide).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(hide).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves a live or already hidden screen alone", () => {
     const hide = vi.fn();
     scheduleHide({ ...pending, freeze: false }, hide);

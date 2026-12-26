@@ -3,6 +3,7 @@ import type { NavigateStatus } from "@navigate/store";
 import resolveAnimHold, { parkSurvivesRelease } from "@screen/resolveAnimHold";
 
 import type { AnimHoldValue } from "@dom/attributes";
+import type { ScreenSurface } from "@screen/store";
 
 /**
  * Which hold the binding's state was last set for, and whether it has been
@@ -23,8 +24,11 @@ export interface ScreenHoldInput {
   isFrozen: boolean;
   isActive: boolean;
   status: NavigateStatus;
-  /** Whether the partner screen, which covers this one, has an opaque background. */
-  partnerOpaque: boolean;
+  /**
+   * The surface of the partner screen, which covers this one. Undefined while it
+   * is unmeasured, and that counts as see-through.
+   */
+  partnerSurface: ScreenSurface | undefined;
 }
 
 export interface ScreenHoldRender {
@@ -111,7 +115,7 @@ export default function createScreenHold({
   let hasRested = false;
 
   return {
-    render: ({ holdKey, release, isFrozen, isActive, status, partnerOpaque }) => {
+    render: ({ holdKey, release, isFrozen, isActive, status, partnerSurface }) => {
       if (holdKey === null) hasRested = true;
 
       const restarted = release.key !== holdKey;
@@ -127,7 +131,12 @@ export default function createScreenHold({
       wasFrozen = isFrozen;
 
       const held = holdKey !== null && !restarted && !release.released && releasedKey !== holdKey;
-      const attribute = resolveAnimHold({ held, isActive, status, partnerOpaque });
+      const attribute = resolveAnimHold({
+        held,
+        isActive,
+        status,
+        partnerOpaque: partnerSurface?.opaqueBackground === true
+      });
 
       // Kept past the release on purpose: the attribute has to be there for the
       // whole head, and by then the hold itself has long read RELEASED.

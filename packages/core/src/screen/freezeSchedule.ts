@@ -94,7 +94,8 @@ export const settleHidden = (freeze: boolean, hidden = true): boolean => freeze 
 export interface ScheduleHideInput {
   freeze: boolean;
   hidden: boolean;
-  mode: ScreenFreezeMode;
+  /** Defaults to "deferred", the mode of the screen a pop could come back to. */
+  mode?: ScreenFreezeMode;
 }
 
 /**
@@ -103,7 +104,7 @@ export interface ScheduleHideInput {
  * on unmount, so a quick pop never pays for the hide.
  */
 export const scheduleHide = (
-  { freeze, hidden, mode }: ScheduleHideInput,
+  { freeze, hidden, mode = "deferred" }: ScheduleHideInput,
   hide: () => void
 ): (() => void) | undefined => {
   if (!freeze || hidden) return undefined;

@@ -3,6 +3,7 @@
 - Navigation: `useNavigate`, `usePathname`, `useStep`.
   - Core decides who holds a step's params. `subscribeStepParamsRestore` restores them only for the active screen, and `subscribeOutsideScreenStep` reports them only to a `useStep` outside every screen.
 - Screen identity/role: `useScreen`.
+  - Core's `resolveElementOwner` picks the Router a Part or Morph follows: the enclosing screen's, or the nearest one outside every screen.
 - Parameters: `useParams`.
 - Store hooks: `useHistoryStore` and others use zustand selectors over the scope bundle.
 - Keyboard detection: `useViewportScrollHeight` hides bottom chrome.

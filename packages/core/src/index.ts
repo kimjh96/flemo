@@ -23,6 +23,13 @@ export {
   type ResolveInitialLocationInput
 } from "@history/resolveInitialLocation";
 export { default as seedRouterEntry, type SeedRouterEntryInput } from "@history/seedRouterEntry";
+export { default as stampRouterEntry, type StampRouterEntryInput } from "@history/stampRouterEntry";
+export {
+  default as createRouterDriver,
+  usesMemoryHistory,
+  type RouterDriverInput,
+  type RouterHistoryMode
+} from "@history/createRouterDriver";
 export {
   default as createHistorySync,
   ensureScopeHistorySync,
@@ -94,6 +101,12 @@ export {
   type RouterScopeKeyword,
   type RouterTarget
 } from "@core/resolveNavigationRouter";
+export {
+  default as createRouterNavigator,
+  type NavigationTargetOption,
+  type RouterNavigator,
+  type RouterNavigatorInput
+} from "@core/createRouterNavigator";
 
 // Screen-scoped transition-UI state (drag / replace status + shared-bar registry)
 export {
@@ -139,6 +152,7 @@ export { transitionMap } from "@transition/transition";
 export { default as resolveTransition } from "@transition/resolveTransition";
 export {
   default as createTransitionStore,
+  DEFAULT_TRANSITION_NAME,
   type TransitionStore,
   type TransitionStoreApi
 } from "@transition/store";
@@ -246,6 +260,7 @@ export {
   layerHostAttributes,
   layerSlotAttributes,
   morphAttributes,
+  morphOwnership,
   partAttributes,
   screenAttributes,
   sharedBarAttributes,
@@ -255,6 +270,8 @@ export {
   type HeldTransitionAttributesInput,
   type LayerSlotAttributesInput,
   type MorphAttributesInput,
+  type MorphOwnership,
+  type MorphOwnershipInput,
   type PartAttributesInput,
   type ScreenAttributesInput,
   type SharedBarAttributesInput,
@@ -266,6 +283,34 @@ export {
   type DecoratorPlacement,
   type DecoratorPlacementInput
 } from "@screen/resolveDecoratorPlacement";
+export {
+  default as resolveLayerHost,
+  type LayerHostInput,
+  type LayerHostResolution
+} from "@screen/resolveLayerHost";
+export {
+  default as createLayerSlotRegistry,
+  type LayerSlotRegistry
+} from "@screen/createLayerSlotRegistry";
+export {
+  default as resolveElementOwner,
+  type ElementOwner,
+  type ElementOwnerInput
+} from "@screen/resolveElementOwner";
+export {
+  default as resolveScreenLayout,
+  type ScreenLayout,
+  type ScreenLayoutInput
+} from "@screen/resolveScreenLayout";
+export {
+  BROWSER_VIEWPORT,
+  CONTAINED_VIEWPORT,
+  isNestedRouter,
+  NESTED_ROUTER_REGION_STYLE,
+  resolveRouterViewport,
+  SCREEN_REGION_STYLE,
+  type ScreenViewport
+} from "@screen/screenViewport";
 export { TRANSITIONAL_STATUS_VALUES } from "@navigate/store";
 export {
   SKIP_ANIMATION_ATTR,

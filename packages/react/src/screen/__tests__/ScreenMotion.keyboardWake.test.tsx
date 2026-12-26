@@ -122,6 +122,7 @@ describe("a covered screen waking after the keyboard closed", () => {
       </Harness>
     );
     const bar = () => container.querySelector<HTMLElement>('[data-flemo-bar="nav"]')!;
+    const spacer = () => container.querySelector<HTMLElement>('[data-flemo-bar-spacer="nav"]')!;
 
     expect(bar().style.display).not.toBe("none");
 
@@ -129,6 +130,8 @@ describe("a covered screen waking after the keyboard closed", () => {
     viewportHeight = 500;
     await fireViewportChange();
     expect(bar().style.display).toBe("none");
+    // The room kept for the bar goes with it, or the content ends above a gap.
+    expect(spacer().style.display).toBe("none");
 
     // Home is covered (deep → frozen in this very commit), so its viewport
     // subscription goes away while its state survives.

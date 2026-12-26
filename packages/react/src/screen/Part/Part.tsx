@@ -2,7 +2,12 @@ import { useContext, type ComponentPropsWithRef, type PropsWithChildren } from "
 
 import { useStore } from "zustand";
 
-import { partAttributes, pinRestingStatus, type PartTransitionName } from "@flemo/core";
+import {
+  partAttributes,
+  pinRestingStatus,
+  resolveElementOwner,
+  type PartTransitionName
+} from "@flemo/core";
 
 import useScreen from "@screen/useScreen";
 
@@ -34,31 +39,23 @@ export interface PartProps extends PropsWithChildren<ComponentPropsWithRef<"div"
 // screen scope exposes are mirrored onto the wrapper so the right variant
 // matches.
 function Part({ ref, name, style, children, ...props }: PartProps) {
-  const { isActive, isPrev, navigateStore, routerId: screenRouterId, transitionName } = useScreen();
-  // The part's OWNING Router, stamped on the element so the engine can scope
-  // a transition's choreography without structure guesses even for parts OUTSIDE
-  // any screen (a persistent header next to a <Slot>, a portal). Inside a
-  // screen the ENCLOSING screen's owner wins (a part in a nested Router's
-  // chrome belongs to the outer transition); outside one, the nearest Router.
+  const enclosingScreen = useScreen();
+  const { isActive, isPrev, transitionName } = enclosingScreen;
   const nearestRouterId = useContext(RouterIdContext);
-  const ownerRouterId = screenRouterId ?? nearestRouterId ?? undefined;
+  const stores = useStores();
+  const { navigateStore, routerId } = resolveElementOwner({
+    enclosingScreen,
+    nearestRouter: { navigateStore: stores.navigate, routerId: nearestRouterId }
+  });
 
-  // The status must come from the Router that OWNS the enclosing screen. Inside
-  // a nested <Router>'s chrome the nearest bundle is the inner Router's, so a
-  // Part there would otherwise follow the wrong scope's transitions. The
-  // nearest bundle stays as the fallback for a Part outside any screen.
-  //
   // `isPrev` is a screen resting below the direct previous one. Role changes
   // arrive through the screen context, which re-evaluates the pin.
-  const stores = useStores();
-  const status = useStore(navigateStore ?? stores.navigate, (state) =>
-    pinRestingStatus(state.status, isPrev)
-  );
+  const status = useStore(navigateStore, (state) => pinRestingStatus(state.status, isPrev));
 
   return (
     <div
       ref={ref}
-      {...partAttributes({ name, routerId: ownerRouterId, transitionName, status, isActive })}
+      {...partAttributes({ name, routerId, transitionName, status, isActive })}
       style={style}
       {...props}
     >

@@ -53,7 +53,7 @@ interface ScreenFreezeProps {
  * The `freeze` prop is that decision, and `mode` says whether the hide may wait
  * for a pop that might re-reveal this screen.
  */
-function ScreenFreeze({ freeze, mode = "deferred", children }: ScreenFreezeProps) {
+function ScreenFreeze({ freeze, mode, children }: ScreenFreezeProps) {
   const [hidden, setHidden] = useState(() => settleHidden(freeze));
   // Adjusted in render, so the returning screen wakes in this very commit (same
   // pattern as ScreenMotion's hold release).

@@ -22,6 +22,7 @@ import {
   layerHostAttributes,
   layerSlotAttributes,
   morphAttributes,
+  morphOwnership,
   partAttributes,
   screenAttributes,
   sharedBarAttributes,
@@ -113,15 +114,35 @@ describe("bindingAttributes", () => {
     const inside = render(
       morphAttributes({
         name: "card",
-        enclosingScreen: { transitionName: "cupertino", routerId: "r" }
+        insideScreen: true,
+        transitionName: "cupertino",
+        routerId: "r"
       })
     );
-    const outside = render(morphAttributes({ name: undefined, enclosingScreen: null }));
+    // The nearest Router still answers for a morph outside every screen.
+    const outside = render(
+      morphAttributes({
+        name: undefined,
+        insideScreen: false,
+        transitionName: "cupertino",
+        routerId: "r"
+      })
+    );
 
     expect(inside.getAttribute(TRANSITION_ATTR)).toBe("cupertino");
     expect(inside.getAttribute(ROUTER_ATTR)).toBe("r");
     expect(outside.hasAttribute(TRANSITION_ATTR)).toBe(false);
     expect(outside.hasAttribute(ROUTER_ATTR)).toBe(false);
+  });
+
+  it("gives a morph its screen's side of the transition only inside a screen", () => {
+    const covered = { status: "PUSHING", isActive: false } as const;
+
+    expect(morphOwnership({ insideScreen: true, ...covered })).toEqual({
+      status: "PUSHING",
+      active: false
+    });
+    expect(morphOwnership({ insideScreen: false, ...covered })).toBeNull();
   });
 
   it("mirrors the screen's status and active state on its parts and decorator", () => {

@@ -6,7 +6,7 @@ Compute `holdKey = animHoldKey(...)` during render and pass it to core's `create
 
 Call `render` in the render itself, never in an effect: a frozen screen's effects are disconnected, so an effect would miss the frozen render that the decode wait depends on. When the hold key changes, the hold forgets the imperative release and the park head. A key passed to `markReleased` keeps that hold released during interleaved renders, even before React state reconciles.
 
-Core's `resolveAnimHold` selects `holdAttr`: `true / park / park-under / park-over`. Park variants require the partner screen's registered opaque surface. An inactive participant uses `park`; an active PUSHING or REPLACING participant selects `park-over` or `park-under` through the live platform profile. `park-under` sinks the outer container through core's `heldScreenLevel`; its ordinary level is `screenLevel`.
+Core's `resolveAnimHold` selects `holdAttr`: `true / park / park-under / park-over`. Park variants require the partner screen's registered surface to be opaque; the binding hands that surface over as `partnerSurface`, and one not measured yet counts as see-through. An inactive participant uses `park`; an active PUSHING or REPLACING participant selects `park-over` or `park-under` through the live platform profile. `park-under` sinks the outer container through core's `heldScreenLevel`; its ordinary level is `screenLevel`.
 
 The hold remembers park-head eligibility for the current hold key when `parkSurvivesRelease` accepts the attribute (`park` or `park-over`). Keep `data-flemo-park-head` through release while that key remains current. Do not grant it for `park-under`: restoring the container's stack position removes that variant's concealment.
 

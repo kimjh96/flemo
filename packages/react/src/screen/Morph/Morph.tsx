@@ -15,7 +15,9 @@ import {
   attachMorph,
   MORPH_SLOT_ATTR,
   morphAttributes,
+  morphOwnership,
   pinRestingStatus,
+  resolveElementOwner,
   type MorphTransitionName
 } from "@flemo/core";
 
@@ -86,13 +88,17 @@ export interface MorphProps extends PropsWithChildren<ComponentPropsWithRef<"div
 // wrote; the runtime gives it the element's measured size for the transition, so
 // nothing reflows while the element is away.
 function Morph({ ref, layoutId, name, as = "div", style, children, ...props }: MorphProps) {
-  const { isActive, isPrev, navigateStore, routerId: screenRouterId, transitionName } = useScreen();
+  const enclosingScreen = useScreen();
+  const { isActive, isPrev, transitionName } = enclosingScreen;
   const nearestRouterId = useContext(RouterIdContext);
   const stores = useStores();
-  const store = navigateStore ?? stores.navigate;
+  const { navigateStore, routerId, insideScreen } = resolveElementOwner({
+    enclosingScreen,
+    nearestRouter: { navigateStore: stores.navigate, routerId: nearestRouterId }
+  });
 
   // Pinned here too: each status change re-runs the registration effect below.
-  const status = useStore(store, (state) => pinRestingStatus(state.status, isPrev));
+  const status = useStore(navigateStore, (state) => pinRestingStatus(state.status, isPrev));
 
   const elementRef = useRef<HTMLDivElement | null>(null);
   const setRef = useCallback(
@@ -113,9 +119,6 @@ function Morph({ ref, layoutId, name, as = "div", style, children, ...props }: M
   // lets a screen that was never frozen (a shallow-freeze session, a live
   // previous screen) still take its side of a pop, since nothing else would
   // tell the runtime the transition had begun.
-  // Whether this element is inside a screen at all (see core's morphAttributes).
-  const owns = !!navigateStore;
-
   useLayoutEffect(() => {
     const element = elementRef.current;
     /* v8 ignore next -- the ref is set in the same commit the effect runs in;
@@ -125,12 +128,12 @@ function Morph({ ref, layoutId, name, as = "div", style, children, ...props }: M
     return attachMorph(element, {
       layoutId,
       name,
-      navigateStore: store,
+      navigateStore,
       // Handed over rather than stamped: the runtime writes it onto the element
       // only where the DOM cannot answer for it (see AttachMorphOptions).
-      ownership: owns ? { status, active: isActive } : null
+      ownership: morphOwnership({ insideScreen, status, isActive })
     });
-  }, [layoutId, name, owns, store, status, isActive]);
+  }, [layoutId, name, insideScreen, navigateStore, status, isActive]);
 
   return createElement(
     as,
@@ -139,12 +142,7 @@ function Morph({ ref, layoutId, name, as = "div", style, children, ...props }: M
       as,
       {
         ref: setRef,
-        ...morphAttributes({
-          name,
-          enclosingScreen: owns
-            ? { transitionName, routerId: screenRouterId ?? nearestRouterId ?? undefined }
-            : null
-        }),
+        ...morphAttributes({ name, insideScreen, transitionName, routerId }),
         style,
         ...props
       },
