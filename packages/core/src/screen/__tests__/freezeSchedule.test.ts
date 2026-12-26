@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  scheduleFreeze,
-  scheduleRelease,
-  settleFrozen,
-  settleReleased
-} from "@screen/freezeSchedule";
+import { scheduleFreeze, scheduleHide, settleFrozen, settleHidden } from "@screen/freezeSchedule";
 
 const CHROMIUM = { userAgentData: { brands: [{ brand: "Chromium" }] } };
 const DESKTOP_BLINK = { ...CHROMIUM, maxTouchPoints: 0 };
@@ -56,25 +51,25 @@ describe("freezing a covered screen", () => {
 
 // Only a desktop Blink screen that a pop could come back to waits. A wait
 // anywhere else keeps layers alive that nothing will show again.
-describe("releasing a frozen screen", () => {
-  const pending = { freeze: true, released: false, mode: "deferred" } as const;
+describe("hiding a frozen screen", () => {
+  const pending = { freeze: true, hidden: false, mode: "deferred" } as const;
 
-  it("wakes in the same commit, and starts released when it mounts frozen", () => {
-    expect(settleReleased(false, true)).toBe(false);
-    expect(settleReleased(true, false)).toBe(false);
-    expect(settleReleased(true)).toBe(true);
+  it("wakes in the same commit, and starts hidden when it mounts frozen", () => {
+    expect(settleHidden(false, true)).toBe(false);
+    expect(settleHidden(true, false)).toBe(false);
+    expect(settleHidden(true)).toBe(true);
   });
 
   it("waits for the just-covered screen on desktop Blink, until a pop cancels it", () => {
     vi.stubGlobal("navigator", DESKTOP_BLINK);
-    const release = vi.fn();
+    const hide = vi.fn();
     const cancelled = vi.fn();
-    scheduleRelease(pending, release);
-    scheduleRelease(pending, cancelled)?.();
+    scheduleHide(pending, hide);
+    scheduleHide(pending, cancelled)?.();
 
-    expect(release).not.toHaveBeenCalled();
+    expect(hide).not.toHaveBeenCalled();
     vi.runAllTimers();
-    expect(release).toHaveBeenCalledTimes(1);
+    expect(hide).toHaveBeenCalledTimes(1);
     expect(cancelled).not.toHaveBeenCalled();
   });
 
@@ -84,18 +79,18 @@ describe("releasing a frozen screen", () => {
     ["desktop WebKit", "deferred", { platform: "MacIntel", maxTouchPoints: 0 }]
   ] as const)("does not wait for %s", (_, mode, navigator) => {
     vi.stubGlobal("navigator", navigator);
-    const release = vi.fn();
-    scheduleRelease({ ...pending, mode }, release);
+    const hide = vi.fn();
+    scheduleHide({ ...pending, mode }, hide);
 
-    expect(release).toHaveBeenCalledTimes(1);
+    expect(hide).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a live or already released screen alone", () => {
-    const release = vi.fn();
-    scheduleRelease({ ...pending, freeze: false }, release);
-    scheduleRelease({ ...pending, released: true }, release);
+  it("leaves a live or already hidden screen alone", () => {
+    const hide = vi.fn();
+    scheduleHide({ ...pending, freeze: false }, hide);
+    scheduleHide({ ...pending, hidden: true }, hide);
 
     vi.runAllTimers();
-    expect(release).not.toHaveBeenCalled();
+    expect(hide).not.toHaveBeenCalled();
   });
 });

@@ -113,10 +113,10 @@ export {
 } from "@screen/computeScreenFreeze";
 export {
   scheduleFreeze,
-  scheduleRelease,
+  scheduleHide,
   settleFrozen,
-  settleReleased,
-  type ScheduleReleaseInput
+  settleHidden,
+  type ScheduleHideInput
 } from "@screen/freezeSchedule";
 export {
   participatesInTransition,

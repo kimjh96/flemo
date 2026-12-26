@@ -83,35 +83,35 @@ export const scheduleFreeze = (
 };
 
 /**
- * Whether a screen is released (its effects unmounted, its boxes dropped) in the
- * commit that renders `freeze`. Leave `released` out on the first render.
+ * Whether a screen is hidden (its effects unmounted, its boxes dropped) in the
+ * commit that renders `freeze`. Leave `hidden` out on the first render.
  *
  * Waking is instant: the returning screen must be visible in the same paint as
  * its status flip.
  */
-export const settleReleased = (freeze: boolean, released = true): boolean => freeze && released;
+export const settleHidden = (freeze: boolean, hidden = true): boolean => freeze && hidden;
 
-export interface ScheduleReleaseInput {
+export interface ScheduleHideInput {
   freeze: boolean;
-  released: boolean;
+  hidden: boolean;
   mode: ScreenFreezeMode;
 }
 
 /**
- * Releases a frozen screen when its rest delay is over, at once when there is
+ * Hides a frozen screen when its rest delay is over, at once when there is
  * none. Returns the cancel, which the binding calls whenever an input changes and
- * on unmount, so a quick pop never pays for the release.
+ * on unmount, so a quick pop never pays for the hide.
  */
-export const scheduleRelease = (
-  { freeze, released, mode }: ScheduleReleaseInput,
-  release: () => void
+export const scheduleHide = (
+  { freeze, hidden, mode }: ScheduleHideInput,
+  hide: () => void
 ): (() => void) | undefined => {
-  if (!freeze || released) return undefined;
+  if (!freeze || hidden) return undefined;
   const delay = resolveFreezeRestDelay(mode);
   if (delay === 0) {
-    release();
+    hide();
     return undefined;
   }
-  const timer = setTimeout(release, delay);
+  const timer = setTimeout(hide, delay);
   return () => clearTimeout(timer);
 };
