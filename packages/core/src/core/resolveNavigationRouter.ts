@@ -2,6 +2,9 @@ import buildRoutePath from "@utils/buildRoutePath";
 
 import { ancestry, describeAncestry, ownsRoute, type RouterScopeNode } from "./routerScopeChain";
 
+// The type below is derived from this list, so the two cannot drift apart.
+const KEYWORDS = ["current", "parent", "root", "nearest-owner"] as const;
+
 /**
  * The relative ways to name a Router without knowing its name.
  *
@@ -13,7 +16,7 @@ import { ancestry, describeAncestry, ownsRoute, type RouterScopeNode } from "./r
  *
  * Every one of them walks the ancestor chain, so none can reach a sibling.
  */
-export type RouterScopeKeyword = "current" | "parent" | "root" | "nearest-owner";
+export type RouterScopeKeyword = (typeof KEYWORDS)[number];
 
 // Where a navigation runs. A bare string is read as a KEYWORD first and as a
 // Router name second, so `{ name: "parent" }` / `{ scope: "parent" }` are the
@@ -47,9 +50,8 @@ interface RouterTargetResolution {
   message: string | null;
 }
 
-const KEYWORDS: readonly string[] = ["current", "parent", "root", "nearest-owner"];
-
-const isKeyword = (value: string): value is RouterScopeKeyword => KEYWORDS.includes(value);
+const isKeyword = (value: string): value is RouterScopeKeyword =>
+  (KEYWORDS as readonly string[]).includes(value);
 
 // Pick the Router a target names. Pure: it only reads the scope chain the
 // binding built.

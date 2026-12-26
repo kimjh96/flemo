@@ -35,7 +35,8 @@ export interface RouterScopeNode {
   depth: number;
 }
 
-// The scope chain from `node` outwards, nearest first.
+// Nearest first, because a lookup by name or by owned path must stop at the
+// closest Router that answers it.
 export const ancestry = (node: RouterScopeNode): RouterScopeNode[] => {
   const chain: RouterScopeNode[] = [];
   for (let current: RouterScopeNode | null = node; current; current = current.parent) {
