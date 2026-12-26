@@ -193,32 +193,35 @@ export interface PreserveAnimationsOptions {
   includeRoot?: boolean;
 }
 
-/**
- * Runs `move` — the re-parent — and carries the subtree's animation clocks
- * across it.
- */
-/**
- * Move an element without restarting the animations inside it.
- *
- * Returns HOW MANY it had to carry, because asking is the expensive half: each
- * `getAnimations({ subtree: true })` forces a style recalculation, and a transition
- * lands with every one of its participants asking twice in the same frame.
- * Measured on the reference grid, that frame ran 75ms. A caller that already
- * knows the answer is zero can skip the question entirely.
- */
-export function preserveAnimations(
-  root: Element,
-  move: () => void,
-  options: PreserveAnimationsOptions = {}
-): number {
-  const includeRoot = options.includeRoot ?? false;
-  const saved = collect(root, includeRoot);
-  move();
-  // The move is what invalidates the shared answer: it cancels and re-creates
-  // the animations this is here to carry.
-  dropSnapshot();
-  if (saved.size === 0 || typeof root.ownerDocument.getAnimations !== "function") return saved.size;
+export interface AnimationClocks {
+  /** How many animations were running, so a caller can skip a pointless restore. */
+  size: number;
+  /** Seek the same animations under `target`, in place of the element read. */
+  restore: (target: Element) => void;
+}
 
+/**
+ * Read the animation clocks of `root`, to put back once it has moved or another
+ * element has taken its place. Restore in the same frame: the times are the ones
+ * of the moment they were read.
+ */
+export function captureAnimationClocks(
+  root: Element,
+  { includeRoot = false }: PreserveAnimationsOptions = {}
+): AnimationClocks {
+  const saved = collect(root, includeRoot);
+  return {
+    size: saved.size,
+    restore: (target) => {
+      // The move is what invalidates the shared answer: it cancels and re-creates
+      // the animations this is here to carry.
+      dropSnapshot();
+      if (saved.size > 0) seek(target, saved, includeRoot);
+    }
+  };
+}
+
+function seek(root: Element, saved: Map<string, SavedTime>, includeRoot: boolean): void {
   const index = indexOf(root);
   for (const animation of animationsIn(root)) {
     const target = targetOf(animation);
@@ -236,5 +239,24 @@ export function preserveAnimations(
       // Restarting is the wrong result but not a broken one, so it stands.
     }
   }
-  return saved.size;
+}
+
+/**
+ * Move an element without restarting the animations inside it.
+ *
+ * Returns HOW MANY it had to carry, because asking is the expensive half: each
+ * `getAnimations({ subtree: true })` forces a style recalculation, and a transition
+ * lands with every one of its participants asking twice in the same frame.
+ * Measured on the reference grid, that frame ran 75ms. A caller that already
+ * knows the answer is zero can skip the question entirely.
+ */
+export function preserveAnimations(
+  root: Element,
+  move: () => void,
+  options: PreserveAnimationsOptions = {}
+): number {
+  const clocks = captureAnimationClocks(root, options);
+  move();
+  clocks.restore(root);
+  return clocks.size;
 }

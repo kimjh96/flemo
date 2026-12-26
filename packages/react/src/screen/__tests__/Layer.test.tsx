@@ -1,7 +1,7 @@
 import { createElement, type PropsWithChildren, type ReactNode } from "react";
 
 import { render } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { OVERLAY_LEVEL, type TransitionName } from "@flemo/core";
 
@@ -343,6 +343,52 @@ describe("Layer", () => {
 
     expect(slots(container)).toHaveLength(1);
     expect(container.querySelector("[data-flemo-decorator]")!.parentElement).toBe(host(container));
+  });
+
+  describe("while the decorator is animating", () => {
+    afterEach(() => {
+      Reflect.deleteProperty(document, "getAnimations");
+    });
+
+    it("carries the dim's progress out with the first overlay and back with the last", () => {
+      // jsdom runs no CSS animations. As in a browser, each element gets its own
+      // animation from zero, and one out of the document has none.
+      const animations = new Map<Element, { currentTime: number }>();
+      const animationOf = (target: Element) => {
+        const running = animations.get(target) ?? {
+          animationName: "dim",
+          currentTime: 0,
+          effect: { target }
+        };
+        animations.set(target, running);
+        return running;
+      };
+      const decorator = () => document.querySelector<HTMLElement>("[data-flemo-decorator]")!;
+      Object.assign(document, {
+        getAnimations: () =>
+          [...document.querySelectorAll("[data-flemo-decorator]")].map(animationOf)
+      });
+      const page = (open: boolean) => (
+        <Screen>
+          {open && (
+            <Layer>
+              <div data-testid="sheet" />
+            </Layer>
+          )}
+        </Screen>
+      );
+
+      const { container, rerender } = render(page(false), { wrapper: harness() });
+      animationOf(decorator()).currentTime = 400;
+      rerender(page(true));
+      expect(decorator().parentElement).toBe(host(container));
+      expect(animationOf(decorator()).currentTime).toBe(400);
+
+      animationOf(decorator()).currentTime = 700;
+      rerender(page(false));
+      expect(host(container)!.contains(decorator())).toBe(false);
+      expect(animationOf(decorator()).currentTime).toBe(700);
+    });
   });
 
   it("orders two screens' overlays by their screens, not by which mounted first", () => {

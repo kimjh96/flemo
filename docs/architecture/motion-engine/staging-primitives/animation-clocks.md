@@ -4,6 +4,8 @@
 
 `preserveAnimations(root, move, options)` collects eligible clocks, calls `move`, invalidates the shared animation snapshot, and seeks matching animations in the resulting subtree. It returns the number of saved keys, not successful seeks. The move runs even when nothing is saved or the document lacks `getAnimations`.
 
+It is built on `captureAnimationClocks(root, options)`, which reads the clocks and returns `restore(target)`. A caller uses that directly when the element is replaced instead of moved: a screen's decorator is a new element when it follows a `<Layer>` out of its screen or back in. The matching below is the same, with `target` in place of the root that was read.
+
 Eligibility requires an effect target that is an `Element`, a nonempty string `animationName`, and numeric `currentTime`. This name-based filter is intended for CSS animations; ordinary script-driven animations are left alone. Only numeric time is saved. Play state, playback rate, and other animation settings are not explicitly captured or restored.
 
 Matching uses subtree document-order position plus animation name. The root is position zero; descendants follow `querySelectorAll("*")` order. Descendant node identity need not survive, but subtree ordering must remain compatible across the move. Animations sharing a position and name share one saved key; the last collected time wins. After the callback, the function continues to inspect the original root object.
