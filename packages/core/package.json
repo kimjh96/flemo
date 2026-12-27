@@ -50,7 +50,7 @@
     "@flemo/tsconfig": "workspace:*",
     "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.0",
-    "csstype": "^3.2.3",
+    "csstype": "^3.2.4",
     "eslint": "^9.39.5",
     "jsdom": "^31.3.0",
     "typescript": "^6.0.3",
