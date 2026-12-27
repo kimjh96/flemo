@@ -32,7 +32,7 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.2.0",
     "@size-limit/preset-small-lib": "^14.3.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
