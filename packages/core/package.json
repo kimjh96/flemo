@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "path-to-regexp": "^8.4.2",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@flemo/eslint-config": "workspace:*",
