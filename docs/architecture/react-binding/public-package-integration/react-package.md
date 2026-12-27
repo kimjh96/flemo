@@ -1,6 +1,6 @@
 # React package contract
 
-The supplied `packages/react/package.json` names `@flemo/react` at version `2.6.2`. Its declarations do not establish publication or packed-artifact validation.
+The supplied `packages/react/package.json` names `@flemo/react`; its `version` field is owned by release automation. Its declarations do not establish publication or packed-artifact validation.
 
 ## Entrypoints and dependencies
 
@@ -8,7 +8,7 @@ The manifest declares `type: "module"`. Both `main` and `module` point to `./dis
 
 React and React DOM are peers with range `^19.2.8` each. Development dependencies separately declare `react` and `react-dom` as `^19.3.1`; these ranges do not replace consumer peer requirements.
 
-Runtime dependencies are `@flemo/core: workspace:*`, `path-to-regexp: ^8.4.2`, and `zustand: ^5.1.0`. The workspace declaration does not show the dependency range produced in a published package.
+Runtime dependencies are `@flemo/core: workspace:*`, `path-to-regexp`, and `zustand`, with their ranges declared in the manifest. The workspace declaration does not show the dependency range produced in a published package.
 
 ## Packaging and validation
 
