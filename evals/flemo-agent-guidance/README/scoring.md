@@ -16,6 +16,8 @@ A run succeeds only when it clears 85 points and every critical criterion, with 
 
 The scorer may know only the eleven `data-eval` roles at the end of every task prompt and the `data-flemo-*` attributes the engine publishes for any app it drives. It may not know submission components, routes, class names, or file layout. Criteria that cannot be observed from the page are not registered.
 
+The [scorer contract](../../../docs/quality/agent-guidance-scorer-contract.md) lists the roles and actions and how each one resolves to a selector.
+
 Two roles follow the prompts rather than separate attributes:
 
 - The header's leading control is the way back: a programmatic pop is a click on `shared-action`.

@@ -8,4 +8,5 @@
 - [Bar riding and identity](screen-motion/bar-identity.md)
 - [Entering styles and engine leases](screen-motion/entering-styles.md)
 - [Chrome, surfaces, and bar measurement](screen-motion/chrome-and-measurement.md)
+- [Layout, overlays, and gesture integration](screen-motion/layout-overlays-and-gestures.md)
 - [Scope promotion and SSR](screen-motion/scope-promotion.md)

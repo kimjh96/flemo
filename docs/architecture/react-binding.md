@@ -9,4 +9,5 @@
 - [Screen and freeze](./react-binding/screen-freeze.md): Activity lifetime, deferred freezing, and bar registration.
 - [Rendering, parts, morphs, and hooks](./react-binding/rendering.md): stack rendering, outer Parts, shared elements, and scope coordination.
 - [Ownership and protocol](./react-binding/ownership-and-protocol.md): runtime ownership, platform decisions, DOM protocol, and evidence boundaries.
+- [Public package and binding integration](./react-binding/public-package-integration.md): core's public exports, and the React package's entrypoints and dependencies.
 - [Implementation and validation rules](./react-binding/implementation-and-validation.md): imports, first-paint state, and tests.

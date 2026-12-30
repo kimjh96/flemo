@@ -14,6 +14,8 @@
 | `screen/measureScreenSurface.ts` | Whether a screen's scope would hide a screen parked beneath it. |
 | `screen/isReadyForDrag.ts` | Whether a screen may start a swipe, and the viewport scroll limit shared with the swipe controller. |
 | `screen/blocksActivation.ts` | Whether a click on a moving screen is swallowed. |
+| `screen/partLayer.ts` | Which element shared-bar Parts are staged in, per navigate store, and the document-level fallback. See [part-layer registration](../part-layer-registry.md). |
+| `dom/staging.ts` | Coordinate conversion and animation clock preservation shared by morph and shared-bar Part staging. See [staging primitives](../staging-primitives.md). |
 | `screen/pendingNetwork.ts` | Running request accounting that distinguishes loading from completed work without consumer declarations. |
 | `transition/gestureScrub.ts` | Stages, scrubs, and settles paused gesture-driven animations for screens, bars, dim, and parts. |
 | `transition/variantMotion.ts` | `resolveVariantMotion`: the single source for variant `{from, to, via, duration, delay, ease}` values. |

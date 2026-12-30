@@ -13,4 +13,4 @@ The rAF motion player, scrub-WAAPI sub-tier, and routing between them were retir
 - [Module inventory](./motion-engine/modules.md): engine and related module responsibilities.
 - [Single-resolution contract](./motion-engine/resolution.md): completion paths and stale-task protection.
 
-Companions: [transition routing](./driver-routing.md), [diagnostics](../instructions/diagnostics.md), and the [motion-jank postmortem](../instructions/motion-jank-postmortem.md).
+Companions: [transition routing](./driver-routing.md), [React binding](./react-binding.md), [diagnostics](../instructions/diagnostics.md), and the [motion-jank postmortem](../instructions/motion-jank-postmortem.md).
