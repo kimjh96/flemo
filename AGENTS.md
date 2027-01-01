@@ -64,9 +64,10 @@ apps/web                  @flemo/web — Next.js 16 landing + docs (ko/en); the 
 
 ## Canonical guidance
 
-- Canonical instructions: this file, `apps/web/AGENTS.md`, `docs/architecture/motion-engine.md`, `docs/architecture/driver-routing.md`, `docs/architecture/react-binding.md`, `docs/instructions/code-structure.md`, `docs/instructions/diagnostics.md`, `docs/instructions/transition-authoring.md`, and `docs/instructions/motion-jank-postmortem/`. There is no `.claude/rules/`.
+- Canonical instructions: this file, `apps/web/AGENTS.md`, `docs/architecture/api-design.md`, `docs/architecture/motion-engine.md`, `docs/architecture/driver-routing.md`, `docs/architecture/react-binding.md`, `docs/instructions/code-structure.md`, `docs/instructions/diagnostics.md`, `docs/instructions/transition-authoring.md`, and `docs/instructions/motion-jank-postmortem/`. There is no `.claude/rules/`.
 - Keep agent guidance provider-neutral and derived from canonical sources. The portable skill lives at `.agents/skills/flemo`; provider-specific paths and root context files are discovery adapters only.
 - Generate the web's `llms.txt` and `llms-full.txt` from `apps/web/app/[lang]/docs/_data/docPages.ts`; never maintain separate prose.
+- Before adding or changing a public option or API, read `docs/architecture/api-design.md` to decide whether it belongs to the transition, the navigation call, or the app.
 - Before changing `packages/core/src/core/engine/`, read both engine architecture documents and the motion postmortems.
 - Before adding or moving a file, folder or package under `packages/`, or when a structure check fails, read `docs/instructions/code-structure.md`.
 - Before authoring or changing any transition, morph, part, or decorator in packages or the playground, read `docs/instructions/transition-authoring.md` for the role table, factory slot vocabulary, clock-inheritance rules, and symptom-to-cause index.
