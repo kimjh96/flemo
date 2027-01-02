@@ -1,6 +1,6 @@
 # Image decode hygiene
 
-`stampAsyncImageDecode(scope)` in `packages/core/src/core/engine/imageDecodeHygiene.ts` sets `decoding="async"` on a transitional screen's images. This lets the browser present frames before a large image finishes decoding. The image may appear a frame or two late instead of freezing the motion.
+`stampAsyncImageDecode(scope)` in `packages/core/src/core/engine/imageDecodeHygiene.ts` sets `decoding="async"` on a transitional screen's images. This lets the browser present frames before a large image finishes decoding: the image may appear a frame or two late instead of freezing the motion.
 
 This page describes the source. No test was run for this assessment.
 
