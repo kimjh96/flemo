@@ -19,4 +19,6 @@ These contracts are asserted in `packages/core/src/core/engine/__tests__/createT
 
 In the binding, each screen sits in its own wrapper inside the Slot, so an outer Part is not reachable by walking up from the scope. Model it outside the Slot. A Part placed as a sibling of the scope models a shared bar instead, and would not cover this case.
 
-See [binding lifecycle](../binding-lifecycle-and-dom-protocol/binding-lifecycle.md) for the per-pass cleanup that removes stamps.
+## References
+
+- [Binding lifecycle](../binding-lifecycle-and-dom-protocol/binding-lifecycle.md): the per-pass cleanup that removes stamps.

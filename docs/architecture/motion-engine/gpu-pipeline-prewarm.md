@@ -12,7 +12,7 @@ The source comment says the pipeline cache belongs to a browser profile and bina
 
 - It does nothing without a document body or `Element.prototype.animate`, or on an engine other than Blink.
 - It is scheduled with `requestIdleCallback` and a 2000 ms timeout, or with a 1200 ms timer where that API is missing. The timeout is longer than a typical transition, so an early tap's motion can finish first.
-- When the callback fires, it checks the document for any element with a transitional status. If one exists, it reschedules instead of running. Idle callbacks can fire between a transition's frames, so this check is necessary.
+- When the callback fires, it checks the document for any element with a transitional status. If one exists, it reschedules instead of running. This check is necessary because idle callbacks can fire between a transition's frames.
 - A navigation that starts after the probe is attached does not cancel it. The compiles are queued at the first draw, so cancelling would retract nothing.
 
 ## Ownership and teardown
